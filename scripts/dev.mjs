@@ -3,7 +3,15 @@
 
 import { spawn } from 'node:child_process';
 
-const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+// Run npm through Node itself when npm started this script, so no shell is needed.
+// Otherwise (for example `node scripts/dev.mjs`) go through the shell with one
+// command string: passing an argument list with `shell` is deprecated (DEP0190).
+const npmCli = /npm-cli\.js$/.test(process.env.npm_execpath ?? '') ? process.env.npm_execpath : null;
+const run = (args) =>
+  npmCli
+    ? spawn(process.execPath, [npmCli, ...args], { stdio: ['ignore', 'pipe', 'pipe'] })
+    : spawn(`npm ${args.join(' ')}`, { stdio: ['ignore', 'pipe', 'pipe'], shell: true });
+
 const parts = [
   ['server', ['run', 'dev', '--workspace', '@frostride/server']],
   ['shipper', ['run', 'dev', '--workspace', '@frostride/shipper']],
@@ -13,7 +21,7 @@ const parts = [
 ];
 
 const children = parts.map(([name, args]) => {
-  const child = spawn(npm, args, { stdio: ['ignore', 'pipe', 'pipe'], shell: process.platform === 'win32' });
+  const child = run(args);
   const prefix = `[${name}]`.padEnd(10);
   const relay = (stream, out) => {
     let buf = '';
