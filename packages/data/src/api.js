@@ -11,6 +11,10 @@ import { announcePresence, commit, getState, onlineDriverIds, resetAll, subscrib
 import { isValidPhone, normalizePhone, normalizePlate } from './format.js';
 
 const SEARCH_LIMIT_MS = 20_000;
+const SEEDED_SHIPPER = /^s\d+$/;
+
+// Demo loads nobody took are noise: leave them out of every list.
+const visible = (t) => !(t.demoFor && !t.driverId);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export class ApiError extends Error {
@@ -57,6 +61,18 @@ function findTrip(s, id) {
   const t = s.trips.find((x) => x.id === id);
   if (!t) throw new ApiError('not_found', 'This trip no longer exists.');
   return t;
+}
+
+// Where a driver is now: the last drop-off if they delivered in the last
+// few hours, otherwise their home base.
+function driverPlace(s, driver, now) {
+  let last = null;
+  for (const t of s.trips) {
+    if (t.driverId !== driver.id || statusOf(t, now) !== 'delivered') continue;
+    const at = t.plan ? t.plan.deliverAt : t.deliveredAt;
+    if (now - at < 6 * 3_600_000 && (!last || at > last.at)) last = { at, placeId: t.dropoffId };
+  }
+  return last?.placeId ?? driver.baseId;
 }
 
 function driverBusy(s, driverId, now) {
@@ -193,8 +209,9 @@ export const api = {
     if (!session) return null;
     const s = getState();
     if (app === 'admin') return session;
-    const list = app === 'driver' ? s.drivers : s.shippers;
-    return list.find((x) => x.id === session.id) ?? null;
+    if (app === 'shipper') return s.shippers.find((x) => x.id === session.id) ?? null;
+    const driver = s.drivers.find((x) => x.id === session.id);
+    return driver ? { ...driver, placeId: driverPlace(s, driver, Date.now()) } : null;
   },
 
   // ---- booking (shipper)
@@ -246,6 +263,7 @@ export const api = {
     const now = Date.now();
     const s = getState(now);
     const list = s.trips
+      .filter(visible)
       .filter((t) => (shipperId ? t.shipperId === shipperId : true) && (driverId ? t.driverId === driverId : true))
       .map((t) => view(t, s, now));
     return sortTrips(list);
@@ -264,21 +282,23 @@ export const api = {
     announcePresence(driverId, online);
   },
 
-  /** The newest load waiting for this driver, if any. */
+  /** The load waiting for this driver, if any. Real bookings come before demo loads. */
   async openRequest(driverId) {
     const now = Date.now();
     const s = getState(now);
     const driver = s.drivers.find((d) => d.id === driverId);
     if (!driver || driver.status !== 'approved' || driverBusy(s, driverId, now)) return null;
-    const t = s.trips.find(
+    const waiting = s.trips.filter(
       (x) =>
         !x.driverId &&
         !x.cancelledAt &&
         !x.scheduled &&
+        (!x.demoFor || x.demoFor === driverId) &&
         !x.declinedBy.includes(driverId) &&
         x.pallets <= driver.capacity &&
         now - x.createdAt < SEARCH_LIMIT_MS,
     );
+    const t = waiting.find((x) => !x.demoFor) ?? waiting[0];
     if (!t) return null;
     const v = view(t, s, now);
     return { ...v, expiresAt: t.createdAt + SEARCH_LIMIT_MS, pickupKm: Math.round(v.approach.cum.at(-1)) };
@@ -297,7 +317,43 @@ export const api = {
   },
 
   async declineRequest(tripId, driverId) {
+    const t = getState().trips.find((x) => x.id === tripId);
     commit('trip.declined', { tripId, driverId });
+    // A demo load only ever goes to one driver, so it ends here.
+    if (t?.demoFor) commit('trip.cancelled', { tripId });
+  },
+
+  /**
+   * Demo build only: sends this driver a made-up load from a nearby business,
+   * so the driver app can be tried without the shipper app open.
+   */
+  async sendDemoLoad(driverId) {
+    const s = getState();
+    const driver = s.drivers.find((d) => d.id === driverId);
+    if (!driver) return null;
+    const base = placeById(driverPlace(s, driver, Date.now())) ?? placeById('nasr');
+    const shippers = s.shippers.filter((x) => x.id !== 's1' && SEEDED_SHIPPER.test(x.id));
+    const shipper = shippers[Math.floor(Math.random() * shippers.length)];
+    const drops = PLACES.filter((p) => p.id !== base.id && (routeBetween(base.id, p.id)?.km ?? 999) < 260);
+    const dropoff = drops[Math.floor(Math.random() * drops.length)];
+    const id = uid('t');
+    const trip = makeTrip(
+      {
+        id,
+        shipperId: shipper.id,
+        pickupId: base.id,
+        dropoffId: dropoff.id,
+        cargo: shipper.cargo,
+        temp: shipper.temp,
+        pallets: Math.max(1, Math.min(driver.capacity, 2 + Math.floor(Math.random() * driver.capacity))),
+        createdAt: Date.now(),
+        demoFor: driverId,
+      },
+      s.pricing,
+    );
+    trip.ref = `FR-${60000 + Math.floor(Math.random() * 39999)}`;
+    commit('trip.requested', { trip });
+    return id;
   },
 
   /** The trip this driver is on right now, if any. */
@@ -364,7 +420,7 @@ export const api = {
     const s = getState(now);
     return s.shippers
       .map((sh) => {
-        const mine = s.trips.filter((t) => t.shipperId === sh.id);
+        const mine = s.trips.filter((t) => t.shipperId === sh.id && visible(t));
         const done = mine.filter((t) => statusOf(t, now) === 'delivered');
         const last = mine.reduce((m, t) => Math.max(m, t.createdAt), 0);
         return { ...sh, tripCount: done.length, spent: done.reduce((sum, t) => sum + t.price.total, 0), lastTripAt: last || null };

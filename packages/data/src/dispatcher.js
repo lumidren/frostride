@@ -37,7 +37,7 @@ function tick() {
   const s = getState(now);
   const online = onlineDriverIds(now);
   for (const trip of s.trips) {
-    if (trip.driverId || trip.cancelledAt) continue;
+    if (trip.driverId || trip.cancelledAt || trip.demoFor) continue;
     const age = now - trip.createdAt;
     let due;
     if (trip.scheduled) due = age >= SCHEDULED_WAIT_MS;
