@@ -330,3 +330,11 @@ test('A3: the team can let a customer sign in again after someone used up their 
   assert.equal((await client()('POST', '/api/driver/code', { phone })).status, 200);
   assert.ok(app.db.one("SELECT 1 FROM audit_log WHERE action = 'signin.limits_cleared'"), 'no audit entry');
 });
+
+// --------------------------------------------------------------- input and output
+
+test('I1: an odd review decision is refused, not a server error', async () => {
+  const d = await signUp('driver', '01166667001', { plate: 'PRE 7001' });
+  const r = await (await admin())('POST', `/api/admin/drivers/${d.me.id}/review`, { decision: 'constructor' });
+  assert.equal(r.status, 400, JSON.stringify(r.data));
+});

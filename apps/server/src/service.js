@@ -989,7 +989,7 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
       suspend: { from: ['approved'], to: 'suspended' },
       reinstate: { from: ['suspended'], to: 'approved' },
     };
-    const rule = rules[decision];
+    const rule = Object.hasOwn(rules, decision) ? rules[decision] : null;
     if (!rule) throw bad('bad_decision', 'Unknown decision.');
     const d = db.one('SELECT status FROM drivers WHERE user_id = ?', driverId);
     if (!d) throw notFound();
