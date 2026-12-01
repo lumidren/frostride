@@ -981,8 +981,10 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
     const start = Number(from);
     if (!Number.isFinite(start) || weekStart(start) !== start) throw bad('bad_week', 'Unknown week.');
     if (start >= weekStart(Date.now())) throw bad('week_open', 'This week is not over yet.');
+    if (!db.one('SELECT 1 FROM drivers WHERE user_id = ?', driverId)) throw notFound();
     const w = weekSummary(driverId, start, nextWeek(start));
-    db.run('INSERT INTO payouts (driver_id, week_start, amount, paid_at, paid_by) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING', driverId, start, w.owed, Date.now(), admin.id);
+    const r = db.run('INSERT INTO payouts (driver_id, week_start, amount, paid_at, paid_by) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING', driverId, start, w.owed, Date.now(), admin.id);
+    if (!r.changes) throw new HttpError(409, 'already_paid', 'This week is already settled.');
     audit(admin.id, 'driver.payout', driverId, { weekStart: start, amount: w.owed });
     hub.toUsers([driverId], { type: 'me' });
     return adminDriver(driverId);
@@ -1041,6 +1043,7 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
   }
 
   function invoicesPaid(admin, shipperId) {
+    if (!db.one('SELECT 1 FROM shippers WHERE user_id = ?', shipperId)) throw notFound();
     const r = db.run(
       "UPDATE trips SET invoice_paid_at = ? WHERE shipper_id = ? AND status = 'delivered' AND payment_method = 'invoice' AND invoice_paid_at IS NULL",
       Date.now(),

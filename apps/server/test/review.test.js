@@ -210,6 +210,18 @@ test('S5: impossible location jumps are refused, and Loaded needs the truck at t
   await (await admin())('POST', `/api/admin/trips/${data.trip.id}/cancel`);
 });
 
+test('S11: payouts and paid invoices check who they are for, and a week is settled once', async () => {
+  const a = await admin();
+  const lastWeek = Date.UTC(2026, 10, 20, 22); // Saturday 21 Nov 2026, 00:00 Cairo
+  assert.equal((await a('POST', '/api/admin/drivers/no-such-driver/payouts', { weekStart: lastWeek })).status, 404);
+  assert.equal((await a('POST', '/api/admin/shippers/no-such-shipper/invoices-paid')).status, 404);
+  const d = await signUpDriver('01005554111', 'RVW 4111');
+  assert.equal((await a('POST', `/api/admin/drivers/${d.me.id}/payouts`, { weekStart: lastWeek })).status, 200);
+  const again = await a('POST', `/api/admin/drivers/${d.me.id}/payouts`, { weekStart: lastWeek });
+  assert.equal(again.status, 409);
+  assert.equal(app.db.one("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'driver.payout' AND target = ?", d.me.id).n, 1, 'one audit entry');
+});
+
 test('S12: a driver name cannot carry a phone number or other text into SMS', async () => {
   const call = client();
   const phone = '01005554121';
