@@ -193,6 +193,24 @@ const MIGRATIONS = [
     created_at INTEGER NOT NULL
   );
   `,
+  // 2: security hardening. Sign-in texts are logged so their limits survive a
+  // restart; team accounts get two-step sign-in; indexes for clean-up jobs.
+  `
+  CREATE TABLE sms_log (
+    at INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    phone TEXT NOT NULL
+  );
+  CREATE INDEX sms_log_at ON sms_log (at);
+  CREATE INDEX sms_log_phone ON sms_log (phone, at);
+
+  ALTER TABLE users ADD COLUMN totp_secret TEXT;
+  ALTER TABLE users ADD COLUMN totp_last_step INTEGER;
+
+  CREATE INDEX trip_track_at ON trip_track (at);
+  CREATE INDEX audit_log_at ON audit_log (at);
+  CREATE INDEX geo_cache_created ON geo_cache (created_at);
+  `,
 ];
 
 export function openDatabase(dataDir, file = 'frostride.db') {
