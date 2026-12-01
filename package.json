@@ -19,10 +19,12 @@
     "start": "npm run start --workspace @frostride/server",
     "admin:create": "npm run admin:create --workspace @frostride/server --",
     "test": "node --test packages/data/test/*.test.js && npm test --workspace @frostride/server",
-    "backup": "npm run backup --workspace @frostride/server --"
+    "backup": "npm run backup --workspace @frostride/server --",
+    "figures": "vite --config scripts/figures/vite.config.js"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^6.3.0",
+    "mermaid": "^11.17.2",
     "vite": "^8.4.0"
   },
   "engines": {
