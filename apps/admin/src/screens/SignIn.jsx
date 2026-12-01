@@ -8,6 +8,8 @@ export function SignIn() {
   const { refresh } = useSession();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [code, setCode] = useState('');
+  const [askCode, setAskCode] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -16,10 +18,13 @@ export function SignIn() {
     setBusy(true);
     setError('');
     try {
-      await api.signInAdmin({ email, password });
+      await api.signInAdmin({ email, password, ...(askCode ? { code } : {}) });
       refresh();
     } catch (err) {
-      setError(err.message);
+      // The password was right; the account also needs a code from the authenticator app.
+      if (err.code === 'mfa_required') setAskCode(true);
+      else setError(err.message);
+      if (err.code === 'wrong_code') setCode('');
       setBusy(false);
     }
   }
@@ -33,15 +38,39 @@ export function SignIn() {
             Sign in
           </Typography>
           <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-            For the Frostride operations team.
+            {askCode ? 'Enter the 6-digit code from your authenticator app.' : 'For the Frostride operations team.'}
           </Typography>
         </Box>
-        <TextField label="Work email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus slotProps={{ htmlInput: { autoComplete: 'username' } }} />
-        <TextField label="Password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} slotProps={{ htmlInput: { autoComplete: 'current-password' } }} />
+        {askCode ? (
+          <TextField
+            label="Code"
+            value={code}
+            onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+            autoFocus
+            slotProps={{ htmlInput: { inputMode: 'numeric', autoComplete: 'one-time-code', 'aria-describedby': undefined } }}
+          />
+        ) : (
+          <>
+            <TextField label="Work email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus slotProps={{ htmlInput: { autoComplete: 'username' } }} />
+            <TextField label="Password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} slotProps={{ htmlInput: { autoComplete: 'current-password' } }} />
+          </>
+        )}
         {error && <Alert severity="error">{error}</Alert>}
-        <Button type="submit" variant="contained" size="large" disabled={busy}>
-          {busy ? 'Signing in…' : 'Sign in'}
+        <Button type="submit" variant="contained" size="large" disabled={busy || (askCode && code.length !== 6)}>
+          {busy ? 'Signing in…' : askCode ? 'Confirm' : 'Sign in'}
         </Button>
+        {askCode && (
+          <Button
+            variant="text"
+            onClick={() => {
+              setAskCode(false);
+              setCode('');
+              setError('');
+            }}
+          >
+            Back
+          </Button>
+        )}
       </Box>
     </Box>
   );

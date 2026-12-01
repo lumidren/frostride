@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Box, Button, Switch, Table, TableBody, TableCell, TableHead, TableRow } from '@mui/material';
+import { Box, Button, Switch, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
 import { ConfirmDialog, EmptyState } from '@frostride/ui';
 import { api, formatDate, formatDay, formatEGP, formatPhone } from '@frostride/data';
 import { useAction, useQuery } from '@frostride/data/react';
@@ -9,6 +9,8 @@ export function Shippers() {
   const { data: shippers } = useQuery(() => api.shippers(), [], { refreshMs: 60_000 });
   const [search, setSearch] = useState('');
   const [settle, setSettle] = useState(null);
+  const [blocking, setBlocking] = useState(null);
+  const block = useAction((s) => api.blockShipper(s.id, !s.blocked));
   const invoice = useAction((s) => api.setInvoice(s.id, !s.invoiceEnabled));
   const paid = useAction((s) => api.invoicesPaid(s.id));
   const list = (shippers ?? []).filter((s) => matches(search, s.name, s.phone, formatPhone(s.phone), s.area));
@@ -31,6 +33,7 @@ export function Shippers() {
                 <TableCell>Joined</TableCell>
                 <TableCell>Invoice</TableCell>
                 <TableCell align="right">Unpaid invoices</TableCell>
+                <TableCell>Access</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
@@ -38,7 +41,14 @@ export function Shippers() {
                 <TableRow key={s.id} hover>
                   <TableCell sx={{ fontWeight: 600 }}>{s.name}</TableCell>
                   <TableCell>{formatPhone(s.phone)}</TableCell>
-                  <TableCell align="right">{s.tripCount}</TableCell>
+                  <TableCell align="right">
+                    {s.tripCount}
+                    {s.lateCancels > 0 && (
+                      <Typography variant="caption" component="div" sx={{ color: 'text.secondary', whiteSpace: 'nowrap' }}>
+                        {s.lateCancels} cancelled after a truck was sent
+                      </Typography>
+                    )}
+                  </TableCell>
                   <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
                     {formatEGP(s.spent)}
                   </TableCell>
@@ -61,6 +71,17 @@ export function Shippers() {
                       '–'
                     )}
                   </TableCell>
+                  <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                    {s.blocked ? (
+                      <Button size="small" onClick={() => block.run(s).catch(() => {})} disabled={block.pending} aria-label={`Unblock ${s.name}`}>
+                        Blocked · undo
+                      </Button>
+                    ) : (
+                      <Button size="small" variant="outlined" onClick={() => setBlocking(s)} aria-label={`Block ${s.name}`}>
+                        Block
+                      </Button>
+                    )}
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -81,6 +102,21 @@ export function Shippers() {
         onClose={() => setSettle(null)}
       >
         Every delivered invoice trip for this company is marked as paid today.
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={Boolean(blocking)}
+        title={blocking ? `Block ${blocking.name}?` : ''}
+        confirmLabel="Block"
+        busy={block.pending}
+        onConfirm={() =>
+          block
+            .run(blocking)
+            .catch(() => {})
+            .finally(() => setBlocking(null))
+        }
+        onClose={() => setBlocking(null)}
+      >
+        They are signed out at once and cannot book. Loads still waiting for a truck are cancelled; trips with a truck already on the way go on.
       </ConfirmDialog>
     </Box>
   );

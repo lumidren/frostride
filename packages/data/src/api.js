@@ -157,6 +157,7 @@ export const api = {
   shippers: () => call('GET', '/shippers').then((r) => r.shippers),
   setInvoice: (shipperId, enabled) => call('POST', `/shippers/${id(shipperId)}/invoice`, { enabled }).then((r) => r.shipper),
   invoicesPaid: (shipperId) => call('POST', `/shippers/${id(shipperId)}/invoices-paid`).then((r) => r.shipper),
+  blockShipper: (shipperId, blocked) => call('POST', `/shippers/${id(shipperId)}/block`, { blocked }).then((r) => r.shipper),
   updatePricing: (pricing) => call('POST', '/pricing', { pricing }).then((r) => r.pricing),
 
   // ---- public tracking link (no sign-in)
