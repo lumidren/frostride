@@ -388,3 +388,112 @@ test('D2: a dropped load is offered again to the drivers who saw it first', asyn
   assert.equal((await b.call('GET', '/api/driver/offer')).data.offer?.id, data.trip.id, 'b is offered the dropped load');
   await (await admin())('POST', `/api/admin/trips/${data.trip.id}/cancel`);
 });
+
+// ---------------------------------------------------------------- E1: paths that had no test
+
+/** Moves a driver as if an hour had passed since the last position. */
+async function moveDriver(d, at) {
+  app.db.run('UPDATE drivers SET last_seen = ? WHERE user_id = ?', Date.now() - 3_600_000, d.me.id);
+  const r = await d.call('POST', '/api/driver/location', at);
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+}
+
+test('E1: a declined load stays with the other drivers, and is not offered back', async () => {
+  // Tanta, away from the drivers other tests leave near Obour (offers go to the nearest 5).
+  const s = await signUpShipper('01001115001');
+  const a = await onlineDriver('01005555001', 'RVW 5001', { lat: 30.79, lng: 31.0 });
+  const b = await onlineDriver('01005555002', 'RVW 5002', { lat: 30.78, lng: 31.01 });
+  const { data } = await book(s, { pickup: TANTA, dropoff: OBOUR });
+  app.service.dispatch();
+  await a.call('POST', `/api/driver/trips/${data.trip.id}/decline`);
+  assert.equal((await a.call('GET', '/api/driver/offer')).data.offer, null, 'gone for the driver who declined');
+  assert.equal((await b.call('GET', '/api/driver/offer')).data.offer?.id, data.trip.id, 'still open for the other driver');
+  // Every offer runs out without an answer; the next batch skips the one who declined.
+  app.db.run('UPDATE trip_offers SET offered_at = 0, expires_at = 0 WHERE trip_id = ? AND response IS NULL', data.trip.id);
+  app.service.dispatch();
+  assert.equal((await a.call('GET', '/api/driver/offer')).data.offer, null, 'not offered back');
+  assert.equal((await b.call('GET', '/api/driver/offer')).data.offer?.id, data.trip.id, 'offered again to the other driver');
+  await s.call('POST', `/api/shipper/trips/${data.trip.id}/cancel`);
+});
+
+test('E1: invoice trips need the team to allow them, and can be marked paid', async () => {
+  const a = await admin();
+  const s = await signUpShipper('01001115101');
+  assert.equal((await book(s, { paymentMethod: 'invoice' })).data.error.code, 'no_invoice');
+  await a('POST', `/api/admin/shippers/${s.me.id}/invoice`, { enabled: true });
+  const d = await onlineDriver('01005555101', 'RVW 5101', { lat: OBOUR.lat, lng: OBOUR.lng });
+  const { data } = await book(s, { paymentMethod: 'invoice' });
+  assert.equal(data.trip.paymentMethod, 'invoice');
+  app.service.dispatch();
+  await d.call('POST', `/api/driver/trips/${data.trip.id}/accept`);
+  await d.call('POST', `/api/driver/trips/${data.trip.id}/arrived`);
+  await d.call('POST', `/api/driver/trips/${data.trip.id}/loaded`, { temperature: 4, photo: PHOTO });
+  assert.equal((await s.call('POST', `/api/shipper/trips/${data.trip.id}/cancel`)).data.error.code, 'too_late', 'the shipper cannot cancel once loaded');
+  await moveDriver(d, { lat: TANTA.lat, lng: TANTA.lng });
+  const done = await d.call('POST', `/api/driver/trips/${data.trip.id}/delivered`, { temperature: 5, photo: PHOTO });
+  assert.equal(done.data.trip.status, 'delivered', 'no cash needed on an invoice trip');
+  const before = (await a('GET', '/api/admin/shippers')).data.shippers.find((x) => x.id === s.me.id);
+  assert.equal(before.unpaid, data.trip.price.total);
+  await a('POST', `/api/admin/shippers/${s.me.id}/invoices-paid`);
+  assert.equal((await a('GET', '/api/admin/shippers')).data.shippers.find((x) => x.id === s.me.id).unpaid, 0);
+});
+
+test('E1: the team can cancel a trip on the road', async () => {
+  const s = await signUpShipper('01001115201');
+  const d = await onlineDriver('01005555201', 'RVW 5201', { lat: OBOUR.lat, lng: OBOUR.lng });
+  const { data } = await book(s);
+  app.service.dispatch();
+  await d.call('POST', `/api/driver/trips/${data.trip.id}/accept`);
+  await d.call('POST', `/api/driver/trips/${data.trip.id}/arrived`);
+  await d.call('POST', `/api/driver/trips/${data.trip.id}/loaded`, { temperature: 4, photo: PHOTO });
+  const r = await (await admin())('POST', `/api/admin/trips/${data.trip.id}/cancel`);
+  assert.equal(r.data.trip.status, 'cancelled');
+  assert.equal(r.data.trip.cancelledBy, 'admin');
+});
+
+test('E1: reject, approve after a fix, suspend and reinstate', async () => {
+  const a = await admin();
+  const d = await signUpDriver('01005555301', 'RVW 5301');
+  const review = (decision, note) => a('POST', `/api/admin/drivers/${d.me.id}/review`, { decision, note });
+  assert.equal((await review('reject', 'Licence photo is blurred')).data.driver.status, 'rejected');
+  assert.ok(app.sms.outbox.some((m) => m.to === '01005555301' && /Licence photo is blurred/.test(m.body)), 'the driver gets the note');
+  assert.equal((await review('approve')).data.driver.status, 'approved');
+  assert.equal((await review('reinstate')).data.error.code, 'wrong_state', 'only a suspended driver is reinstated');
+  assert.equal((await review('suspend')).data.driver.status, 'suspended');
+  assert.equal((await review('reinstate')).data.driver.status, 'approved');
+  assert.equal((await review('fire')).data.error.code, 'bad_decision');
+});
+
+test('E1: tracking links: unknown gives 404, and they expire a day after the trip ends', async () => {
+  const s = await signUpShipper('01001115401');
+  const { data } = await book(s);
+  const token = data.trip.shareUrl.split('/t/')[1];
+  assert.equal((await client()('GET', '/api/public/track/AAAAAAAAAAAAAAAAAAAAAA')).status, 404);
+  assert.equal((await client()('GET', `/api/public/track/${token}`)).status, 200);
+  await s.call('POST', `/api/shipper/trips/${data.trip.id}/cancel`);
+  app.db.run('UPDATE trips SET cancelled_at = ? WHERE id = ?', Date.now() - 25 * 3_600_000, data.trip.id);
+  assert.equal((await client()('GET', `/api/public/track/${token}`)).status, 410);
+});
+
+test('E1: a sign-up link from one app does not work in the other', async () => {
+  const call = client();
+  const phone = '01001115501';
+  await call('POST', '/api/shipper/code', { phone });
+  const v = await call('POST', '/api/shipper/verify', { phone, code: lastCode(phone) });
+  const r = await call('POST', '/api/driver/signup', { name: 'Wrong App', plate: 'RVW 5501', capacity: 8, documents: { license: PHOTO, truck: PHOTO } }, { 'x-signup-token': v.data.signupToken });
+  assert.equal(r.data.error.code, 'signup_expired');
+});
+
+test('E1: every admin route needs an admin session, whatever other cookie is sent', async () => {
+  const s = await signUpShipper('01001115601');
+  const routes = [
+    ['GET', '/api/admin/me'], ['GET', '/api/admin/events'], ['GET', '/api/admin/trips'], ['GET', '/api/admin/trips/x'], ['POST', '/api/admin/trips/x/cancel'],
+    ['GET', '/api/admin/drivers'], ['GET', '/api/admin/drivers/x'], ['POST', '/api/admin/drivers/x/review'], ['POST', '/api/admin/drivers/x/sensor-key'],
+    ['POST', '/api/admin/drivers/x/payouts'], ['GET', '/api/admin/shippers'], ['POST', '/api/admin/shippers/x/invoice'], ['POST', '/api/admin/shippers/x/invoices-paid'],
+    ['POST', '/api/admin/shippers/x/block'], ['GET', '/api/admin/pricing'], ['POST', '/api/admin/pricing'],
+  ];
+  for (const [method, url] of routes) {
+    assert.equal((await client()(method, url, method === 'POST' ? {} : undefined)).status, 401, `${method} ${url} without a session`);
+    assert.equal((await s.call(method, url, method === 'POST' ? {} : undefined)).status, 401, `${method} ${url} as a shipper`);
+  }
+});
