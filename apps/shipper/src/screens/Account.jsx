@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Box, Button, Typography } from '@mui/material';
 import { InfoRow, Page, SectionLabel, colors } from '@frostride/ui';
-import { APP_VERSION, api, formatPhone } from '@frostride/data';
+import { APP_VERSION, SUPPORT_PHONE, api, formatPhone } from '@frostride/data';
 import { useSession } from '../session.jsx';
 import { PlacePicker } from '../components/PlacePicker.jsx';
 
@@ -31,6 +31,11 @@ export function Account() {
         </Button>
       </Box>
 
+      {SUPPORT_PHONE && (
+        <Button component="a" href={`tel:${SUPPORT_PHONE.replace(/[^\d+]/g, '')}`} fullWidth size="large" sx={{ mb: 1.5 }}>
+          Call Frostride: {SUPPORT_PHONE}
+        </Button>
+      )}
       <Button variant="outlined" fullWidth size="large" onClick={signOut}>
         Sign out
       </Button>

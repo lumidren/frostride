@@ -3,3 +3,7 @@
 // server reports its own version from package.json.
 /* global __FROSTRIDE_VERSION__ */
 export const APP_VERSION = typeof __FROSTRIDE_VERSION__ === 'string' ? __FROSTRIDE_VERSION__ : 'dev';
+
+// Frostride's support number, from VITE_CONTACT_PHONE at build time (the same
+// setting the brand site uses). Empty when not set; the apps then show no number.
+export const SUPPORT_PHONE = (import.meta.env?.VITE_CONTACT_PHONE ?? '').trim();

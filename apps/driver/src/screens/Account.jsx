@@ -1,6 +1,6 @@
 import { Box, Button, Typography } from '@mui/material';
 import { InfoRow, Page, SectionLabel, StatusChip, colors } from '@frostride/ui';
-import { APP_VERSION, formatPhone } from '@frostride/data';
+import { APP_VERSION, SUPPORT_PHONE, formatPhone } from '@frostride/data';
 import { useSession } from '../session.jsx';
 
 const DOC_STATUS = {
@@ -41,6 +41,11 @@ export function Account() {
         </Typography>
       )}
 
+      {SUPPORT_PHONE && (
+        <Button component="a" href={`tel:${SUPPORT_PHONE.replace(/[^\d+]/g, '')}`} fullWidth size="large" sx={{ mb: 1.5 }}>
+          Call Frostride: {SUPPORT_PHONE}
+        </Button>
+      )}
       <Button variant="outlined" fullWidth size="large" onClick={signOut}>
         Sign out
       </Button>

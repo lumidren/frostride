@@ -5,4 +5,4 @@ export { STEPS, STATUS_LABELS, LIVE_STATUSES, OPEN_STATUSES, DONE_STATUSES, isLi
 export { haversineKm } from './geo.js';
 export { onShellFix, shell, shellPosition } from './shell.js';
 export * from './format.js';
-export { APP_VERSION } from './version.js';
+export { APP_VERSION, SUPPORT_PHONE } from './version.js';
