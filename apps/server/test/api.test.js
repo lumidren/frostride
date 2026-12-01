@@ -121,6 +121,12 @@ async function signUpDriver(call, phone, plate, capacity = 12) {
   return s.data.me;
 }
 
+/** Moves a driver as if an hour had passed since the last position, so the jump check allows it. */
+async function driveTo(call, driverId, at) {
+  app.db.run('UPDATE drivers SET last_seen = ? WHERE user_id = ?', Date.now() - 3_600_000, driverId);
+  return call('POST', '/api/driver/location', at);
+}
+
 async function adminClient() {
   app.db.run(
     "INSERT OR IGNORE INTO users (id, role, email, name, password_hash, disabled, created_at) VALUES ('admin-1', 'admin', 'ops@example.com', 'Ops', ?, 0, ?)",
@@ -222,10 +228,10 @@ test('the whole trip: book, dispatch, accept, steps, cash, earnings, receipt lin
   assert.ok(app.sms.outbox.some((m) => m.to === '01001112233' && /on the way/.test(m.body)), 'shipper got a text');
 
   // Too far from the pickup to arrive.
-  await driver('POST', '/api/driver/location', { lat: 30.6, lng: 31.2 });
+  await driveTo(driver, d.id, { lat: 30.6, lng: 31.2 });
   const far = await driver('POST', `/api/driver/trips/${trip.id}/arrived`);
   assert.equal(far.data.error.code, 'too_far');
-  await driver('POST', '/api/driver/location', { lat: OBOUR.lat, lng: OBOUR.lng });
+  await driveTo(driver, d.id, { lat: OBOUR.lat, lng: OBOUR.lng });
   assert.equal((await driver('POST', `/api/driver/trips/${trip.id}/arrived`)).data.trip.status, 'at_pickup');
 
   const noPhoto = await driver('POST', `/api/driver/trips/${trip.id}/loaded`, { temperature: 4 });
@@ -234,7 +240,7 @@ test('the whole trip: book, dispatch, accept, steps, cash, earnings, receipt lin
   assert.equal(loaded.data.trip.status, 'on_road');
 
   // Halfway: the shipper sees the truck, ETA and remaining route.
-  await driver('POST', '/api/driver/location', { lat: 30.5, lng: 31.23, heading: 320 });
+  await driveTo(driver, d.id, { lat: 30.5, lng: 31.23, heading: 320 });
   const mid = await shipper('GET', `/api/shipper/trips/${trip.id}`);
   assert.ok(mid.data.trip.position);
   assert.ok(mid.data.trip.etaMinutes > 0);
@@ -252,7 +258,7 @@ test('the whole trip: book, dispatch, accept, steps, cash, earnings, receipt lin
   assert.equal(pub.data.price, undefined);
   assert.equal(pub.data.shipper, undefined);
 
-  await driver('POST', '/api/driver/location', { lat: TANTA.lat, lng: TANTA.lng });
+  await driveTo(driver, d.id, { lat: TANTA.lat, lng: TANTA.lng });
   const noCash = await driver('POST', `/api/driver/trips/${trip.id}/delivered`, { temperature: 5, photo: PHOTO });
   assert.equal(noCash.data.error.code, 'cash_needed');
   const done = await driver('POST', `/api/driver/trips/${trip.id}/delivered`, { temperature: 5, photo: PHOTO, cashCollected: true });

@@ -13,6 +13,7 @@ const MIN = 60_000;
 const HOUR = 60 * MIN;
 const POSITION_FRESH = 10 * MIN;
 const SENSOR_FRESH = 15 * MIN;
+const MAX_KMH = 200;
 
 const notFound = () => new HttpError(404, 'not_found', 'Not found.');
 const forbidden = (msg = 'You cannot do that.') => new HttpError(403, 'forbidden', msg);
@@ -625,6 +626,15 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
     const speed = num(input?.speed, 0, 80);
     const accuracy = num(input?.accuracy, 0, 100_000);
     const now = Date.now();
+    // A truck cannot cover more than 200 km/h, plus 5 km for a rough first GPS fix.
+    // Without this, a phone could report the drop-off from anywhere and pass the 3 km check.
+    const prev = db.one('SELECT last_lat, last_lng, last_seen FROM drivers WHERE user_id = ?', user.id);
+    if (prev?.last_lat != null && prev.last_seen && now - prev.last_seen < 6 * HOUR) {
+      const km = haversineKm([prev.last_lat, prev.last_lng], [lat, lng]);
+      if (km > MAX_KMH * ((now - prev.last_seen) / HOUR) + 5) {
+        throw bad('bad_jump', 'Your location jumped too far to be right. Check that GPS is on and try again.');
+      }
+    }
     db.run(
       'UPDATE drivers SET last_lat = ?, last_lng = ?, last_heading = COALESCE(?, last_heading), last_speed = ?, last_accuracy = ?, last_seen = ? WHERE user_id = ?',
       lat,
@@ -753,6 +763,7 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
 
   function loaded(user, id, input) {
     const t = ownLiveTrip(user, id, 'at_pickup');
+    nearEnough(user, t.pickup_lat, t.pickup_lng, 'pickup');
     const temp = reading(input?.temperature);
     const img = files.check(input?.photo);
     const now = Date.now();

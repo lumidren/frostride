@@ -191,6 +191,25 @@ test('S4: one shipper cannot use up the shared map lookups', async () => {
   assert.deepEqual([quotes.slice(0, 20).every((x) => x === 200), quotes[20]], [true, 429]);
 });
 
+test('S5: impossible location jumps are refused, and Loaded needs the truck at the pickup', async () => {
+  const s = await signUpShipper('01001114501');
+  const d = await onlineDriver('01005554501', 'RVW 4501', { lat: OBOUR.lat, lng: OBOUR.lng });
+  const jump = await d.call('POST', '/api/driver/location', { lat: 24.09, lng: 32.9 });
+  assert.equal(jump.status, 400, 'Obour to Aswan in a moment');
+  assert.equal(jump.data.error.code, 'bad_jump');
+
+  const { data } = await book(s);
+  app.service.dispatch();
+  assert.equal((await d.call('POST', `/api/driver/trips/${data.trip.id}/accept`)).status, 200);
+  assert.equal((await d.call('POST', `/api/driver/trips/${data.trip.id}/arrived`)).status, 200);
+  // An hour later the truck is 40 km away, a believable drive, but not at the pickup.
+  app.db.run('UPDATE drivers SET last_seen = ? WHERE user_id = ?', Date.now() - 3_600_000, d.me.id);
+  assert.equal((await d.call('POST', '/api/driver/location', { lat: 30.55, lng: 31.2 })).status, 200);
+  const loaded = await d.call('POST', `/api/driver/trips/${data.trip.id}/loaded`, { temperature: 4, photo: PHOTO });
+  assert.equal(loaded.data.error?.code, 'too_far');
+  await (await admin())('POST', `/api/admin/trips/${data.trip.id}/cancel`);
+});
+
 // ---------------------------------------------------------------- functionality
 
 test('F1: a booking is refused when the price shown is not the price charged', async () => {
