@@ -87,15 +87,31 @@ export function createApp({ config, log = console, geo: geoOverride, sms: smsOve
   });
   router.get('/api/shipper/me', (ctx) => ({ me: service.shipperProfile(need(ctx, 'shipper')) }));
   router.post('/api/shipper/me/address', (ctx) => ({ me: service.setShipperAddress(need(ctx, 'shipper'), ctx.body.address) }));
+  // The map services are shared by everyone and answer about one request a second,
+  // so each shipper gets a small share: 20 searches and 20 quotes a minute, and at
+  // most two lookups waiting at once.
+  const lookups = new Map();
+  async function ownLookup(user, fn) {
+    const n = lookups.get(user.id) ?? 0;
+    if (n >= 2) throw new HttpError(429, 'rate_limited', 'Still looking up the last place. Try again in a moment.', { retryAfter: 2 });
+    lookups.set(user.id, n + 1);
+    try {
+      return await fn();
+    } finally {
+      const left = (lookups.get(user.id) ?? 1) - 1;
+      if (left > 0) lookups.set(user.id, left);
+      else lookups.delete(user.id);
+    }
+  }
   router.get('/api/shipper/places/search', async (ctx) => {
     const user = need(ctx, 'shipper');
-    ctx.limit(`geo:${user.id}`, 60, 60_000);
-    return { results: await geo.search(ctx.query.get('q')) };
+    ctx.limit(`geo:${user.id}`, 20, 60_000);
+    return { results: await ownLookup(user, () => geo.search(ctx.query.get('q'))) };
   });
   router.get('/api/shipper/places/reverse', async (ctx) => {
     const user = need(ctx, 'shipper');
-    ctx.limit(`geo:${user.id}`, 60, 60_000);
-    return { place: await geo.reverse(Number(ctx.query.get('lat')), Number(ctx.query.get('lng'))) };
+    ctx.limit(`reverse:${user.id}`, 30, 60_000);
+    return { place: await ownLookup(user, () => geo.reverse(Number(ctx.query.get('lat')), Number(ctx.query.get('lng')))) };
   });
   router.get('/api/shipper/places/suggestions', (ctx) => service.suggestions(need(ctx, 'shipper')));
   router.get('/api/shipper/pricing', (ctx) => {
@@ -105,8 +121,8 @@ export function createApp({ config, log = console, geo: geoOverride, sms: smsOve
   });
   router.post('/api/shipper/quote', async (ctx) => {
     const user = need(ctx, 'shipper');
-    ctx.limit(`quote:${user.id}`, 60, 60_000);
-    return service.quote(ctx.body);
+    ctx.limit(`quote:${user.id}`, 20, 60_000);
+    return ownLookup(user, () => service.quote(ctx.body));
   });
   router.post('/api/shipper/trips', async (ctx) => {
     const user = need(ctx, 'shipper');

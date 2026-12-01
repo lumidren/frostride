@@ -181,6 +181,16 @@ test('S3: a full platform text limit still lets registered people sign in', asyn
   }
 });
 
+test('S4: one shipper cannot use up the shared map lookups', async () => {
+  const s = await signUpShipper('01001114401');
+  const searches = [];
+  for (let i = 0; i < 21; i++) searches.push((await s.call('GET', `/api/shipper/places/search?q=place${i}`)).status);
+  assert.deepEqual([searches.slice(0, 20).every((x) => x === 200), searches[20]], [true, 429]);
+  const quotes = [];
+  for (let i = 0; i < 21; i++) quotes.push((await s.call('POST', '/api/shipper/quote', { pickup: OBOUR, dropoff: { ...TANTA, lat: TANTA.lat + i / 1000 }, temp: 'chilled' })).status);
+  assert.deepEqual([quotes.slice(0, 20).every((x) => x === 200), quotes[20]], [true, 429]);
+});
+
 // ---------------------------------------------------------------- functionality
 
 test('F1: a booking is refused when the price shown is not the price charged', async () => {
