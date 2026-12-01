@@ -102,6 +102,18 @@ These numbers are settings (see `.env.example` and `apps/server/src/config.js`):
 - Pay weeks run from Saturday 00:00 to the next Saturday 00:00, Cairo time, and stay correct across daylight-saving changes. For each week the team sees what the driver earned, the cash they kept, and the net to settle, and marks it settled.
 - All times and days in the apps are shown in Cairo time (Africa/Cairo), whatever the device's time zone, so trips, receipts and pay weeks read the same everywhere.
 
+## Website
+
+The brand site is one page made with the same React components as the apps. It is turned into plain HTML and CSS when it is built and ships with no JavaScript, so it shows at once on a slow phone and search engines read it as text. The same server hosts it at `/`, next to the apps.
+
+```mermaid
+flowchart LR
+  A[apps/site/src/App.jsx<br/>React and MUI] -->|npm run build:<br/>rendered to HTML| H[dist/index.html<br/>whole page and its CSS]
+  H -->|served at / by the Node server,<br/>behind Caddy with HTTPS and gzip| V[Visitor's browser]
+  V -->|Book a truck| SA["the shipper app at /shipper/"]
+  V -->|Drive with us| DA["the driver app at /driver/,<br/>or the Android app"]
+```
+
 ## Repository layout
 
 ```

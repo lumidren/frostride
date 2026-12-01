@@ -127,3 +127,32 @@ flowchart LR
   NET -->|negative| O[Driver owes Frostride the difference]
   P & O --> M[Team marks the week settled<br/>in the admin panel]
 ```
+
+## Shipper app screens
+
+```mermaid
+flowchart LR
+  S[Sign in<br/>phone number and a texted code] --> B[Book<br/>pickup, drop-off, load, price]
+  B -->|Book truck| L[Live trip<br/>finding a truck, then the truck on the map]
+  L -->|Share tracking link| T[Tracking page<br/>for the receiver, no sign-in]
+  L -->|View receipt, after delivery| R[Receipt<br/>temperatures, photos, Save PDF]
+  B --- TR[Trips<br/>now, upcoming, past]
+  TR --> L
+  TR --> R
+  B --- A[Account<br/>company, usual pickup, payment]
+```
+
+## Driver app screens
+
+```mermaid
+flowchart LR
+  S[Sign in<br/>phone number and a texted code] --> U[Sign up<br/>name, plate, pallets,<br/>licence and truck licence photos]
+  U --> W[We are checking your documents<br/>the team approves, the driver gets a text]
+  W --> D[Drive<br/>go online, the phone shares GPS]
+  D -->|a load near you| O[New load<br/>pay, route, 20 s to accept]
+  O -->|Accept| TR[Trip<br/>arrived, loaded, delivered<br/>photo and temperature at each end]
+  TR -->|Back to driving| D
+  D --- E[Earnings<br/>this week, cash kept, what is owed]
+  D --- A[Account<br/>documents, plate, phone]
+```
+
