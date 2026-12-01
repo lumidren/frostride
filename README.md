@@ -45,7 +45,7 @@ npm run admin:create -- --email you@example.com --name "Your Name"
 Tests:
 
 ```bash
-npm test      # shared rules, end-to-end API tests (sign-in, booking, dispatch, every trip step, permissions) and a test for every security finding
+npm test      # 66 tests: shared rules, live updates, and end-to-end API tests (sign-in, booking, dispatch, trip steps, money, permissions), one for every review finding
 ```
 
 ## Put it online
@@ -102,6 +102,7 @@ npm start               # behind HTTPS
 | [Flows](docs/FLOWS.md) | Trip lifecycle, booking to delivery, sign-in, driver onboarding, dispatch, payouts |
 | [API](docs/API.md) | Every endpoint by app, with rules |
 | [Security](docs/SECURITY.md) | Controls, review findings and fixes, what remains |
+| [Review](docs/REVIEW.md) | Second full review: every finding, how it was proven, the fix, and scores |
 | [Deployment](docs/DEPLOYMENT.md) | Accounts, install, settings, backups, monitoring, limits |
 
 Every diagram is also in [`docs/figures`](docs/figures) as PNG and SVG, for slides and printed documents. After changing a diagram, run `npm run figures` and open http://localhost:5310.
