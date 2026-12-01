@@ -1,21 +1,21 @@
-import { useEffect, useRef, useState } from 'react';
-import { Box, Button, Typography } from '@mui/material';
-import { BottomSheet, TAB_BAR_HEIGHT } from '@frostride/ui';
+import { useState } from 'react';
+import { Alert, Box, Button, Typography } from '@mui/material';
+import { BottomSheet, ConfirmDialog, TAB_BAR_HEIGHT } from '@frostride/ui';
 import { FitBounds, MapView, TripLayers, TruckMarker } from '@frostride/ui/map';
-import { api, formatEGP, placeById } from '@frostride/data';
+import { api, formatEGP } from '@frostride/data';
 import { useAction, useNow, useQuery } from '@frostride/data/react';
-import { useOnline, useSession } from '../session.jsx';
+import { useGps, useOnline, useSession } from '../session.jsx';
 import { OnlineSwitch } from '../components/OnlineSwitch.jsx';
 import { RequestCard } from '../components/RequestCard.jsx';
 import { TripCard } from '../components/TripCard.jsx';
 
-const DEMO_LOAD_AFTER_MS = 9000;
+const CAIRO = [30.05, 31.3];
 
-function Notice({ status }) {
+function Notice({ status, note }) {
   const text = {
-    pending: ['We are checking your documents', 'You can go online as soon as they are approved. This usually takes one working day.'],
-    rejected: ['Your documents were not approved', 'Call Frostride support to find out what is missing.'],
-    suspended: ['Your account is on hold', 'Call Frostride support before you take more loads.'],
+    pending: ['We are checking your documents', 'You can go online as soon as they are approved. We text you when that happens.'],
+    rejected: ['Your documents were not approved', note ? `${note} Call Frostride to fix it.` : 'Call Frostride to find out what is missing.'],
+    suspended: ['Your account is on hold', 'Call Frostride before you take more loads.'],
   }[status];
   return (
     <Box role="status">
@@ -50,51 +50,34 @@ function Delivered({ trip, onDone }) {
 export function Drive() {
   const { me } = useSession();
   const approved = me.status === 'approved';
-  const [online, setOnline] = useOnline(me.id);
-  const now = useNow(1000);
+  const [online, setOnline, onlineError] = useOnline();
   const [sheetH, setSheetH] = useState(220);
   const [delivered, setDelivered] = useState(null);
+  const [abandoning, setAbandoning] = useState(false);
 
-  const { data: active } = useQuery(() => api.activeTrip(me.id), [me.id, now]);
-  const lookForLoads = approved && online && !active && !delivered;
-  const { data: request } = useQuery(() => (lookForLoads ? api.openRequest(me.id) : Promise.resolve(null)), [me.id, lookForLoads, now]);
+  const { data: active } = useQuery(() => api.activeTrip(), [], { refreshMs: 20_000 });
+  const gps = useGps(approved && (online || Boolean(active)));
+  const looking = approved && online && !active && !delivered;
+  const { data: offer } = useQuery(() => (looking ? api.openRequest() : Promise.resolve(null)), [looking], { refreshMs: looking ? 4000 : 0 });
+  const now = useNow(500);
 
-  const accept = useAction((tripId) => api.acceptRequest(tripId, me.id));
-  const step = useAction(async (kind, photo) => {
-    if (kind === 'arrived') return api.arrivedAtPickup(active.id, me.id);
-    if (kind === 'loaded') return api.confirmLoaded(active.id, me.id, photo);
-    return api.confirmDelivered(active.id, me.id, photo);
+  const accept = useAction((tripId) => api.acceptRequest(tripId));
+  const decline = useAction((tripId) => api.declineRequest(tripId));
+  const abandon = useAction((tripId) => api.abandonTrip(tripId));
+  const step = useAction(async (kind, input) => {
+    if (kind === 'arrived') return api.arrivedAtPickup(active.id);
+    if (kind === 'loaded') return api.confirmLoaded(active.id, input);
+    return api.confirmDelivered(active.id, input);
   });
 
-  // Let the request go when its time runs out.
-  const expired = useRef(new Set());
-  const secondsLeft = request ? Math.max(0, Math.ceil((request.expiresAt - now) / 1000)) : 0;
-  useEffect(() => {
-    if (request && secondsLeft <= 0 && !expired.current.has(request.id)) {
-      expired.current.add(request.id);
-      api.declineRequest(request.id, me.id);
-    }
-  }, [request, secondsLeft, me.id]);
+  const secondsLeft = offer ? Math.max(0, Math.ceil((offer.expiresAt - now) / 1000)) : 0;
+  const request = offer && secondsLeft > 0 && !decline.pending ? offer : null;
 
-  // Demo build: with no shipper app open, a nearby business sends a load now and then.
-  const idle = lookForLoads && !request;
-  useEffect(() => {
-    if (!api.demo || !idle) return undefined;
-    const t = setTimeout(() => api.sendDemoLoad(me.id), DEMO_LOAD_AFTER_MS);
-    return () => clearTimeout(t);
-  }, [idle, me.id]);
-
-  // Going offline mid-request declines it.
-  useEffect(() => {
-    if (!online && request) api.declineRequest(request.id, me.id);
-  }, [online, request, me.id]);
-
-  const base = placeById(me.placeId) ?? placeById('nasr');
-  const home = [base.lat, base.lng];
+  const here = gps.fix ? [gps.fix.lat, gps.fix.lng] : me.position ? [me.position.lat, me.position.lng] : null;
   const padding = { top: 48, bottom: sheetH + 24, left: 40, right: 40 };
 
   let card;
-  if (!approved) card = <Notice status={me.status} />;
+  if (!approved) card = <Notice status={me.status} note={me.reviewNote} />;
   else if (delivered) card = <Delivered trip={delivered} onDone={() => setDelivered(null)} />;
   else if (active)
     card = (
@@ -103,9 +86,9 @@ export function Drive() {
         busy={step.pending}
         error={step.error}
         onArrived={() => step.run('arrived').catch(() => {})}
-        onLoaded={(photo) => step.run('loaded', photo).then(() => true, () => false)}
-        onDelivered={(photo) =>
-          step.run('delivered', photo).then(
+        onLoaded={(input) => step.run('loaded', input).then(() => true, () => false)}
+        onDelivered={(input) =>
+          step.run('delivered', input).then(
             (trip) => {
               setDelivered(trip);
               return true;
@@ -113,6 +96,7 @@ export function Drive() {
             () => false,
           )
         }
+        onAbandon={() => setAbandoning(true)}
       />
     );
   else if (request)
@@ -120,16 +104,21 @@ export function Drive() {
       <RequestCard
         request={request}
         secondsLeft={secondsLeft}
+        total={Math.max(1, Math.round((request.expiresAt - request.offeredAt) / 1000))}
         busy={accept.pending}
         error={accept.error}
         onAccept={() => accept.run(request.id).catch(() => {})}
-        onDecline={() => {
-          expired.current.add(request.id);
-          api.declineRequest(request.id, me.id);
-        }}
+        onDecline={() => decline.run(request.id).catch(() => {})}
       />
     );
-  else card = <OnlineSwitch online={online} onChange={setOnline} area={base.area} />;
+  else
+    card = (
+      <Box sx={{ display: 'grid', gap: 1.5 }}>
+        <OnlineSwitch online={online} onChange={setOnline} area={here ? 'you' : 'your location'} />
+        {online && gps.error && <Alert severity="warning">{gps.error}</Alert>}
+        {onlineError && <Alert severity="error">{onlineError.message}</Alert>}
+      </Box>
+    );
 
   return (
     <Box sx={{ position: 'absolute', inset: 0 }}>
@@ -141,18 +130,35 @@ export function Drive() {
         ) : request ? (
           <>
             <TripLayers trip={request} padding={padding} showTruck={false} fit={false} />
-            <FitBounds points={[...request.approach.points, ...request.route.points]} fitKey={`req|${request.id}|${Math.round(sheetH / 60)}`} padding={padding} />
+            {here && <TruckMarker position={here} title="You" />}
+            <FitBounds points={[...(here ? [here] : []), ...request.route.points]} fitKey={`req|${request.id}|${Math.round(sheetH / 60)}`} padding={padding} />
           </>
         ) : (
           <>
-            <TruckMarker position={home} title="You" />
-            <FitBounds points={[home]} fitKey={`home|${Math.round(sheetH / 60)}`} padding={padding} maxZoom={12} />
+            {here && <TruckMarker position={here} bearing={0} title="You" />}
+            <FitBounds points={[here ?? CAIRO]} fitKey={`home|${here ? 'gps' : 'none'}|${Math.round(sheetH / 60)}`} padding={padding} maxZoom={here ? 13 : 10} />
           </>
         )}
       </MapView>
       <BottomSheet label="Driving" bottom={TAB_BAR_HEIGHT} onHeight={setSheetH} foldable={false} maxHeight={`calc(100dvh - ${TAB_BAR_HEIGHT + 100}px)`}>
         {card}
       </BottomSheet>
+      <ConfirmDialog
+        open={abandoning}
+        title="Drop this trip?"
+        confirmLabel="Drop trip"
+        cancelLabel="Keep it"
+        busy={abandon.pending}
+        onConfirm={() =>
+          abandon
+            .run(active.id)
+            .catch(() => {})
+            .finally(() => setAbandoning(false))
+        }
+        onClose={() => setAbandoning(false)}
+      >
+        The load goes back to other drivers and the shipper is told. Dropping trips often can put your account on hold.
+      </ConfirmDialog>
     </Box>
   );
 }

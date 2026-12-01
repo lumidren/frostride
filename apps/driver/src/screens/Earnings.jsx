@@ -1,14 +1,12 @@
 import { Box, Typography } from '@mui/material';
-import { EmptyState, Page, SectionLabel, colors } from '@frostride/ui';
-import { api, formatDay, formatDayTime, formatEGP } from '@frostride/data';
+import { EmptyState, InfoRow, Page, SectionLabel, colors } from '@frostride/ui';
+import { api, formatDate, formatDay, formatDayTime, formatEGP } from '@frostride/data';
 import { useQuery } from '@frostride/data/react';
-import { useSession } from '../session.jsx';
 
 export function Earnings() {
-  const { me } = useSession();
-  const { data } = useQuery(() => api.earnings(me.id), [me.id]);
+  const { data } = useQuery(() => api.earnings(), []);
   if (!data) return <Page title="Earnings" />;
-  const { total, trips, weekStart } = data;
+  const { total, cashCollected, owed, paidAt, trips, weekStart } = data;
 
   return (
     <Page title="Earnings">
@@ -20,8 +18,23 @@ export function Earnings() {
           {formatEGP(total)}
         </Typography>
         <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-          {trips.length} {trips.length === 1 ? 'trip' : 'trips'} · paid every Saturday
+          {trips.length} {trips.length === 1 ? 'trip' : 'trips'} · paid out after the week ends on Friday
         </Typography>
+        {cashCollected > 0 && (
+          <Box sx={{ mt: 1.5, pt: 1.5, borderTop: `1px solid ${colors.line}` }}>
+            <InfoRow label="Cash you collected" value={formatEGP(cashCollected)} />
+            <InfoRow
+              label={owed >= 0 ? 'Frostride pays you' : 'You owe Frostride'}
+              value={formatEGP(Math.abs(owed))}
+              strong
+            />
+          </Box>
+        )}
+        {paidAt && (
+          <Typography variant="body2" sx={{ mt: 1, fontWeight: 600 }}>
+            Paid {formatDate(paidAt)}
+          </Typography>
+        )}
       </Box>
 
       <SectionLabel>Trips this week</SectionLabel>
@@ -35,7 +48,7 @@ export function Earnings() {
             <Typography sx={{ fontWeight: 600, whiteSpace: 'nowrap' }}>{formatEGP(t.pay)}</Typography>
           </Box>
           <Typography variant="body2" sx={{ color: 'text.secondary' }} noWrap>
-            {formatDayTime(t.times.deliveredAt)} · {t.distanceKm} km · {t.shipper.name}
+            {formatDayTime(t.times.deliveredAt)} · {Math.round(t.distanceKm)} km{t.cashCollected ? ' · cash' : ''}
           </Typography>
         </Box>
       ))}

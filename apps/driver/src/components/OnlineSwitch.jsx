@@ -19,7 +19,7 @@ export function OnlineSwitch({ online, onChange, area }) {
           </Typography>
         </Box>
         <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.25 }}>
-          {online ? `Looking for loads near ${area}` : 'Go online to get loads'}
+          {online ? 'Looking for loads near you' : 'Go online to get loads'}
         </Typography>
       </Box>
       <Box

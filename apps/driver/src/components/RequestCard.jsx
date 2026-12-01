@@ -1,6 +1,6 @@
 import { Alert, Box, Button, LinearProgress, Typography } from '@mui/material';
 import { colors } from '@frostride/ui';
-import { cargoLabel, formatEGP } from '@frostride/data';
+import { cargoLabel, formatDayTime, formatEGP } from '@frostride/data';
 
 function Stop({ kind, title, detail }) {
   return (
@@ -23,15 +23,15 @@ function Stop({ kind, title, detail }) {
 }
 
 /** A new load with a countdown. Accept or decline. */
-export function RequestCard({ request, secondsLeft, onAccept, onDecline, busy, error }) {
-  const pct = Math.max(0, Math.min(100, (secondsLeft / 20) * 100));
+export function RequestCard({ request, secondsLeft, total, onAccept, onDecline, busy, error }) {
+  const pct = Math.max(0, Math.min(100, (secondsLeft / total) * 100));
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }} role="alertdialog" aria-labelledby="request-title" aria-describedby="request-pay">
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
         <Typography id="request-title" variant="h3" component="h2">
           New load
         </Typography>
-        <Typography variant="body2" sx={{ fontWeight: 600, color: secondsLeft <= 5 ? 'text.primary' : 'text.secondary', fontVariantNumeric: 'tabular-nums' }} aria-live="off">
+        <Typography variant="body2" sx={{ fontWeight: 600, color: secondsLeft <= 5 ? 'text.primary' : 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>
           {secondsLeft} s
         </Typography>
       </Box>
@@ -42,19 +42,28 @@ export function RequestCard({ request, secondsLeft, onAccept, onDecline, busy, e
           {formatEGP(request.pay)}
         </Typography>
         <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-          {request.distanceKm} km trip
+          {Math.round(request.distanceKm)} km trip
         </Typography>
       </Box>
 
       <Box sx={{ display: 'grid', gap: 1 }}>
-        <Stop kind="pickup" title={request.pickup.name} detail={`Pickup · ${request.pickupKm} km from you`} />
-        <Stop kind="dropoff" title={request.dropoff.name} detail={`Drop-off · ${request.dropoff.region}`} />
+        <Stop
+          kind="pickup"
+          title={request.pickup.name}
+          detail={[request.pickupKm != null ? `About ${request.pickupKm} km from you` : 'Pickup', request.scheduled ? formatDayTime(request.pickupAt) : null].filter(Boolean).join(' · ')}
+        />
+        <Stop kind="dropoff" title={request.dropoff.name} detail={request.dropoff.detail || 'Drop-off'} />
       </Box>
 
       <Box sx={{ px: 1.5, py: 1, borderRadius: '12px', bgcolor: colors.ice }}>
         <Typography variant="body2" sx={{ fontWeight: 600, color: colors.primaryDark }}>
           {request.tempPreset.label} {request.tempPreset.range} · {request.pallets} pallets · {cargoLabel(request.cargo)}
         </Typography>
+        {request.paymentMethod === 'cash' && (
+          <Typography variant="body2" sx={{ color: colors.primaryDark }}>
+            Collect {formatEGP(request.price.total)} in cash at delivery
+          </Typography>
+        )}
       </Box>
 
       {error && <Alert severity="error">{error.message}</Alert>}

@@ -1,48 +1,88 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '@frostride/data';
 import { createSession } from '@frostride/data/react';
 
 export const { SessionProvider, useSession } = createSession('driver');
 
-const key = (id) => `frostride:online:${id}`;
-
 /**
- * Online / offline, remembered across reloads. While online the app tells the
- * dispatcher every few seconds that this driver can take loads.
+ * Follows the phone's GPS while `active` and sends the position to the server
+ * every 10 seconds, or sooner after moving 100 m. Browsers only share the
+ * location while the app is open on screen, so a screen wake lock is held too.
  */
-export function useOnline(driverId) {
-  const [online, setOnlineState] = useState(() => {
-    try {
-      return window.localStorage.getItem(key(driverId)) === '1';
-    } catch {
-      return false;
-    }
-  });
-
-  const setOnline = useCallback(
-    (value) => {
-      setOnlineState(value);
-      try {
-        window.localStorage.setItem(key(driverId), value ? '1' : '0');
-      } catch {
-        // ignore
-      }
-      api.setOnline(driverId, value);
-    },
-    [driverId],
-  );
+export function useGps(active) {
+  const [state, setState] = useState({ error: null, fix: null });
+  const last = useRef({ at: 0, lat: 0, lng: 0 });
+  const prev = useRef(null);
 
   useEffect(() => {
-    if (!online) return undefined;
-    api.setOnline(driverId, true);
-    const id = setInterval(() => api.setOnline(driverId, true), 3000);
-    const bye = () => api.setOnline(driverId, false);
-    window.addEventListener('pagehide', bye);
-    return () => {
-      clearInterval(id);
-      window.removeEventListener('pagehide', bye);
+    if (!active) return undefined;
+    if (!navigator.geolocation) {
+      setState({ error: 'This phone cannot share its location.', fix: null });
+      return undefined;
+    }
+    let lock = null;
+    const keepAwake = async () => {
+      try {
+        lock = await navigator.wakeLock?.request('screen');
+      } catch {
+        // not available or refused; tracking still works while the screen is on
+      }
     };
-  }, [online, driverId]);
+    keepAwake();
+    const onVisible = () => document.visibilityState === 'visible' && keepAwake();
+    document.addEventListener('visibilitychange', onVisible);
 
-  return [online, setOnline];
+    const id = navigator.geolocation.watchPosition(
+      (p) => {
+        const { latitude: lat, longitude: lng, heading, speed, accuracy } = p.coords;
+        let bearing = Number.isFinite(heading) ? heading : null;
+        if (bearing == null && prev.current) {
+          const dy = lat - prev.current.lat;
+          const dx = (lng - prev.current.lng) * Math.cos((lat * Math.PI) / 180);
+          if (Math.hypot(dx, dy) > 0.0002) bearing = ((Math.atan2(dx, dy) * 180) / Math.PI + 360) % 360;
+        }
+        prev.current = { lat, lng };
+        setState({ error: null, fix: { lat, lng, accuracy } });
+        const now = Date.now();
+        const moved = Math.hypot(lat - last.current.lat, (lng - last.current.lng) * Math.cos((lat * Math.PI) / 180)) * 111;
+        if (now - last.current.at > 10_000 || moved > 0.1) {
+          last.current = { at: now, lat, lng };
+          api.sendLocation({ lat, lng, heading: bearing, speed, accuracy }).catch(() => {});
+        }
+      },
+      (err) => {
+        setState({
+          error: err.code === 1 ? 'Location is blocked. Allow it for this site in your browser settings so shippers can follow you.' : 'Waiting for a GPS signal…',
+          fix: null,
+        });
+      },
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 30_000 },
+    );
+    return () => {
+      navigator.geolocation.clearWatch(id);
+      document.removeEventListener('visibilitychange', onVisible);
+      lock?.release?.().catch?.(() => {});
+    };
+  }, [active]);
+
+  return state;
+}
+
+/** Online / offline, stored on the server. */
+export function useOnline() {
+  const { me, refresh } = useSession();
+  const [error, setError] = useState(null);
+  const setOnline = useCallback(
+    async (online) => {
+      setError(null);
+      try {
+        await api.setOnline(online);
+      } catch (err) {
+        setError(err);
+      }
+      refresh();
+    },
+    [refresh],
+  );
+  return [Boolean(me?.online), setOnline, error];
 }

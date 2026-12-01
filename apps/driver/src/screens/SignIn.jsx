@@ -4,7 +4,7 @@ import { Logo, PhoneSignIn, PhotoInput } from '@frostride/ui';
 import { MAX_PALLETS, api, formatPhone } from '@frostride/data';
 import { useSession } from '../session.jsx';
 
-function SignUp({ phone, onDone }) {
+function SignUp({ signupToken, onDone, onRestart }) {
   const [name, setName] = useState('');
   const [plate, setPlate] = useState('');
   const [capacity, setCapacity] = useState('');
@@ -18,15 +18,16 @@ function SignUp({ phone, onDone }) {
     setBusy(true);
     setError('');
     try {
-      await api.signUpDriver({ phone, name, plate, capacity: Number(capacity), documents: { license, truck } });
+      await api.signUpDriver({ signupToken, name, plate, capacity: Number(capacity), documents: { license, truck } });
       onDone();
     } catch (err) {
       setError(err.message);
       setBusy(false);
+      if (err.code === 'signup_expired') onRestart();
     }
   }
 
-  const ready = name.trim().length >= 3 && plate.trim().length >= 5 && Number(capacity) > 0 && license && truck;
+  const ready = name.trim().split(/\s+/).length >= 2 && plate.trim().length >= 5 && Number(capacity) > 0 && license && truck;
 
   return (
     <Box component="form" onSubmit={submit} noValidate sx={{ px: 3, pt: 'calc(env(safe-area-inset-top, 0px) + 40px)', pb: 4, display: 'flex', flexDirection: 'column', gap: 2.25 }}>
@@ -37,7 +38,7 @@ function SignUp({ phone, onDone }) {
         </Typography>
         <Typography sx={{ color: 'text.secondary' }}>We check your documents before your first load.</Typography>
       </Box>
-      <TextField label="Full name" value={name} onChange={(e) => setName(e.target.value)} slotProps={{ htmlInput: { autoComplete: 'name', maxLength: 60 } }} />
+      <TextField label="Full name" value={name} onChange={(e) => setName(e.target.value)} slotProps={{ htmlInput: { autoComplete: 'name', maxLength: 80 } }} />
       <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.5 }}>
         <TextField
           label="Truck plate"
@@ -76,9 +77,9 @@ function SignUp({ phone, onDone }) {
 
 export function SignIn() {
   const { refresh } = useSession();
-  const [newPhone, setNewPhone] = useState(null);
+  const [signupToken, setSignupToken] = useState(null);
 
-  if (newPhone) return <SignUp phone={newPhone} onDone={refresh} />;
+  if (signupToken) return <SignUp signupToken={signupToken} onDone={refresh} onRestart={() => setSignupToken(null)} />;
 
   return (
     <PhoneSignIn
@@ -86,18 +87,10 @@ export function SignIn() {
       requestCode={(phone) => api.requestCode(phone)}
       formatPhone={formatPhone}
       verify={async (phone, code) => {
-        const res = await api.verifyCode('driver', phone, code);
-        if (res.isNew) setNewPhone(phone);
+        const res = await api.verifyCode(phone, code);
+        if (res.isNew) setSignupToken(res.signupToken);
         else refresh();
       }}
-      hint={
-        api.demo
-          ? (step) =>
-              step === 'phone'
-                ? 'Demo build: use 0100 555 0201 for an approved driver, or any other number to sign up.'
-                : 'Demo build: any 4 digits work.'
-          : undefined
-      }
     />
   );
 }

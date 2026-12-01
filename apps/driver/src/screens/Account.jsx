@@ -1,5 +1,6 @@
 import { Box, Button, Typography } from '@mui/material';
 import { InfoRow, Page, SectionLabel, StatusChip, colors } from '@frostride/ui';
+import { formatPhone } from '@frostride/data';
 import { useSession } from '../session.jsx';
 
 const DOC_STATUS = {
@@ -17,10 +18,11 @@ export function Account() {
       <Box sx={{ border: `1px solid ${colors.line}`, borderRadius: '14px', px: 2, py: 1, mb: 3 }}>
         <InfoRow label="Name" value={me.name} />
         <InfoRow label="Truck plate" value={me.plate} />
+        <InfoRow label="Phone" value={formatPhone(me.phone)} />
       </Box>
 
       <SectionLabel>Documents</SectionLabel>
-      <Box sx={{ border: `1px solid ${colors.line}`, borderRadius: '14px', px: 2, py: 0.5, mb: me.status === 'suspended' ? 1.5 : 3 }}>
+      <Box sx={{ border: `1px solid ${colors.line}`, borderRadius: '14px', px: 2, py: 0.5, mb: me.status === 'suspended' || me.reviewNote ? 1.5 : 3 }}>
         {(me.documents ?? []).map((d, i) => (
           <Box key={d.kind} sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', py: 1.25, borderTop: i ? `1px solid ${colors.line}` : 'none' }}>
             <Typography variant="body2">{d.label}</Typography>
@@ -28,9 +30,14 @@ export function Account() {
           </Box>
         ))}
       </Box>
+      {me.reviewNote && (
+        <Typography variant="body2" sx={{ mb: 3 }}>
+          {me.reviewNote}
+        </Typography>
+      )}
       {me.status === 'suspended' && (
         <Typography variant="body2" sx={{ fontWeight: 600, mb: 3 }}>
-          Your account is on hold. Call Frostride support.
+          Your account is on hold. Call Frostride.
         </Typography>
       )}
 
