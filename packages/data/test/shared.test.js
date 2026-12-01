@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_PRICING, TEMPS, driverPay, priceFor, validatePricing } from '../src/pricing.js';
+import { DEFAULT_PRICING, TEMPS, TEMP_IDS, driverPay, priceFor, validatePricing } from '../src/pricing.js';
 import { formatEGP, formatTemp, isValidPhone, normalizePhone, normalizePlate } from '../src/format.js';
 import { cumulative, locateOnPath, restOfPath, simplifyPath, slicePath } from '../src/geo.js';
 import { matchPlaces } from '../src/places.js';
@@ -24,6 +24,20 @@ test('fares add the temperature extra and respect the minimum', () => {
   const short = priceFor(10, 'cool', DEFAULT_PRICING);
   assert.equal(short.total, DEFAULT_PRICING.minimumFare);
   assert.equal(short.minimumApplied, true);
+});
+
+test('ENG-9: receipt lines add up to the total, and no fare is below the minimum', () => {
+  const wrong = [];
+  for (const temp of TEMP_IDS) {
+    for (let tenths = 10; tenths <= 9000; tenths++) {
+      const p = priceFor(tenths / 10, temp, DEFAULT_PRICING);
+      if (p.total < DEFAULT_PRICING.minimumFare || (!p.minimumApplied && p.base + p.extra !== p.total)) wrong.push(`${tenths / 10} km ${temp}`);
+    }
+  }
+  assert.deepEqual(wrong.slice(0, 5), [], `${wrong.length} fares wrong`);
+  // A minimum that is not a multiple of 10 still holds after rounding.
+  const odd = { ratePerKm: 1, extras: { frozen: 0, chilled: 0, cool: 0 }, minimumFare: 1503, driverShare: 85 };
+  assert.ok(priceFor(1504, 'cool', odd).total >= 1503);
 });
 
 test('driver pay uses the configured share', () => {

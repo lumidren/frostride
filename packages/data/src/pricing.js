@@ -35,16 +35,20 @@ export function cargoLabel(id) {
   return CARGO_TYPES.find((c) => c.id === id)?.label ?? 'Other';
 }
 
-/** Fare for a trip. Amounts are whole EGP, rounded to 10. */
+/**
+ * Fare for a trip. Amounts are whole EGP, rounded to 10. Only the total is
+ * rounded from the exact fare; the extra is what is left after the base, so
+ * the two receipt lines always add up to the total.
+ */
 export function priceFor(km, temp, pricing = DEFAULT_PRICING) {
-  const base = km * pricing.ratePerKm;
-  const extra = (base * (pricing.extras[temp] ?? 0)) / 100;
-  const raw = base + extra;
-  const minimumApplied = raw < pricing.minimumFare;
+  const exactBase = km * pricing.ratePerKm;
+  const rounded = round10(exactBase * (1 + (pricing.extras[temp] ?? 0) / 100));
+  const minimumApplied = rounded < pricing.minimumFare;
+  const base = round10(exactBase);
   return {
-    base: round10(base),
-    extra: round10(extra),
-    total: minimumApplied ? pricing.minimumFare : round10(raw),
+    base,
+    extra: rounded - base,
+    total: minimumApplied ? pricing.minimumFare : rounded,
     minimumApplied,
   };
 }
