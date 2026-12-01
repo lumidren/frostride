@@ -230,7 +230,9 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
       expiredAt: t.expired_at,
       times: { acceptedAt: t.accepted_at, arrivedAt: t.arrived_at, loadedAt: t.loaded_at, deliveredAt: t.delivered_at },
       driver: driver
-        ? { id: driver.id, name: role === 'public' ? driver.name.split(' ')[0] : driver.name, plate: driver.plate, capacity: driver.capacity, phone: role === 'public' ? null : driver.phone }
+        ? role === 'public'
+          ? { name: driver.name.split(' ')[0], plate: driver.plate, capacity: driver.capacity, phone: null }
+          : { id: driver.id, name: driver.name, plate: driver.plate, capacity: driver.capacity, phone: driver.phone }
         : null,
     };
     if (role === 'public') return out;
@@ -239,7 +241,8 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
     Object.assign(out, {
       shipper: shipper ? { id: shipper.id, name: shipper.name, phone: shipper.phone } : null,
       price: { base: t.price_base, extra: t.price_extra, total: t.price_total, minimumApplied: Boolean(t.minimum_applied) },
-      pay: t.driver_pay,
+      // The driver's share is for the driver and the team, not the shipper.
+      pay: role === 'shipper' ? null : t.driver_pay,
       paymentMethod: t.payment_method,
       cashCollected: Boolean(t.cash_collected),
       invoicePaidAt: t.invoice_paid_at,
@@ -247,9 +250,7 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
       photos: { pickup: files.link(t.pickup_photo), delivery: files.link(t.delivery_photo) },
     });
     if (role === 'shipper' || role === 'admin') out.shareUrl = shareUrl(t);
-    if (role === 'driver') {
-      out.price = role === 'driver' ? { total: t.price_total } : out.price;
-    }
+    if (role === 'driver') out.price = { total: t.price_total };
     return out;
   }
 
@@ -269,9 +270,13 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
   function createShipper(auth, phone, input) {
     const name = str(input?.name, 80, 'company name');
     if (name.length < 2) throw bad('short_name', 'Enter your company name.');
-    const user = auth.createUser({ role: 'shipper', phone, name });
-    db.run('INSERT INTO shippers (user_id) VALUES (?)', user.id);
-    if (input?.address) setShipperAddress(user, input.address);
+    const address = input?.address ? place(input.address, 'address') : null;
+    const user = db.tx(() => {
+      const u = auth.createUser({ role: 'shipper', phone, name });
+      db.run('INSERT INTO shippers (user_id) VALUES (?)', u.id);
+      if (address) db.run('UPDATE shippers SET address_label = ?, address_detail = ?, address_lat = ?, address_lng = ? WHERE user_id = ?', address.name, address.detail, address.lat, address.lng, u.id);
+      return u;
+    });
     hub.toRole('admin', { type: 'shippers' });
     return user;
   }
@@ -339,6 +344,8 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
     const profile = shipperProfile(user);
     const method = input?.paymentMethod === 'invoice' ? 'invoice' : 'cash';
     if (method === 'invoice' && !profile.invoiceEnabled) throw bad('no_invoice', 'Paying by invoice is not set up for your company yet. Call Frostride to set it up.');
+    const open = db.one("SELECT COUNT(*) AS n FROM trips WHERE shipper_id = ? AND status IN ('scheduled', 'searching', 'accepted', 'at_pickup', 'on_road')", user.id).n;
+    if (open >= D.maxOpenTrips) throw bad('too_many_open', `You have ${open} trips open. Call Frostride if you need more trucks at once.`);
 
     const now = Date.now();
     let pickupAt = now;
@@ -403,8 +410,35 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
     const t = getTrip(id);
     if (!t) throw notFound();
     if (role === 'shipper' && t.shipper_id !== user.id) throw notFound();
-    if (role === 'driver' && t.driver_id !== user.id && !db.one('SELECT 1 FROM trip_offers WHERE trip_id = ? AND driver_id = ?', id, user.id)) throw notFound();
+    if (role === 'driver' && t.driver_id !== user.id) throw notFound();
     return t;
+  }
+
+  /** An offer this driver can still answer right now, if any. */
+  const openOffer = (driverId, tripId, now = Date.now()) =>
+    db.one(
+      `SELECT o.* FROM trip_offers o JOIN trips t ON t.id = o.trip_id
+       WHERE o.trip_id = ? AND o.driver_id = ? AND o.response IS NULL AND o.expires_at > ? AND t.status = 'searching'`,
+      tripId,
+      driverId,
+      now,
+    );
+
+  /** What a driver sees of a load before accepting: no phone numbers or photos. */
+  function offerView(t, user, o) {
+    const d = getDriver(user.id);
+    const v = view(t, 'driver');
+    const pickupKm = d?.last_lat != null ? Math.round(haversineKm([d.last_lat, d.last_lng], [t.pickup_lat, t.pickup_lng]) * 1.3) : null;
+    return { ...v, shipper: { name: v.shipper?.name ?? '' }, driver: null, photos: { pickup: null, delivery: null }, offeredAt: o.offered_at, expiresAt: o.expires_at, pickupKm };
+  }
+
+  /** A driver may read their own trips, and a load only while its offer is open. */
+  function driverTrip(user, id) {
+    const t = getTrip(id);
+    if (t && t.driver_id === user.id) return view(t, 'driver');
+    const o = t && openOffer(user.id, id);
+    if (o) return offerView(t, user, o);
+    throw notFound();
   }
 
   function cancel(user, role, id) {
@@ -494,6 +528,22 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
   const loop = setInterval(dispatch, 3000);
   loop.unref();
 
+  // -------------------------------------------------------------- retention
+
+  /** Deletes GPS tracks and audit entries past their keep period, and stale map cache. */
+  function cleanUp() {
+    const now = Date.now();
+    try {
+      db.run('DELETE FROM trip_track WHERE at < ?', now - config.retention.trackDays * 86_400_000);
+      db.run('DELETE FROM audit_log WHERE at < ?', now - config.retention.logDays * 86_400_000);
+      geo.prune?.();
+    } catch (err) {
+      log.error?.(`clean-up failed: ${err.stack ?? err}`);
+    }
+  }
+  const cleaner = setInterval(cleanUp, 6 * HOUR);
+  cleaner.unref();
+
   // -------------------------------------------------------------- drivers
 
   function driverProfile(user) {
@@ -524,16 +574,27 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
     const capacity = Number(input?.capacity);
     if (!Number.isInteger(capacity) || capacity < 1 || capacity > MAX_PALLETS) throw bad('bad_capacity', `Enter between 1 and ${MAX_PALLETS} pallets.`);
     if (!input?.documents?.license || !input?.documents?.truck) throw bad('missing_documents', 'Add a photo of both documents.');
-    return db.tx(() => {
-      const user = auth.createUser({ role: 'driver', phone, name });
-      db.run("INSERT INTO drivers (user_id, plate, capacity, status) VALUES (?, ?, ?, 'pending')", user.id, plate, capacity);
-      for (const kind of ['license', 'truck']) {
-        const fileId = files.saveImage(input.documents[kind], { ownerId: user.id, kind: `document:${kind}` });
-        db.run('INSERT INTO driver_documents (driver_id, kind, file_id, created_at) VALUES (?, ?, ?, ?)', user.id, kind, fileId, Date.now());
-      }
-      hub.toRole('admin', { type: 'drivers' });
-      return user;
-    });
+    // Check both photos before anything is written, and remove them if the account is not created.
+    const docs = ['license', 'truck'].map((kind) => [kind, files.check(input.documents[kind])]);
+    const written = [];
+    let user;
+    try {
+      user = db.tx(() => {
+        const u = auth.createUser({ role: 'driver', phone, name });
+        db.run("INSERT INTO drivers (user_id, plate, capacity, status) VALUES (?, ?, ?, 'pending')", u.id, plate, capacity);
+        for (const [kind, img] of docs) {
+          const fileId = files.store(img, { ownerId: u.id, kind: `document:${kind}` });
+          written.push(fileId);
+          db.run('INSERT INTO driver_documents (driver_id, kind, file_id, created_at) VALUES (?, ?, ?, ?)', u.id, kind, fileId, Date.now());
+        }
+        return u;
+      });
+    } catch (err) {
+      files.discard(written);
+      throw err;
+    }
+    hub.toRole('admin', { type: 'drivers' });
+    return user;
   }
 
   function requireApproved(user) {
@@ -590,11 +651,7 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
       now,
     );
     if (!o) return null;
-    const t = getTrip(o.trip_id);
-    const d = getDriver(user.id);
-    const v = view(t, 'driver');
-    const pickupKm = d?.last_lat != null ? Math.round(haversineKm([d.last_lat, d.last_lng], [t.pickup_lat, t.pickup_lng]) * 1.3) : null;
-    return { ...v, shipper: { name: v.shipper.name }, offeredAt: o.offered_at, expiresAt: o.expires_at, pickupKm };
+    return offerView(getTrip(o.trip_id), user, o);
   }
 
   async function accept(user, id) {
@@ -654,7 +711,9 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
 
   function nearEnough(user, lat, lng, what) {
     const d = getDriver(user.id);
-    if (!d?.last_seen || Date.now() - d.last_seen > 5 * MIN) return;
+    if (d?.last_lat == null || !d.last_seen || Date.now() - d.last_seen > 5 * MIN) {
+      throw bad('no_location', 'Your location is not coming through. Turn on location for the driver app, keep it open, and tap again.');
+    }
     const km = haversineKm([d.last_lat, d.last_lng], [lat, lng]);
     if (km > D.geofenceKm) throw bad('too_far', `You are ${Math.round(km)} km from the ${what}. Tap again when you get there.`);
   }
@@ -663,6 +722,20 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
     const n = Number(v);
     if (v === '' || v == null || !Number.isFinite(n) || n < -40 || n > 40) throw bad('bad_reading', 'Enter the temperature shown on the cooling unit, in °C.');
     return Math.round(n * 10) / 10;
+  }
+
+  /** Saves a checked photo and runs the trip update in one transaction; the photo is removed if the update fails. */
+  function stepWithPhoto(img, user, kind, update) {
+    let photo = null;
+    try {
+      db.tx(() => {
+        photo = files.store(img, { ownerId: user.id, kind });
+        update(photo);
+      });
+    } catch (err) {
+      if (photo) files.discard([photo]);
+      throw err;
+    }
   }
 
   function arrived(user, id) {
@@ -677,10 +750,11 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
   function loaded(user, id, input) {
     const t = ownLiveTrip(user, id, 'at_pickup');
     const temp = reading(input?.temperature);
-    const photo = files.saveImage(input?.photo, { ownerId: user.id, kind: 'trip:pickup' });
+    const img = files.check(input?.photo);
     const now = Date.now();
-    db.tx(() => {
-      db.run("UPDATE trips SET status = 'on_road', loaded_at = ?, pickup_photo = ?, pickup_temp = ? WHERE id = ? AND status = 'at_pickup'", now, photo, temp, id);
+    stepWithPhoto(img, user, 'trip:pickup', (photo) => {
+      const r = db.run("UPDATE trips SET status = 'on_road', loaded_at = ?, pickup_photo = ?, pickup_temp = ? WHERE id = ? AND status = 'at_pickup'", now, photo, temp, id);
+      if (!r.changes) throw bad('wrong_step', 'This trip has moved on. Pull down to refresh.');
       db.run("INSERT INTO temp_readings (trip_id, at, value, source) VALUES (?, ?, ?, 'driver')", id, now, temp);
     });
     checkTemp(getTrip(id), temp);
@@ -694,10 +768,10 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
     nearEnough(user, t.dropoff_lat, t.dropoff_lng, 'drop-off');
     const temp = reading(input?.temperature);
     if (t.payment_method === 'cash' && input?.cashCollected !== true) throw bad('cash_needed', `Collect ${t.price_total} EGP in cash before you finish.`);
-    const photo = files.saveImage(input?.photo, { ownerId: user.id, kind: 'trip:delivery' });
+    const img = files.check(input?.photo);
     const now = Date.now();
-    db.tx(() => {
-      db.run(
+    stepWithPhoto(img, user, 'trip:delivery', (photo) => {
+      const r = db.run(
         "UPDATE trips SET status = 'delivered', delivered_at = ?, delivery_photo = ?, delivery_temp = ?, cash_collected = ? WHERE id = ? AND status = 'on_road'",
         now,
         photo,
@@ -705,6 +779,7 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
         t.payment_method === 'cash' ? 1 : 0,
         id,
       );
+      if (!r.changes) throw bad('wrong_step', 'This trip has moved on. Pull down to refresh.');
       db.run("INSERT INTO temp_readings (trip_id, at, value, source) VALUES (?, ?, ?, 'driver')", id, now, temp);
     });
     const after = getTrip(id);
@@ -771,6 +846,9 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
     const at = Number.isFinite(Number(input?.at)) ? Math.min(now, Math.max(now - HOUR, Number(input.at))) : now;
     const t = db.one("SELECT * FROM trips WHERE driver_id = ? AND status IN ('accepted', 'at_pickup', 'on_road')", d.user_id);
     if (!t) return { stored: false, reason: 'no active trip' };
+    // Readings only move forward in time, so nobody can back-fill good values over a warm spell.
+    const last = db.one("SELECT MAX(at) AS at FROM temp_readings WHERE trip_id = ? AND source = 'sensor'", t.id).at;
+    if (at < (t.accepted_at ?? 0) || (last != null && at <= last)) return { stored: false, reason: 'older than the last reading' };
     db.run("INSERT INTO temp_readings (trip_id, at, value, source) VALUES (?, ?, ?, 'sensor')", t.id, at, Math.round(value * 10) / 10);
     checkTemp(t, value);
     tripMoved(t);
@@ -880,8 +958,9 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
   function adminShippers() {
     return db
       .all(
-        `SELECT u.id, u.name, u.phone, u.created_at, s.invoice_enabled, s.address_label,
+        `SELECT u.id, u.name, u.phone, u.created_at, u.disabled, s.invoice_enabled, s.address_label,
            (SELECT COUNT(*) FROM trips t WHERE t.shipper_id = u.id AND t.status = 'delivered') AS trip_count,
+           (SELECT COUNT(*) FROM trips t WHERE t.shipper_id = u.id AND t.status = 'cancelled' AND t.cancelled_by = 'shipper' AND t.accepted_at IS NOT NULL) AS late_cancels,
            (SELECT COALESCE(SUM(price_total), 0) FROM trips t WHERE t.shipper_id = u.id AND t.status = 'delivered') AS spent,
            (SELECT COALESCE(SUM(price_total), 0) FROM trips t WHERE t.shipper_id = u.id AND t.status = 'delivered' AND t.payment_method = 'invoice' AND t.invoice_paid_at IS NULL) AS unpaid,
            (SELECT MAX(created_at) FROM trips t WHERE t.shipper_id = u.id) AS last_trip_at
@@ -894,6 +973,8 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
         area: s.address_label,
         joinedAt: s.created_at,
         invoiceEnabled: Boolean(s.invoice_enabled),
+        blocked: Boolean(s.disabled),
+        lateCancels: s.late_cancels,
         tripCount: s.trip_count,
         spent: s.spent,
         unpaid: s.unpaid,
@@ -906,6 +987,23 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
     if (!r.changes) throw notFound();
     audit(admin.id, enabled ? 'shipper.invoice_on' : 'shipper.invoice_off', shipperId);
     hub.toUsers([shipperId], { type: 'me' });
+    return adminShippers().find((s) => s.id === shipperId);
+  }
+
+  /** Blocks a shipper: no sign-in, no new bookings, waiting loads cancelled. Trips with a truck already assigned go on. */
+  function setShipperBlocked(admin, shipperId, blocked) {
+    const r = db.run("UPDATE users SET disabled = ? WHERE id = ? AND role = 'shipper'", blocked ? 1 : 0, shipperId);
+    if (!r.changes) throw notFound();
+    if (blocked) {
+      const now = Date.now();
+      for (const t of db.all("SELECT * FROM trips WHERE shipper_id = ? AND status IN ('scheduled', 'searching')", shipperId)) {
+        db.run("UPDATE trips SET status = 'cancelled', cancelled_at = ?, cancelled_by = 'admin' WHERE id = ? AND status = ?", now, t.id, t.status);
+        db.run("UPDATE trip_offers SET response = 'closed' WHERE trip_id = ? AND response IS NULL", t.id);
+        tripChanged(t);
+      }
+    }
+    audit(admin.id, blocked ? 'shipper.block' : 'shipper.unblock', shipperId);
+    hub.toRole('admin', { type: 'shippers' });
     return adminShippers().find((s) => s.id === shipperId);
   }
 
@@ -943,7 +1041,7 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
     },
     book,
     shipperTrips,
-    trip: (user, role, id) => view(tripFor(user, role, id), role),
+    trip: (user, role, id) => (role === 'driver' ? driverTrip(user, id) : view(tripFor(user, role, id), role)),
     cancel,
     driverProfile,
     createDriver,
@@ -969,8 +1067,13 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
     adminShippers,
     setInvoice,
     invoicesPaid,
+    setShipperBlocked,
     publicTrack,
     dispatch,
-    stop: () => clearInterval(loop),
+    cleanUp,
+    stop: () => {
+      clearInterval(loop);
+      clearInterval(cleaner);
+    },
   };
 }
