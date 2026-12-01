@@ -55,23 +55,35 @@ export function Drive() {
   const [delivered, setDelivered] = useState(null);
   const [abandoning, setAbandoning] = useState(false);
 
-  const { data: active } = useQuery(() => api.activeTrip(), [], { refreshMs: 20_000 });
+  const { data: active, reload: reloadActive } = useQuery(() => api.activeTrip(), [], { refreshMs: 20_000 });
   const gps = useGps(approved && (online || Boolean(active)));
   const looking = approved && online && !active && !delivered;
-  const { data: offer } = useQuery(() => (looking ? api.openRequest() : Promise.resolve(null)), [looking], { refreshMs: looking ? 4000 : 0 });
+  const { data: offer, reload: reloadOffer } = useQuery(() => (looking ? api.openRequest() : Promise.resolve(null)), [looking], { refreshMs: looking ? 4000 : 0 });
+  const [declinedId, setDeclinedId] = useState(null);
   const now = useNow(500);
 
-  const accept = useAction((tripId) => api.acceptRequest(tripId));
-  const decline = useAction((tripId) => api.declineRequest(tripId));
-  const abandon = useAction((tripId) => api.abandonTrip(tripId));
-  const step = useAction(async (kind, input) => {
-    if (kind === 'arrived') return api.arrivedAtPickup(active.id);
-    if (kind === 'loaded') return api.confirmLoaded(active.id, input);
-    return api.confirmDelivered(active.id, input);
-  });
+  // Each action shows its result at once, not after the next live event or poll.
+  const after = (fn, ...reloads) => async (...args) => {
+    try {
+      return await fn(...args);
+    } finally {
+      for (const r of reloads) r();
+    }
+  };
+  const accept = useAction(after((tripId) => api.acceptRequest(tripId), reloadActive, reloadOffer));
+  const decline = useAction(after((tripId) => api.declineRequest(tripId), reloadOffer));
+  const abandon = useAction(after((tripId) => api.abandonTrip(tripId), reloadActive));
+  const step = useAction(
+    after(async (kind, input) => {
+      if (kind === 'arrived') return api.arrivedAtPickup(active.id);
+      if (kind === 'loaded') return api.confirmLoaded(active.id, input);
+      return api.confirmDelivered(active.id, input);
+    }, reloadActive),
+  );
 
   const secondsLeft = offer ? Math.max(0, Math.ceil((offer.expiresAt - now) / 1000)) : 0;
-  const request = offer && secondsLeft > 0 && !decline.pending ? offer : null;
+  // A declined load disappears at once (REVIEW F3), not at the next poll.
+  const request = offer && secondsLeft > 0 && !decline.pending && offer.id !== declinedId ? offer : null;
 
   const here = gps.fix ? [gps.fix.lat, gps.fix.lng] : me.position ? [me.position.lat, me.position.lng] : null;
   const padding = { top: 48, bottom: sheetH + 24, left: 40, right: 40 };
@@ -108,7 +120,10 @@ export function Drive() {
         busy={accept.pending}
         error={accept.error}
         onAccept={() => accept.run(request.id).catch(() => {})}
-        onDecline={() => decline.run(request.id).catch(() => {})}
+        onDecline={() => {
+          setDeclinedId(request.id);
+          decline.run(request.id).catch(() => {});
+        }}
       />
     );
   else

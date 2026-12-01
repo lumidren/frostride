@@ -169,8 +169,8 @@ export function LiveTrip() {
   const navigate = useNavigate();
   const location = useLocation();
   const now = useNow(30_000);
-  const { data: trip, error } = useQuery(() => api.trip(id), [id], { refreshMs: 15_000 });
-  const cancel = useAction(() => api.cancelTrip(id));
+  const { data: trip, error, reload } = useQuery(() => api.trip(id), [id], { refreshMs: 15_000 });
+  const cancel = useAction(() => api.cancelTrip(id).finally(reload));
   const [sheetH, setSheetH] = useState(360);
   const [asking, setAsking] = useState(false);
   const [toast, setToast] = useState('');

@@ -72,7 +72,7 @@ function Payouts({ driver, onPaid }) {
 }
 
 function DriverDialog({ driverId, onClose, onDone }) {
-  const { data: driver, error } = useQuery(() => api.driver(driverId), [driverId]);
+  const { data: driver, error, reload } = useQuery(() => api.driver(driverId), [driverId]);
   const [confirm, setConfirm] = useState(null);
   const [note, setNote] = useState('');
   const [key, setKey] = useState(null);
@@ -82,6 +82,7 @@ function DriverDialog({ driverId, onClose, onDone }) {
   async function decide(decision) {
     try {
       await review.run(decision);
+      reload(); // show the new status at once
       setConfirm(null);
       onDone(`${driver.name} ${DONE[decision]}`);
     } catch {

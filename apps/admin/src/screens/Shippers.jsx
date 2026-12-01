@@ -6,13 +6,14 @@ import { useAction, useQuery } from '@frostride/data/react';
 import { Header, matches } from '../components/Header.jsx';
 
 export function Shippers() {
-  const { data: shippers } = useQuery(() => api.shippers(), [], { refreshMs: 60_000, events: ['shippers', 'trip'], liveGapMs: 3000 });
+  const { data: shippers, reload } = useQuery(() => api.shippers(), [], { refreshMs: 60_000, events: ['shippers', 'trip'], liveGapMs: 3000 });
   const [search, setSearch] = useState('');
   const [settle, setSettle] = useState(null);
   const [blocking, setBlocking] = useState(null);
-  const block = useAction((s) => api.blockShipper(s.id, !s.blocked));
-  const invoice = useAction((s) => api.setInvoice(s.id, !s.invoiceEnabled));
-  const paid = useAction((s) => api.invoicesPaid(s.id));
+  // Each change reloads the list at once.
+  const block = useAction((s) => api.blockShipper(s.id, !s.blocked).finally(reload));
+  const invoice = useAction((s) => api.setInvoice(s.id, !s.invoiceEnabled).finally(reload));
+  const paid = useAction((s) => api.invoicesPaid(s.id).finally(reload));
   const list = (shippers ?? []).filter((s) => matches(search, s.name, s.phone, formatPhone(s.phone), s.area));
 
   return (
