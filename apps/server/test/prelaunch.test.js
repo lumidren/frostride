@@ -150,3 +150,23 @@ test('M1: a phone cannot cross 75 km in seconds by sending many small jumps', as
   const done = await d.call('POST', `/api/driver/trips/${data.trip.id}/delivered`, { temperature: 4, photo: PHOTO, cashCollected: true });
   assert.notEqual(done.status, 200, 'delivered 75 km away a few seconds after loading');
 });
+
+// --------------------------------------------------------------- deployment
+
+test('O4: production refuses a plain http address and cookies without Secure', () => {
+  const env = {
+    NODE_ENV: 'production',
+    DATA_DIR: dir,
+    APP_SECRET: 'z'.repeat(40),
+    PUBLIC_URL: 'https://frostride.example',
+    SMS_PROVIDER: 'twilio',
+    TWILIO_ACCOUNT_SID: 'AC0',
+    TWILIO_AUTH_TOKEN: 't',
+    TWILIO_FROM: '+20100',
+    GEOCODER_EMAIL: 'ops@frostride.example',
+    ADMIN_MFA: 'required',
+  };
+  assert.doesNotThrow(() => loadConfig(env), 'the good production settings must load');
+  assert.throws(() => loadConfig({ ...env, PUBLIC_URL: 'http://frostride.example' }), /https/);
+  assert.throws(() => loadConfig({ ...env, SECURE_COOKIES: 'off' }), /Secure/);
+});

@@ -98,6 +98,9 @@ export function loadConfig(env = process.env) {
   }
   if (config.secret.length < 32) throw new Error('APP_SECRET must be at least 32 characters.');
   if (production && !config.publicUrl) throw new Error('PUBLIC_URL is required in production, for example https://frostride.com');
+  // Without https the session cookies travel in the clear and HSTS is off.
+  if (production && !config.publicUrl.startsWith('https://')) throw new Error('PUBLIC_URL must be an https address in production.');
+  if (production && !config.secureCookies) throw new Error('SECURE_COOKIES cannot be switched off in production: session cookies need the Secure flag.');
   if (production && config.sms.provider !== 'twilio') {
     throw new Error('Set SMS_PROVIDER=twilio with TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and TWILIO_FROM or TWILIO_MESSAGING_SERVICE_SID. Sign-in codes cannot be sent otherwise.');
   }

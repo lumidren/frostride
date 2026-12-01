@@ -98,7 +98,8 @@ The apps load their screens from the server, so later changes to the web apps re
 ## The server refuses to start in production when
 
 - `APP_SECRET` is missing or shorter than 32 characters,
-- `PUBLIC_URL` is missing,
+- `PUBLIC_URL` is missing or not an `https://` address,
+- `SECURE_COOKIES` is switched off,
 - `SMS_PROVIDER` is not `twilio` or its credentials are incomplete,
 - the public OpenStreetMap geocoder is used without `GEOCODER_EMAIL`,
 - `ADMIN_MFA` is set to anything but `required`.
