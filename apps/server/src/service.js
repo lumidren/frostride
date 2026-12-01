@@ -4,7 +4,7 @@ import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { DEFAULT_PRICING, MAX_PALLETS, TEMPS, CARGO_TYPES, driverPay, priceFor, validatePricing } from '@frostride/data/pricing';
 import { STATUS_LABELS, isLive } from '@frostride/data/status';
 import { cumulative, haversineKm, locateOnPath, restOfPath, slicePath } from '@frostride/data/geo';
-import { formatEGP, normalizePlate } from '@frostride/data/format';
+import { formatEGP, formatRange, formatTemp, normalizePlate } from '@frostride/data/format';
 import { PLACES } from '@frostride/data/places';
 import { HttpError, bad } from './http.js';
 import { checkPoint } from './geo.js';
@@ -1004,8 +1004,7 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
     const now = Date.now();
     if (t.last_alert_at && now - t.last_alert_at < 30 * MIN) return;
     db.run('UPDATE trips SET last_alert_at = ? WHERE id = ?', now, t.id);
-    const sign = (n) => `${n < 0 ? '−' : ''}${Math.abs(n)}`;
-    text(getUser(t.shipper_id)?.phone, `Frostride temperature alert on ${t.ref}: ${sign(value)}°C. Allowed ${sign(T.min)} to ${sign(T.max)}°C.`);
+    text(getUser(t.shipper_id)?.phone, `Frostride temperature alert on ${t.ref}: ${formatTemp(value)}. Allowed ${formatRange(T.min, T.max)}.`);
     tripChanged(t);
   }
 

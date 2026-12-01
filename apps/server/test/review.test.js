@@ -494,6 +494,8 @@ test('ENG-8: a warm empty truck on its way to pickup sends no alert and does not
   await new Promise((r) => setTimeout(r, 5)); // readings only move forward in time
   await send(13);
   assert.equal(alerts(), 1, 'the first warm reading with cargo on board alerts at once');
+  const alert = app.sms.outbox.findLast((m) => m.to === '01001116301').body;
+  assert.equal(alert, `Frostride temperature alert on ${data.trip.ref}: 13.0°C. Allowed 2 to 8°C.`);
 });
 
 test('ENG-8: after a driver drops a trip, the next truck starts with no old reading or alert timer', async () => {
