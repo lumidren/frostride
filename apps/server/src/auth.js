@@ -1,33 +1,99 @@
-// Sign in: SMS codes for shippers and drivers, email and password for the team.
-// Sessions are random tokens in HttpOnly cookies; only their hashes are stored.
+// Sign in: SMS codes for shippers and drivers, email, password and an
+// authenticator code for the team. Sessions are random tokens in HttpOnly
+// cookies; only their hashes are stored.
 
 import { createHash, createHmac, randomBytes, randomInt, scryptSync, timingSafeEqual, randomUUID } from 'node:crypto';
 import { isValidPhone, normalizePhone } from '@frostride/data/format';
-import { HttpError, bad, cookie, parseCookies } from './http.js';
+import { HttpError, bad, cookie, ipKey, parseCookies } from './http.js';
 
 const CODE_TTL = 5 * 60_000;
 const CODE_ATTEMPTS = 5;
+const CODES_PER_PHONE_DAY = 10;
 const SIGNUP_TTL = 30 * 60_000;
 const SESSION_TTL = { shipper: 60 * 86_400_000, driver: 60 * 86_400_000, admin: 12 * 3_600_000 };
 const COOKIE = { shipper: 'fr_shipper', driver: 'fr_driver', admin: 'fr_admin' };
+const HOUR = 3_600_000;
 
 const sha256 = (s) => createHash('sha256').update(s).digest('hex');
+const equal = (a, b) => {
+  const x = Buffer.from(String(a));
+  const y = Buffer.from(String(b));
+  return x.length === y.length && timingSafeEqual(x, y);
+};
+
+// ------------------------------------------------------------------ passwords
+// scrypt with N=2^14, r=8, p=5: one of the OWASP-recommended settings, 16 MiB per hash.
+
+const SCRYPT = { N: 16384, r: 8, p: 5 };
 
 export function hashPassword(password) {
   const salt = randomBytes(16);
-  const hash = scryptSync(password, salt, 64, { N: 16384, r: 8, p: 1 });
-  return `scrypt$16384$${salt.toString('base64')}$${hash.toString('base64')}`;
+  const hash = scryptSync(password, salt, 64, { ...SCRYPT, maxmem: 64 * 1024 * 1024 });
+  return `scrypt$${SCRYPT.N}$${SCRYPT.r}$${SCRYPT.p}$${salt.toString('base64')}$${hash.toString('base64')}`;
+}
+
+function parseHash(stored) {
+  const parts = String(stored ?? '').split('$');
+  if (parts[0] !== 'scrypt') return null;
+  // Older format: scrypt$N$salt$hash with r=8, p=1.
+  const [N, r, p, salt, hash] = parts.length === 4 ? [parts[1], 8, 1, parts[2], parts[3]] : parts.slice(1);
+  return { N: Number(N), r: Number(r), p: Number(p), salt: Buffer.from(salt, 'base64'), hash: Buffer.from(hash, 'base64') };
 }
 
 export function verifyPassword(password, stored) {
-  if (!stored?.startsWith('scrypt$')) return false;
-  const [, n, salt, hash] = stored.split('$');
-  const expected = Buffer.from(hash, 'base64');
-  const actual = scryptSync(password, Buffer.from(salt, 'base64'), expected.length, { N: Number(n), r: 8, p: 1 });
-  return timingSafeEqual(actual, expected);
+  const h = parseHash(stored);
+  if (!h || !h.hash.length) return false;
+  const actual = scryptSync(password, h.salt, h.hash.length, { N: h.N, r: h.r, p: h.p, maxmem: 64 * 1024 * 1024 });
+  return timingSafeEqual(actual, h.hash);
 }
 
-export function createAuth({ db, config, sms, limiter }) {
+export function needsRehash(stored) {
+  const h = parseHash(stored);
+  return !h || h.N !== SCRYPT.N || h.r !== SCRYPT.r || h.p !== SCRYPT.p;
+}
+
+// Checked against when the email is unknown, so timing does not reveal which emails exist.
+const DUMMY_HASH = hashPassword(randomBytes(16).toString('hex'));
+
+// ------------------------------------------------------------------ authenticator codes (RFC 6238)
+
+const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+
+export function newTotpSecret() {
+  const bytes = randomBytes(20);
+  let bits = '';
+  for (const b of bytes) bits += b.toString(2).padStart(8, '0');
+  return bits.match(/.{5}/g).map((c) => B32[parseInt(c, 2)]).join('');
+}
+
+function base32Bytes(secret) {
+  let bits = '';
+  for (const c of String(secret).replace(/[\s=]/g, '').toUpperCase()) {
+    const v = B32.indexOf(c);
+    if (v < 0) throw new Error('bad base32');
+    bits += v.toString(2).padStart(5, '0');
+  }
+  return Buffer.from(bits.match(/.{8}/g).map((b) => parseInt(b, 2)));
+}
+
+export function totpCode(secret, step) {
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(step));
+  const mac = createHmac('sha1', base32Bytes(secret)).update(counter).digest();
+  const o = mac[mac.length - 1] & 0xf;
+  const n = ((mac[o] & 0x7f) << 24) | (mac[o + 1] << 16) | (mac[o + 2] << 8) | mac[o + 3];
+  return String(n % 1_000_000).padStart(6, '0');
+}
+
+export const totpStep = (ms = Date.now()) => Math.floor(ms / 30_000);
+
+export function totpUri(secret, email) {
+  return `otpauth://totp/Frostride:${encodeURIComponent(email)}?secret=${secret}&issuer=Frostride&digits=6&period=30`;
+}
+
+// ------------------------------------------------------------------ sign-in and sessions
+
+export function createAuth({ db, config, sms, limiter, log = console }) {
   const hmac = (s) => createHmac('sha256', config.secret).update(s).digest('base64url');
 
   function sign(payload) {
@@ -37,9 +103,7 @@ export function createAuth({ db, config, sms, limiter }) {
 
   function unsign(token) {
     const [body, mac] = String(token ?? '').split('.');
-    if (!body || !mac) return null;
-    const expected = hmac(body);
-    if (mac.length !== expected.length || !timingSafeEqual(Buffer.from(mac), Buffer.from(expected))) return null;
+    if (!body || !mac || !equal(mac, hmac(body))) return null;
     try {
       return JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
     } catch {
@@ -52,11 +116,32 @@ export function createAuth({ db, config, sms, limiter }) {
     return normalizePhone(input);
   }
 
+  const smsCount = (since, phone) =>
+    phone
+      ? db.one("SELECT COUNT(*) AS n FROM sms_log WHERE kind = 'code' AND phone = ? AND at > ?", phone, since).n
+      : db.one("SELECT COUNT(*) AS n FROM sms_log WHERE kind = 'code' AND at > ?", since).n;
+
+  let pausedWarned = 0;
+  function smsBudget(phone) {
+    const now = Date.now();
+    if (smsCount(now - HOUR) >= config.sms.codesPerHour || smsCount(now - 24 * HOUR) >= config.sms.codesPerDay) {
+      if (now - pausedWarned > 10 * 60_000) {
+        pausedWarned = now;
+        log.error?.('Sign-in texts paused: the hourly or daily limit (SMS_CODES_PER_HOUR / SMS_CODES_PER_DAY) was reached. Check for abuse before raising it.');
+      }
+      throw new HttpError(503, 'sms_paused', 'Sign-in by text is busy right now. Try again in a few minutes or call Frostride.');
+    }
+    if (smsCount(now - 24 * HOUR, phone) >= CODES_PER_PHONE_DAY) {
+      throw new HttpError(429, 'rate_limited', 'Too many codes for this number today. Try again tomorrow or call Frostride.');
+    }
+  }
+
   async function requestCode(role, phoneInput, ip) {
     const phone = cleanPhone(phoneInput);
-    limiter.check(`otp:ip:${ip}`, 20, 3_600_000);
+    limiter.check(`otp:ip:${ipKey(ip)}`, 10, HOUR);
     limiter.check(`otp:phone:${phone}:min`, 1, 45_000, 'We just sent a code. Wait a moment before asking for another.');
-    limiter.check(`otp:phone:${phone}:hour`, 6, 3_600_000);
+    limiter.check(`otp:phone:${phone}:hour`, 6, HOUR);
+    smsBudget(phone);
     const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
     const now = Date.now();
     db.run(
@@ -68,6 +153,7 @@ export function createAuth({ db, config, sms, limiter }) {
       now + CODE_TTL,
       now,
     );
+    db.run("INSERT INTO sms_log (at, kind, phone) VALUES (?, 'code', ?)", now, phone);
     try {
       await sms.send(phone, `${code} is your Frostride code. It expires in 5 minutes.`);
     } catch (err) {
@@ -84,9 +170,7 @@ export function createAuth({ db, config, sms, limiter }) {
     const row = db.one('SELECT * FROM otp_codes WHERE role = ? AND phone = ?', role, phone);
     if (!row || row.expires_at < Date.now()) throw bad('code_expired', 'That code has expired. Ask for a new one.');
     if (row.attempts >= CODE_ATTEMPTS) throw bad('code_locked', 'Too many wrong codes. Ask for a new one.');
-    const expected = Buffer.from(row.code_hash);
-    const actual = Buffer.from(hmac(`${role}|${phone}|${code}`));
-    if (expected.length !== actual.length || !timingSafeEqual(expected, actual)) {
+    if (!equal(row.code_hash, hmac(`${role}|${phone}|${code}`))) {
       db.run('UPDATE otp_codes SET attempts = attempts + 1 WHERE role = ? AND phone = ?', role, phone);
       throw bad('wrong_code', 'That code is not right. Check the text and try again.');
     }
@@ -102,17 +186,42 @@ export function createAuth({ db, config, sms, limiter }) {
   function phoneFromSignup(role, token) {
     const p = unsign(token);
     if (!p || p.role !== role || p.exp < Date.now()) throw bad('signup_expired', 'Your sign-up took too long. Start again with your number.');
+    // A token only creates one account: once the number is registered it is spent.
+    if (db.one('SELECT 1 FROM users WHERE role = ? AND phone = ?', role, p.phone)) {
+      throw bad('already_registered', 'This number already has an account. Sign in again with your number.');
+    }
     return p.phone;
   }
 
-  function adminLogin(emailInput, password, ip) {
-    const email = String(emailInput ?? '').trim().toLowerCase();
-    limiter.check(`login:ip:${ip}`, 10, 15 * 60_000);
-    limiter.check(`login:email:${email}`, 5, 15 * 60_000);
+  function checkTotp(user, code) {
+    if (!user.totp_secret) {
+      if (config.adminMfa === 'required') {
+        throw new HttpError(403, 'mfa_setup', 'Two-step sign-in is not set up for this account. Ask whoever runs the server to set it up (npm run admin:create).');
+      }
+      return;
+    }
+    const c = String(code ?? '').replace(/\s/g, '');
+    if (!c) throw new HttpError(401, 'mfa_required', 'Enter the 6-digit code from your authenticator app.');
+    const now = totpStep();
+    const step = [now, now - 1, now + 1].find((s) => equal(totpCode(user.totp_secret, s), c));
+    if (step == null || step <= (user.totp_last_step ?? -1)) throw new HttpError(401, 'wrong_code', 'That code is not right. Use the newest code in your authenticator app.');
+    db.run('UPDATE users SET totp_last_step = ? WHERE id = ?', step, user.id);
+  }
+
+  function adminLogin(emailInput, password, ip, code) {
+    const email = String(emailInput ?? '').trim().toLowerCase().slice(0, 254);
+    const pass = String(password ?? '').slice(0, 256);
+    const ipk = ipKey(ip);
+    limiter.check(`login:ip:${ipk}`, 10, 15 * 60_000);
+    // Per email and address, so one attacker cannot lock a team member out from elsewhere.
+    limiter.check(`login:pair:${email}|${ipk}`, 5, 15 * 60_000);
+    limiter.check(`login:email:${email}`, 30, HOUR);
     const user = db.one("SELECT * FROM users WHERE role = 'admin' AND email = ?", email);
-    const ok = user && !user.disabled && verifyPassword(String(password ?? ''), user.password_hash);
-    if (!ok) throw new HttpError(401, 'bad_login', 'That email and password do not match.');
-    limiter.reset(`login:email:${email}`);
+    const passwordOk = verifyPassword(pass, user?.password_hash ?? DUMMY_HASH);
+    if (!user || user.disabled || !passwordOk) throw new HttpError(401, 'bad_login', 'That email and password do not match.');
+    checkTotp(user, code);
+    if (needsRehash(user.password_hash)) db.run('UPDATE users SET password_hash = ? WHERE id = ?', hashPassword(pass), user.id);
+    limiter.reset(`login:pair:${email}|${ipk}`);
     return user;
   }
 
@@ -132,10 +241,14 @@ export function createAuth({ db, config, sms, limiter }) {
     res.setHeader('Set-Cookie', cookie(COOKIE[role], token, { path: `/api/${role}`, maxAge: SESSION_TTL[role] / 1000, secure: config.secureCookies }));
   }
 
-  function sessionUser(req, role) {
+  const tokenHash = (req, role) => {
     const token = parseCookies(req.headers.cookie)[COOKIE[role]];
-    if (!token) return null;
-    const hash = sha256(token);
+    return token ? sha256(token) : null;
+  };
+
+  function sessionUser(req, role) {
+    const hash = tokenHash(req, role);
+    if (!hash) return null;
     const row = db.one(
       'SELECT s.expires_at, s.last_used_at, u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.role = ?',
       hash,
@@ -144,16 +257,22 @@ export function createAuth({ db, config, sms, limiter }) {
     if (!row || row.expires_at < Date.now() || row.disabled) return null;
     const now = Date.now();
     // Sliding expiry for the phone apps, refreshed at most hourly.
-    if (role !== 'admin' && now - row.last_used_at > 3_600_000) {
+    if (role !== 'admin' && now - row.last_used_at > HOUR) {
       db.run('UPDATE sessions SET last_used_at = ?, expires_at = ? WHERE token_hash = ?', now, now + SESSION_TTL[role], hash);
     }
-    const { expires_at, last_used_at, password_hash, ...user } = row;
+    const { expires_at, last_used_at, password_hash, totp_secret, totp_last_step, ...user } = row;
     return user;
   }
 
+  /** True while the session behind a live-update stream is still valid. */
+  function sessionAlive(hash) {
+    const row = db.one('SELECT s.expires_at, u.disabled FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?', hash);
+    return Boolean(row && row.expires_at > Date.now() && !row.disabled);
+  }
+
   function endSession(req, res, role) {
-    const token = parseCookies(req.headers.cookie)[COOKIE[role]];
-    if (token) db.run('DELETE FROM sessions WHERE token_hash = ?', sha256(token));
+    const hash = tokenHash(req, role);
+    if (hash) db.run('DELETE FROM sessions WHERE token_hash = ?', hash);
     res.setHeader('Set-Cookie', cookie(COOKIE[role], '', { path: `/api/${role}`, maxAge: 0, secure: config.secureCookies }));
   }
 
@@ -176,11 +295,13 @@ export function createAuth({ db, config, sms, limiter }) {
     return db.one('SELECT * FROM users WHERE id = ?', id);
   }
 
-  setInterval(() => {
+  const sweep = setInterval(() => {
     const now = Date.now();
     db.run('DELETE FROM sessions WHERE expires_at < ?', now);
-    db.run('DELETE FROM otp_codes WHERE expires_at < ?', now - 3_600_000);
-  }, 3_600_000).unref();
+    db.run('DELETE FROM otp_codes WHERE expires_at < ?', now - HOUR);
+    db.run('DELETE FROM sms_log WHERE at < ?', now - 30 * 24 * HOUR);
+  }, HOUR);
+  sweep.unref();
 
-  return { requestCode, verifyCode, phoneFromSignup, adminLogin, startSession, sessionUser, endSession, endAllSessions, createUser, sign, unsign, hmac };
+  return { requestCode, verifyCode, phoneFromSignup, adminLogin, startSession, sessionUser, tokenHash, sessionAlive, endSession, endAllSessions, createUser, sign, unsign, hmac };
 }
