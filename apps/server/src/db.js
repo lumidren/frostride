@@ -4,7 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 
-const MIGRATIONS = [
+export const MIGRATIONS = [
   `
   CREATE TABLE users (
     id TEXT PRIMARY KEY,
@@ -224,6 +224,11 @@ const MIGRATIONS = [
   ALTER TABLE drivers ADD COLUMN anchor_lat REAL;
   ALTER TABLE drivers ADD COLUMN anchor_lng REAL;
   ALTER TABLE drivers ADD COLUMN anchor_at INTEGER;
+  `,
+  // 5: the daily drop count runs for every online driver on every dispatch pass.
+  // Without this it read every audit row of the last 24 hours for each driver.
+  `
+  CREATE INDEX audit_log_actor ON audit_log (actor_id, action, at);
   `,
 ];
 
