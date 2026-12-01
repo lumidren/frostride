@@ -1,5 +1,7 @@
 // Every setting comes from the environment. See .env.example for the list.
 
+import { randomBytes } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
@@ -15,17 +17,35 @@ function num(v, fallback) {
   return v == null || v === '' || !Number.isFinite(n) ? fallback : n;
 }
 
+/** Number of proxies in front of the server. "on" means one. */
+function hops(v, fallback) {
+  if (v == null || v === '') return fallback;
+  if (/^\d+$/.test(String(v))) return Math.min(5, Number(v));
+  return bool(v) ? 1 : 0;
+}
+
+/** Development only: a random secret kept in the data folder, so no secret lives in the source. */
+function devSecret(dataDir) {
+  const file = path.join(dataDir, 'dev-secret.txt');
+  if (existsSync(file)) return readFileSync(file, 'utf8').trim();
+  const secret = randomBytes(32).toString('base64url');
+  mkdirSync(dataDir, { recursive: true });
+  writeFileSync(file, `${secret}\n`, { mode: 0o600 });
+  return secret;
+}
+
 export function loadConfig(env = process.env) {
   const production = env.NODE_ENV === 'production';
   const publicUrl = (env.PUBLIC_URL || (production ? '' : 'http://localhost:5301')).replace(/\/+$/, '');
   const config = {
     production,
     port: num(env.PORT, 8787),
-    host: env.HOST || (production ? '0.0.0.0' : '127.0.0.1'),
+    // Listen on this machine only unless told otherwise; the HTTPS proxy runs alongside.
+    host: env.HOST || '127.0.0.1',
     publicUrl,
     dataDir: path.resolve(env.DATA_DIR || path.join(repoRoot, 'data')),
     secret: env.APP_SECRET || '',
-    trustProxy: bool(env.TRUST_PROXY, production),
+    trustProxy: hops(env.TRUST_PROXY, production ? 1 : 0),
     secureCookies: bool(env.SECURE_COOKIES, publicUrl.startsWith('https://')),
     serveStatic: bool(env.SERVE_STATIC, production),
     appsDir: path.resolve(env.APPS_DIR || path.join(repoRoot, 'apps')),
@@ -36,6 +56,9 @@ export function loadConfig(env = process.env) {
       twilioFrom: env.TWILIO_FROM || '',
       twilioService: env.TWILIO_MESSAGING_SERVICE_SID || '',
       notify: bool(env.SMS_NOTIFICATIONS, true),
+      // Ceiling on sign-in texts for the whole platform, against SMS pumping.
+      codesPerHour: num(env.SMS_CODES_PER_HOUR, 300),
+      codesPerDay: num(env.SMS_CODES_PER_DAY, 2000),
     },
     geo: {
       geocoderUrl: (env.GEOCODER_URL || 'https://nominatim.openstreetmap.org').replace(/\/+$/, ''),
@@ -50,13 +73,23 @@ export function loadConfig(env = process.env) {
       timeoutMin: num(env.REQUEST_TIMEOUT_MIN, 10),
       scheduleLeadMin: num(env.SCHEDULE_LEAD_MIN, 90),
       geofenceKm: num(env.GEOFENCE_KM, 3),
+      maxOpenTrips: num(env.MAX_OPEN_TRIPS, 5),
+    },
+    // Two-step sign-in for the team: required in production unless switched off.
+    adminMfa: env.ADMIN_MFA || (production ? 'required' : 'optional'),
+    retention: {
+      trackDays: num(env.KEEP_TRACKS_DAYS, 180),
+      logDays: num(env.KEEP_LOGS_DAYS, 365),
     },
     imgHosts: env.CSP_IMG_HOSTS || 'https://tile.openstreetmap.org https://*.tile.openstreetmap.org',
   };
 
+  if (!production && config.publicUrl.startsWith('https://')) {
+    throw new Error('PUBLIC_URL is a live https address but NODE_ENV is not "production". Set NODE_ENV=production.');
+  }
   if (!config.secret) {
     if (production) throw new Error('APP_SECRET is required in production (at least 32 random characters).');
-    config.secret = 'development-only-secret-change-me-0123456789';
+    config.secret = devSecret(config.dataDir);
   }
   if (config.secret.length < 32) throw new Error('APP_SECRET must be at least 32 characters.');
   if (production && !config.publicUrl) throw new Error('PUBLIC_URL is required in production, for example https://frostride.com');
@@ -69,5 +102,6 @@ export function loadConfig(env = process.env) {
   if (production && !config.geo.geocoderEmail && config.geo.geocoderUrl.includes('openstreetmap.org')) {
     throw new Error('GEOCODER_EMAIL is required when using the public OpenStreetMap geocoder (their usage policy asks for a contact address).');
   }
+  if (!['required', 'optional'].includes(config.adminMfa)) throw new Error('ADMIN_MFA must be "required" or "optional".');
   return config;
 }
