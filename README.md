@@ -45,7 +45,7 @@ npm run admin:create -- --email you@example.com --name "Your Name"
 Tests:
 
 ```bash
-npm test      # 66 tests: shared rules, live updates, and end-to-end API tests (sign-in, booking, dispatch, trip steps, money, permissions), one for every review finding
+npm test      # 69 tests: shared rules, live updates, and end-to-end API tests (sign-in, booking, dispatch, trip steps, money, permissions), one for every review finding
 ```
 
 ## Put it online

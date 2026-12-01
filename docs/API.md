@@ -46,7 +46,7 @@ A *place* is `{ name, detail, lat, lng }`; points outside Egypt are refused.
 | POST | `/signup` | `{ name, plate, capacity, documents: { license, truck } }` and header `X-Signup-Token` | The token is checked before the photos are read. Name in letters only. Images as `data:image/jpeg;base64,…` (max 3 MB each, metadata removed). Account starts *pending*. |
 | GET | `/me` |  | Profile, review status and note, document links |
 | GET | `/events` |  | Live update stream |
-| POST | `/online` | `{ online }` | Approved drivers only |
+| POST | `/online` | `{ online }` | Approved drivers only. Going online is not a position: loads are offered after the first `/location`. |
 | POST | `/location` | `{ lat, lng, heading?, speed?, accuracy? }` | Up to 60 per minute. A jump faster than 200 km/h from the last position answers 400 `bad_jump`. |
 | GET | `/offer` |  | The load currently offered to this driver, with `offeredAt` and `expiresAt` |
 | POST | `/trips/:id/accept` |  | Only with an open offer (3 seconds of grace after it runs out); first accept wins, others get `taken` |
@@ -66,7 +66,7 @@ A *place* is `{ name, detail, lat, lng }`; points outside Egypt are refused.
 | POST | `/signin` | `{ email, password, code }` | `code` is the authenticator app code; `mfa_required` asks for it. 10 tries per 15 min per address, 5 per email and address, 30 per email per hour |
 | POST | `/signout` |  |  |
 | GET | `/me`, `/events` |  |  |
-| GET | `/trips` |  | Latest 1,000 trips |
+| GET | `/trips` |  | Latest 1,000 trips. A live trip whose truck sent no position for 10 minutes has `silentSince` (time of its last position). |
 | GET | `/trips/:id` |  | One trip with its GPS track |
 | POST | `/trips/:id/cancel` |  | Any open trip |
 | GET | `/drivers` |  | All drivers with status, online, trips |

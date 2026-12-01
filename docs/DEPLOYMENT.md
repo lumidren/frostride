@@ -61,7 +61,7 @@ Frostride uses OpenStreetMap for everything: map tiles, address search (Nominati
 | Service | Public server | What its policy allows | What Frostride does |
 | --- | --- | --- | --- |
 | Road routes | router.project-osrm.org | "Reasonable, non-commercial use" only, 1 request a second, no guarantee | **Run your own OSRM** before launch (below). The server warns at start if production still uses the public one. |
-| Address search | nominatim.openstreetmap.org | Light use, 1 request a second, a contact address, results cached, no search-as-you-type | Spaces calls 1.1 s apart, caches results, sends `GEOCODER_EMAIL`. Search-as-you-type must change to search-on-Enter (see docs/REVIEW.md, D3). Run your own Nominatim when volume grows. |
+| Address search | nominatim.openstreetmap.org | Light use, 1 request a second, a contact address, results cached, no search-as-you-type | Spaces calls 1.1 s apart, caches results, sends `GEOCODER_EMAIL`. The place picker searches on Enter only. Run your own Nominatim when volume grows. |
 | Map tiles | tile.openstreetmap.org | Light use, a real Referer, the "© OpenStreetMap" credit visible, no offline caching; access can be withdrawn | Shows the credit on every map, never caches tiles. For heavy use, run your own tile server or use an OpenStreetMap-based tile host (`VITE_TILE_URL`). |
 
 **Your own OSRM with the Egypt map.** OSRM is open source and runs on OpenStreetMap data. Preparing the Egypt map needs a few GB of memory for a while, more than the 1 GB server has. Prepare it once on a larger machine (or a temporarily larger server) and copy the `egypt-latest.osrm*` files over. Serving routes afterwards needs much less.

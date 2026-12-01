@@ -2,7 +2,7 @@
 
 This document covers how Frostride protects accounts, trips, money and personal data, what an independent review found, how each finding was fixed and tested, and what remains for the operator to do.
 
-Status on 1 December 2026: two reviews. Every finding of the first is fixed. The second review ([REVIEW.md](REVIEW.md)) found 3 more High and 13 Medium issues across security, design and functionality; all are fixed except two map-service decisions and two screen changes that wait for the client. `npm test` runs 66 tests, and every fix has one.
+Status on 1 December 2026: two reviews. Every finding of the first is fixed. The second review ([REVIEW.md](REVIEW.md)) found 3 more High and 13 Medium issues across security, design and functionality; all are fixed, and so is one more High found while checking the fixes (F6). Running your own OSRM is the client's step before launch, and a delivery code was left for later on purpose (REVIEW, Decisions). `npm test` runs 69 tests, and every fix has one.
 
 ## Trust boundaries
 
@@ -88,9 +88,9 @@ These are not code defects, but they decide how safe the live system is.
 - **One process.** Rate limits and live streams live in memory. Run a single instance; to scale out, move them to Redis.
 - **SMS sign-in.** A determined attacker can still slow one number's sign-in by asking for codes for it (each code goes to the real owner, and the number is capped per hour and day). A CAPTCHA before "send code" would stop this; it needs a third-party service the client must choose.
 - **One domain for all apps.** The site, the apps and the admin panel share an origin. The strict CSP blocks script injection; for extra separation the admin panel can move to its own subdomain later.
-- **Driver-reported data.** The truck position comes from the driver's phone, and readings at loading and delivery are typed by the driver. The photo, the 3 km checks, the speed check and the optional sensor make false reports harder but not impossible. A delivery code for the receiver would close this; it changes the screens and waits for the client (REVIEW S5).
-- **OpenStreetMap services.** The public routing server is for non-commercial use: run your own OSRM before launch (DEPLOYMENT.md, Maps). The public address search forbids search-as-you-type, which the place picker still does until the client agrees to search-on-Enter (REVIEW D3).
-- **Still open from the second review (Low):** a suspended driver can still sign in and read their past trips (S6); authenticator guesses are counted in memory only and the keys are stored in plain text (S7); nothing alerts the team when a driver goes silent mid-trip (D12, a screen change).
+- **Driver-reported data.** The truck position comes from the driver's phone, and readings at loading and delivery are typed by the driver. The photo, the 3 km checks, the speed check and the optional sensor make false reports harder but not impossible. A delivery code for the receiver would close this. It was left for later on purpose: a text on every trip and deliveries stuck when the receiver can't be reached (REVIEW, Decisions). The Android apps, next on the roadmap, can also refuse positions from GPS-faking apps.
+- **OpenStreetMap services.** The public routing server is for non-commercial use: run your own OSRM before launch (DEPLOYMENT.md, Maps). The public address search forbids search-as-you-type, so the place picker searches on Enter only and filters known places while typing (REVIEW D3).
+- **Still open from the second review (Low):** a suspended driver can still sign in and read their past trips (S6); authenticator guesses are counted in memory only and the keys are stored in plain text (S7).
 - **`node:sqlite`** is marked experimental by Node.js; pin the Node.js major version and run the tests after upgrades.
 - **Dependency audit.** `npm audit --omit=dev` finds nothing (1 December 2026). The dev-only diagram tool has 2 low advisories through katex; it never ships.
 
