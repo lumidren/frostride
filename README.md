@@ -30,10 +30,10 @@ Everything is real: SMS sign-in, real addresses and road routes, dispatch to onl
 
 ## Run it on your computer
 
-Node.js 22.13 or newer.
+Node.js 24 (`.nvmrc`; 22.13 is the oldest that works).
 
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
@@ -110,5 +110,10 @@ npm start               # behind HTTPS
 | [Review](docs/REVIEW.md) | Second full review: every finding, how it was proven, the fix, and scores |
 | [Pre-launch security review](docs/SECURITY-PRELAUNCH.md) | Third review, before going live: threat model, findings and fixes |
 | [Deployment](docs/DEPLOYMENT.md) | Accounts, install, settings, backups, monitoring, limits |
+| [Engineering](docs/ENGINEERING.md) | Engineering review before launch: fresh clone test, module map, findings and scores |
+| [Releasing](docs/RELEASING.md) | The version number, releasing, Android release builds, going back |
+| [Changelog](CHANGELOG.md) | What each release changed |
+| [Decisions](docs/decisions/README.md) | Why it is built this way, one short record per decision |
+| [Contributing](CONTRIBUTING.md) | Setting up, the rules for changes, adding a route or a migration |
 
 Every diagram is also in [`docs/figures`](docs/figures) as PNG and SVG, for slides and printed documents. After changing a diagram, run `npm run figures` and open http://localhost:5310.
