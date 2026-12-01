@@ -243,7 +243,7 @@ export const api = {
   markPayout: (driverId, weekStart) => call('POST', `/drivers/${id(driverId)}/payouts`, { weekStart }).then((r) => r.driver),
   shippers: () => call('GET', '/shippers').then((r) => r.shippers),
   setInvoice: (shipperId, enabled) => call('POST', `/shippers/${id(shipperId)}/invoice`, { enabled }).then((r) => r.shipper),
-  invoicesPaid: (shipperId) => call('POST', `/shippers/${id(shipperId)}/invoices-paid`).then((r) => r.shipper),
+  invoicesPaid: (shipperId, amount) => call('POST', `/shippers/${id(shipperId)}/invoices-paid`, { amount }).then((r) => r.shipper),
   blockShipper: (shipperId, blocked) => call('POST', `/shippers/${id(shipperId)}/block`, { blocked }).then((r) => r.shipper),
   updatePricing: (pricing) => call('POST', '/pricing', { pricing }).then((r) => r.pricing),
 

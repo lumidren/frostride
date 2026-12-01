@@ -1118,14 +1118,22 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
     return adminShippers().find((s) => s.id === shipperId);
   }
 
-  function invoicesPaid(admin, shipperId) {
+  /**
+   * Marks a company's unpaid invoice trips as paid. `amount` is the total the
+   * team was shown: if another invoice trip was delivered since, the total no
+   * longer matches and nothing is marked, so no one confirms a sum they never saw.
+   */
+  function invoicesPaid(admin, shipperId, amount) {
     if (!db.one('SELECT 1 FROM shippers WHERE user_id = ?', shipperId)) throw notFound();
-    const r = db.run(
-      "UPDATE trips SET invoice_paid_at = ? WHERE shipper_id = ? AND status = 'delivered' AND payment_method = 'invoice' AND invoice_paid_at IS NULL",
-      Date.now(),
-      shipperId,
-    );
-    audit(admin.id, 'shipper.invoices_paid', shipperId, { trips: r.changes });
+    const shown = Number(amount);
+    if (amount === undefined || amount === null || !Number.isFinite(shown)) throw bad('bad_amount', 'Send the amount that was shown.');
+    const unpaid = "shipper_id = ? AND status = 'delivered' AND payment_method = 'invoice' AND invoice_paid_at IS NULL";
+    const result = db.tx(() => {
+      const now = db.one(`SELECT COALESCE(SUM(price_total), 0) AS total FROM trips WHERE ${unpaid}`, shipperId).total;
+      if (now !== shown) throw new HttpError(409, 'amount_changed', `The unpaid amount is now ${formatEGP(now)}. Check it and confirm again.`);
+      return db.run(`UPDATE trips SET invoice_paid_at = ? WHERE ${unpaid}`, Date.now(), shipperId);
+    });
+    audit(admin.id, 'shipper.invoices_paid', shipperId, { trips: result.changes, amount: shown });
     return adminShippers().find((s) => s.id === shipperId);
   }
 

@@ -451,8 +451,40 @@ test('E1: invoice trips need the team to allow them, and can be marked paid', as
   assert.equal(done.data.trip.status, 'delivered', 'no cash needed on an invoice trip');
   const before = (await a('GET', '/api/admin/shippers')).data.shippers.find((x) => x.id === s.me.id);
   assert.equal(before.unpaid, data.trip.price.total);
-  await a('POST', `/api/admin/shippers/${s.me.id}/invoices-paid`);
+  await a('POST', `/api/admin/shippers/${s.me.id}/invoices-paid`, { amount: before.unpaid });
   assert.equal((await a('GET', '/api/admin/shippers')).data.shippers.find((x) => x.id === s.me.id).unpaid, 0);
+});
+
+test('ENG-6: marking invoices paid covers only the amount the team saw', async () => {
+  const a = await admin();
+  const s = await signUpShipper('01001116101');
+  await a('POST', `/api/admin/shippers/${s.me.id}/invoice`, { enabled: true });
+  const d = await onlineDriver('01005556101', 'ENG 6101', { lat: OBOUR.lat, lng: OBOUR.lng });
+  const deliverOne = async () => {
+    await moveDriver(d, { lat: OBOUR.lat, lng: OBOUR.lng });
+    const { data } = await book(s, { paymentMethod: 'invoice' });
+    app.service.dispatch();
+    assert.equal((await d.call('POST', `/api/driver/trips/${data.trip.id}/accept`)).status, 200);
+    await d.call('POST', `/api/driver/trips/${data.trip.id}/arrived`);
+    await d.call('POST', `/api/driver/trips/${data.trip.id}/loaded`, { temperature: 4, photo: PHOTO });
+    await moveDriver(d, { lat: TANTA.lat, lng: TANTA.lng });
+    assert.equal((await d.call('POST', `/api/driver/trips/${data.trip.id}/delivered`, { temperature: 5, photo: PHOTO })).data.trip.status, 'delivered');
+    return data.trip.price.total;
+  };
+  const unpaid = async () => (await a('GET', '/api/admin/shippers')).data.shippers.find((x) => x.id === s.me.id).unpaid;
+  const first = await deliverOne();
+  const seen = await unpaid();
+  assert.equal(seen, first);
+  // Another invoice trip is delivered while the confirm dialog is open.
+  const second = await deliverOne();
+  const late = await a('POST', `/api/admin/shippers/${s.me.id}/invoices-paid`, { amount: seen });
+  assert.equal(late.status, 409);
+  assert.equal(late.data.error.code, 'amount_changed');
+  assert.equal(await unpaid(), first + second, 'nothing was marked paid');
+  assert.equal((await a('POST', `/api/admin/shippers/${s.me.id}/invoices-paid`)).status, 400, 'the amount is required');
+  const ok = await a('POST', `/api/admin/shippers/${s.me.id}/invoices-paid`, { amount: first + second });
+  assert.equal(ok.status, 200);
+  assert.equal(ok.data.shipper.unpaid, 0);
 });
 
 test('D12: the team sees a live trip whose truck has sent nothing for 10 minutes', async () => {

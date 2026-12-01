@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Box, Button, Switch, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
+import { Alert, Box, Button, Switch, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
 import { ConfirmDialog, EmptyState } from '@frostride/ui';
 import { api, formatDate, formatDay, formatEGP, formatPhone } from '@frostride/data';
 import { useAction, useQuery } from '@frostride/data/react';
@@ -13,13 +13,19 @@ export function Shippers() {
   // Each change reloads the list at once.
   const block = useAction((s) => api.blockShipper(s.id, !s.blocked).finally(reload));
   const invoice = useAction((s) => api.setInvoice(s.id, !s.invoiceEnabled).finally(reload));
-  const paid = useAction((s) => api.invoicesPaid(s.id).finally(reload));
+  // Sends the amount shown, so the server refuses if another invoice trip came in since.
+  const paid = useAction((s) => api.invoicesPaid(s.id, s.unpaid).finally(reload));
   const list = (shippers ?? []).filter((s) => matches(search, s.name, s.phone, formatPhone(s.phone), s.area));
 
   return (
     <Box>
       <Header title="Shippers" search={search} onSearch={setSearch} placeholder="Search shippers" />
       <Box sx={{ px: 2, pb: 4 }}>
+        {paid.error && (
+          <Alert severity="warning" onClose={() => paid.setError(null)} sx={{ mb: 2 }}>
+            {paid.error.message}
+          </Alert>
+        )}
         {shippers && list.length === 0 ? (
           <EmptyState title={search ? 'No shippers match your search' : 'No shippers yet'} />
         ) : (

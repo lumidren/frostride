@@ -197,7 +197,7 @@ export function createApp({ config, log = console, geo: geoOverride, sms: smsOve
     if (blocked) endEverywhere(ctx.params.id);
     return { shipper };
   });
-  router.post('/api/admin/shippers/:id/invoices-paid', (ctx) => ({ shipper: service.invoicesPaid(need(ctx, 'admin'), ctx.params.id) }));
+  router.post('/api/admin/shippers/:id/invoices-paid', (ctx) => ({ shipper: service.invoicesPaid(need(ctx, 'admin'), ctx.params.id, ctx.body?.amount) }));
   router.get('/api/admin/pricing', (ctx) => (need(ctx, 'admin'), { pricing: service.pricing() }));
   router.post('/api/admin/pricing', (ctx) => ({ pricing: service.updatePricing(ctx.body.pricing, need(ctx, 'admin')) }));
 
