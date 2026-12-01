@@ -338,3 +338,25 @@ test('I1: an odd review decision is refused, not a server error', async () => {
   const r = await (await admin())('POST', `/api/admin/drivers/${d.me.id}/review`, { decision: 'constructor' });
   assert.equal(r.status, 400, JSON.stringify(r.data));
 });
+
+test('M10: a shipper blocked while a booking waits for its route gets no trip', async () => {
+  const s = await signUp('shipper', '01066668001');
+  const realRoute = fakeGeo.route;
+  let release;
+  const gate = new Promise((r) => (release = r));
+  fakeGeo.route = async (...args) => {
+    await gate;
+    return realRoute(...args);
+  };
+  try {
+    const booking = book(s);
+    await new Promise((r) => setTimeout(r, 50));
+    await (await admin())('POST', `/api/admin/shippers/${s.me.id}/block`, { blocked: true });
+    release();
+    const r = await booking;
+    assert.notEqual(r.status, 200, 'a blocked shipper got a new trip');
+    assert.equal(app.db.one('SELECT COUNT(*) AS n FROM trips WHERE shipper_id = ?', s.me.id).n, 0);
+  } finally {
+    fakeGeo.route = realRoute;
+  }
+});

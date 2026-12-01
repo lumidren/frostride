@@ -350,6 +350,8 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
 
   async function book(user, input) {
     const q = await quote(input, user.id);
+    // The route lookup can take a second; the team may have blocked the shipper meanwhile.
+    if (getUser(user.id)?.disabled) throw new HttpError(403, 'disabled', 'This account is closed. Call Frostride support.');
     // The app sends the total it showed. If the price moved since (route or pricing changed), ask again.
     if (input?.expectedTotal != null && Number(input.expectedTotal) !== q.price.total) {
       throw new HttpError(409, 'price_changed', `The price is now ${formatEGP(q.price.total)}. Check it and book again.`, { price: q.price });
