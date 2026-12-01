@@ -71,3 +71,59 @@ export function restOfPath(points, cum, km) {
   for (let i = 0; i < points.length; i++) if (cum[i] > km) out.push(points[i]);
   return out;
 }
+
+/**
+ * Where a point sits along a path: the distance along it (km) of the closest
+ * spot on the path, and how far the point is from the path (km).
+ */
+export function locateOnPath(points, cum, p) {
+  if (!points.length) return { km: 0, offKm: Infinity };
+  const kx = Math.cos(rad(p[0]));
+  let best = { km: 0, offKm: Infinity };
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1];
+    const b = points[i];
+    const ax = a[1] * kx;
+    const ay = a[0];
+    const dx = b[1] * kx - ax;
+    const dy = b[0] - ay;
+    const len2 = dx * dx + dy * dy;
+    const t = len2 ? Math.max(0, Math.min(1, ((p[1] * kx - ax) * dx + (p[0] - ay) * dy) / len2)) : 0;
+    const q = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    const off = haversineKm(p, q);
+    if (off < best.offKm) best = { km: cum[i - 1] + (cum[i] - cum[i - 1]) * t, offKm: off };
+  }
+  return best;
+}
+
+/** Drops points that sit within `tol` degrees of the line (Douglas-Peucker). */
+export function simplifyPath(points, tol = 0.0002) {
+  if (points.length < 3) return points;
+  const keep = new Uint8Array(points.length);
+  keep[0] = keep[points.length - 1] = 1;
+  const stack = [[0, points.length - 1]];
+  const dist = (p, a, b) => {
+    const dx = b[0] - a[0];
+    const dy = b[1] - a[1];
+    if (!dx && !dy) return Math.hypot(p[0] - a[0], p[1] - a[1]);
+    const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy)));
+    return Math.hypot(p[0] - (a[0] + t * dx), p[1] - (a[1] + t * dy));
+  };
+  while (stack.length) {
+    const [s, e] = stack.pop();
+    let max = 0;
+    let idx = -1;
+    for (let i = s + 1; i < e; i++) {
+      const d = dist(points[i], points[s], points[e]);
+      if (d > max) {
+        max = d;
+        idx = i;
+      }
+    }
+    if (max > tol && idx > 0) {
+      keep[idx] = 1;
+      stack.push([s, idx], [idx, e]);
+    }
+  }
+  return points.filter((_, i) => keep[i]);
+}

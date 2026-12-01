@@ -21,14 +21,13 @@ export const CARGO_TYPES = [
 
 export const MAX_PALLETS = 24;
 
+// Starting prices on a new install. The team changes them in the admin panel.
 export const DEFAULT_PRICING = {
   ratePerKm: 22,
   extras: { frozen: 35, chilled: 20, cool: 10 },
   minimumFare: 1500,
+  driverShare: 85,
 };
-
-// Share of the fare that goes to the driver.
-export const DRIVER_SHARE = 0.85;
 
 const round10 = (n) => Math.round(n / 10) * 10;
 
@@ -50,8 +49,9 @@ export function priceFor(km, temp, pricing = DEFAULT_PRICING) {
   };
 }
 
-export function driverPay(total) {
-  return round10(total * DRIVER_SHARE);
+/** What the driver earns from a fare. `share` is a percentage. */
+export function driverPay(total, share = DEFAULT_PRICING.driverShare) {
+  return round10((total * share) / 100);
 }
 
 export function validatePricing(p) {
@@ -59,6 +59,7 @@ export function validatePricing(p) {
   const num = (v) => typeof v === 'number' && Number.isFinite(v);
   if (!num(p.ratePerKm) || p.ratePerKm <= 0 || p.ratePerKm > 500) errors.ratePerKm = 'Enter a rate between 1 and 500.';
   if (!num(p.minimumFare) || p.minimumFare < 0 || p.minimumFare > 100000) errors.minimumFare = 'Enter a fare between 0 and 100,000.';
+  if (!num(p.driverShare) || p.driverShare < 50 || p.driverShare > 100) errors.driverShare = 'Enter a share between 50 and 100.';
   for (const t of TEMP_IDS) {
     const v = p.extras?.[t];
     if (!num(v) || v < 0 || v > 300) errors[t] = 'Enter a percentage between 0 and 300.';
