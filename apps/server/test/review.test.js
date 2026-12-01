@@ -150,3 +150,17 @@ test('D1: the backup command works with production settings', () => {
     rmSync(out, { recursive: true, force: true });
   }
 });
+
+test('D2: a dropped load is offered again to the drivers who saw it first', async () => {
+  const s = await signUpShipper('01001114001');
+  const a = await onlineDriver('01005554001', 'RVW 4001', { lat: 30.2, lng: 31.45 });
+  const b = await onlineDriver('01005554002', 'RVW 4002', { lat: 30.21, lng: 31.46 });
+  const { data } = await book(s);
+  app.service.dispatch();
+  assert.equal((await b.call('GET', '/api/driver/offer')).data.offer?.id, data.trip.id, 'b saw the load');
+  assert.equal((await a.call('POST', `/api/driver/trips/${data.trip.id}/accept`)).status, 200);
+  assert.equal((await a.call('POST', `/api/driver/trips/${data.trip.id}/abandon`)).status, 200);
+  app.service.dispatch();
+  assert.equal((await b.call('GET', '/api/driver/offer')).data.offer?.id, data.trip.id, 'b is offered the dropped load');
+  await (await admin())('POST', `/api/admin/trips/${data.trip.id}/cancel`);
+});

@@ -800,6 +800,8 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
       id,
     );
     db.run("UPDATE trip_offers SET response = 'abandoned' WHERE trip_id = ? AND driver_id = ?", id, user.id);
+    // Offers closed only because this driver accepted first: those drivers may see the load again.
+    db.run("DELETE FROM trip_offers WHERE trip_id = ? AND response = 'closed'", id);
     audit(user.id, 'trip.abandon', id);
     const after = getTrip(id);
     tripChanged(after);
