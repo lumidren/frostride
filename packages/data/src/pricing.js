@@ -61,12 +61,14 @@ export function driverPay(total, share = DEFAULT_PRICING.driverShare) {
 export function validatePricing(p) {
   const errors = {};
   const num = (v) => typeof v === 'number' && Number.isFinite(v);
+  // Fares and percentages are whole numbers: money is stored in whole EGP. The rate per km may have decimals.
+  const whole = (v) => num(v) && Number.isInteger(v);
   if (!num(p.ratePerKm) || p.ratePerKm <= 0 || p.ratePerKm > 500) errors.ratePerKm = 'Enter a rate between 1 and 500.';
-  if (!num(p.minimumFare) || p.minimumFare < 0 || p.minimumFare > 100000) errors.minimumFare = 'Enter a fare between 0 and 100,000.';
-  if (!num(p.driverShare) || p.driverShare < 50 || p.driverShare > 100) errors.driverShare = 'Enter a share between 50 and 100.';
+  if (!whole(p.minimumFare) || p.minimumFare < 0 || p.minimumFare > 100000) errors.minimumFare = 'Enter a whole number of pounds between 0 and 100,000.';
+  if (!whole(p.driverShare) || p.driverShare < 50 || p.driverShare > 100) errors.driverShare = 'Enter a whole percentage between 50 and 100.';
   for (const t of TEMP_IDS) {
     const v = p.extras?.[t];
-    if (!num(v) || v < 0 || v > 300) errors[t] = 'Enter a percentage between 0 and 300.';
+    if (!whole(v) || v < 0 || v > 300) errors[t] = 'Enter a whole percentage between 0 and 300.';
   }
   return errors;
 }

@@ -40,6 +40,13 @@ test('ENG-9: receipt lines add up to the total, and no fare is below the minimum
   assert.ok(priceFor(1504, 'cool', odd).total >= 1503);
 });
 
+test('ENG-10: pricing settings that are percentages or fares must be whole numbers', () => {
+  assert.ok(validatePricing({ ...DEFAULT_PRICING, driverShare: 64.1 }).driverShare);
+  assert.ok(validatePricing({ ...DEFAULT_PRICING, minimumFare: 1499.5 }).minimumFare);
+  assert.ok(validatePricing({ ...DEFAULT_PRICING, extras: { ...DEFAULT_PRICING.extras, frozen: 35.5 } }).frozen);
+  assert.deepEqual(validatePricing({ ...DEFAULT_PRICING, ratePerKm: 22.5 }), {}, 'a rate per km may have decimals');
+});
+
 test('driver pay uses the configured share', () => {
   assert.equal(driverPay(1000, 85), 850);
   assert.equal(driverPay(1000, 80), 800);

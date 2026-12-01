@@ -29,16 +29,17 @@ function fromForm(f) {
   };
 }
 
-function Field({ label, value, onChange, unit, error, help }) {
+// Fares and percentages are whole numbers; only the rate per km takes decimals.
+function Field({ label, value, onChange, unit, error, help, decimals = false }) {
   return (
     <TextField
       label={label}
       value={value}
-      onChange={(e) => onChange(e.target.value.replace(/[^\d.]/g, ''))}
+      onChange={(e) => onChange(e.target.value.replace(decimals ? /[^\d.]/g : /\D/g, ''))}
       error={Boolean(error)}
       helperText={error || help || ' '}
       slotProps={{
-        htmlInput: { inputMode: 'decimal' },
+        htmlInput: { inputMode: decimals ? 'decimal' : 'numeric' },
         input: unit === 'EGP' ? { startAdornment: <InputAdornment position="start">EGP</InputAdornment> } : { endAdornment: <InputAdornment position="end">%</InputAdornment> },
       }}
     />
@@ -84,7 +85,7 @@ export function Pricing() {
         </Typography>
 
         <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 2, mb: 1 }}>
-          <Field label="Rate per km" unit="EGP" value={form.ratePerKm} onChange={set('ratePerKm')} error={fields.ratePerKm} />
+          <Field label="Rate per km" unit="EGP" decimals value={form.ratePerKm} onChange={set('ratePerKm')} error={fields.ratePerKm} />
           <Field label="Minimum fare" unit="EGP" value={form.minimumFare} onChange={set('minimumFare')} error={fields.minimumFare} />
           <Field label="Driver's share of the fare" unit="%" value={form.driverShare} onChange={set('driverShare')} error={fields.driverShare} help="The rest is Frostride's commission." />
         </Box>
