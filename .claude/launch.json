@@ -1,0 +1,35 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "frostride-shipper",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev:shipper"],
+      "port": 5301
+    },
+    {
+      "name": "frostride-driver",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev:driver"],
+      "port": 5302
+    },
+    {
+      "name": "frostride-admin",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev:admin"],
+      "port": 5303
+    },
+    {
+      "name": "frostride-site",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev:site"],
+      "port": 5304
+    },
+    {
+      "name": "frostride-kit",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev:kit"],
+      "port": 5300
+    }
+  ]
+}

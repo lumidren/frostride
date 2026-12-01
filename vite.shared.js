@@ -1,0 +1,63 @@
+// Vite settings shared by every app in the repo.
+
+import { createHash } from 'node:crypto';
+import react from '@vitejs/plugin-react';
+import { frostrideRelay } from './packages/data/vite-relay.js';
+
+const SHARED = ['react', 'react-dom', '@mui/material', '@emotion/react', '@emotion/styled', 'leaflet', 'react-leaflet'];
+
+/**
+ * Writes sw.js at build time with the list of built files, so the installed
+ * app opens without a connection. Map tiles always come from the network.
+ */
+function serviceWorker(extra = []) {
+  return {
+    name: 'frostride-service-worker',
+    apply: 'build',
+    generateBundle(_, bundle) {
+      const files = ['./', ...extra, ...Object.keys(bundle).filter((f) => !f.endsWith('.map'))];
+      const version = createHash('sha256').update(files.join('|')).digest('hex').slice(0, 10);
+      const source = `// Generated at build time.
+const CACHE = 'frostride-${version}';
+const ASSETS = ${JSON.stringify(files)};
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('frostride-') && k !== CACHE).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim()),
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+  if (req.mode === 'navigate') {
+    event.respondWith(fetch(req).catch(() => caches.match('./index.html')));
+    return;
+  }
+  event.respondWith(caches.match(req).then((hit) => hit || fetch(req)));
+});
+`;
+      this.emitFile({ type: 'asset', fileName: 'sw.js', source });
+    },
+  };
+}
+
+/**
+ * @param {{ relay?: boolean, pwa?: boolean, pwaFiles?: string[] }} options
+ */
+export function appConfig({ relay = true, pwa = false, pwaFiles = [] } = {}) {
+  return {
+    base: './',
+    plugins: [react(), relay && frostrideRelay(), pwa && serviceWorker(pwaFiles)].filter(Boolean),
+    resolve: { dedupe: SHARED },
+    build: { target: 'es2022', chunkSizeWarningLimit: 1200 },
+  };
+}
