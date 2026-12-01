@@ -476,6 +476,26 @@ test('ENG-7: a booking sent again after a lost answer books one truck, not two',
   for (const t of app.db.all("SELECT id FROM trips WHERE shipper_id = ? AND status = 'searching'", s.me.id)) await s.call('POST', `/api/shipper/trips/${t.id}/cancel`);
 });
 
+test('ENG-8: a warm empty truck on its way to pickup sends no alert and does not mute the real one', async () => {
+  const a = await admin();
+  const s = await signUpShipper('01001116301');
+  const d = await onlineDriver('01005556301', 'ENG 6301', { lat: OBOUR.lat, lng: OBOUR.lng });
+  const { data: key } = await a('POST', `/api/admin/drivers/${d.me.id}/sensor-key`);
+  const send = (temperature) =>
+    fetch(`${base}/api/telemetry`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${key.key}` }, body: JSON.stringify({ temperature }) }).then((r) => r.json());
+  const alerts = () => app.sms.outbox.filter((m) => m.to === '01001116301' && /temperature alert/.test(m.body)).length;
+  const { data } = await book(s); // chilled: 2 to 8 °C
+  app.service.dispatch();
+  assert.equal((await d.call('POST', `/api/driver/trips/${data.trip.id}/accept`)).status, 200);
+  assert.equal((await send(14)).stored, true, 'the reading is kept');
+  assert.equal(alerts(), 0, 'no cargo on board yet, so no alert');
+  await d.call('POST', `/api/driver/trips/${data.trip.id}/arrived`);
+  await d.call('POST', `/api/driver/trips/${data.trip.id}/loaded`, { temperature: 5, photo: PHOTO });
+  await new Promise((r) => setTimeout(r, 5)); // readings only move forward in time
+  await send(13);
+  assert.equal(alerts(), 1, 'the first warm reading with cargo on board alerts at once');
+});
+
 test('ENG-6: marking invoices paid covers only the amount the team saw', async () => {
   const a = await admin();
   const s = await signUpShipper('01001116101');

@@ -967,7 +967,9 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
     const last = db.one("SELECT MAX(at) AS at FROM temp_readings WHERE trip_id = ? AND source = 'sensor'", t.id).at;
     if (at < (t.accepted_at ?? 0) || (last != null && at <= last)) return { stored: false, reason: 'older than the last reading' };
     db.run("INSERT INTO temp_readings (trip_id, at, value, source) VALUES (?, ?, ?, 'sensor')", t.id, at, Math.round(value * 10) / 10);
-    checkTemp(t, value);
+    // Alerts start once the cargo is on board: an empty truck still cooling down on
+    // its way to pickup is not a problem, and an alert then would mute the next one.
+    if (t.status === 'on_road') checkTemp(t, value);
     tripMoved(t);
     return { stored: true, trip: t.ref };
   }

@@ -300,6 +300,12 @@ test('sensor readings attach to the live trip and alert when out of range', asyn
   assert.equal(t.data.trip.temperature, -18.4);
   assert.equal(t.data.trip.temperatureSource, 'sensor');
 
+  // Alerts start once the cargo is on board.
+  await send({ temperature: -9 });
+  assert.ok(!app.sms.outbox.some((m) => m.to === '01001112255' && /temperature alert/.test(m.body)), 'no alert before loading');
+  await driver('POST', `/api/driver/trips/${booked.data.trip.id}/arrived`);
+  await driver('POST', `/api/driver/trips/${booked.data.trip.id}/loaded`, { temperature: -19, photo: PHOTO });
+  await new Promise((r) => setTimeout(r, 5));
   await send({ temperature: -9 });
   assert.ok(app.sms.outbox.some((m) => m.to === '01001112255' && /temperature alert/.test(m.body)));
 });
