@@ -360,3 +360,23 @@ test('M10: a shipper blocked while a booking waits for its route gets no trip', 
     fakeGeo.route = realRoute;
   }
 });
+
+test('A12: a burst of requests cannot send more sign-in texts than the ceiling', async () => {
+  const used = app.db.one("SELECT COUNT(*) AS n FROM sms_log WHERE kind = 'code:new' AND at > ?", Date.now() - 3_600_000).n;
+  app.config.sms.codesPerHour = used + 1;
+  // A real text takes a few hundred milliseconds to hand over.
+  const realSend = app.sms.send;
+  app.sms.send = async (...args) => {
+    await new Promise((r) => setTimeout(r, 200));
+    return realSend.apply(app.sms, args);
+  };
+  try {
+    const phones = Array.from({ length: 6 }, (_, i) => `0106666900${i}`);
+    const answers = await Promise.all(phones.map((phone) => client()('POST', '/api/shipper/code', { phone })));
+    const sent = answers.filter((a) => a.status === 200).length;
+    assert.equal(sent, 1, `room for 1 text, sent ${sent}`);
+  } finally {
+    app.config.sms.codesPerHour = 300;
+    app.sms.send = realSend;
+  }
+});

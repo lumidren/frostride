@@ -204,14 +204,16 @@ export function createAuth({ db, config, sms, limiter, log = console }) {
       now + CODE_TTL,
       now,
     );
+    // Counted before sending, so a burst of requests cannot pass the limits together;
+    // taken back if the text fails, so an SMS outage does not use up anyone's limit.
+    const counted = db.run('INSERT INTO sms_log (at, kind, phone) VALUES (?, ?, ?)', now, known ? 'code' : 'code:new', phone).lastInsertRowid;
     try {
       await sms.send(phone, `${code} is your Frostride code. It expires in 5 minutes.`);
     } catch (err) {
+      db.run('DELETE FROM sms_log WHERE rowid = ?', counted);
       db.run('DELETE FROM otp_codes WHERE role = ? AND phone = ?', role, phone);
       throw new HttpError(502, 'sms_failed', 'We could not send the text. Check the number and try again.', { cause: err });
     }
-    // Counted only once the text went out, so an SMS outage does not use up anyone's limit.
-    db.run('INSERT INTO sms_log (at, kind, phone) VALUES (?, ?, ?)', now, known ? 'code' : 'code:new', phone);
     return { phone };
   }
 
