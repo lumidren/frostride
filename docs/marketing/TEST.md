@@ -39,41 +39,60 @@ Built from the sources at the end. Where a source is missing, it says so.
 
 ### The shipper
 
-**Who:** the logistics, supply-chain or operations manager at a food or pharma business, or the owner at a small one. They book cold transport for poultry, dairy, frozen food, produce or medicine. At a large company, a finance or purchasing manager approves spending, and invoices are the norm. In Egypt, formal terms of 30 to 60 days often run to 60 to 90 days in practice (Allianz Trade). A small trader pays cash.
+**Who:**
+- The person who books cold transport for poultry, dairy, frozen food, produce or medicine. At a mid-size company that is the logistics or outbound distribution manager, the fleet manager or a traffic supervisor. Those are the titles in Egyptian job postings, which describe managing outside carriers against service levels and freight cost, with Finance. At a small business it is the owner.
+- At a large company, finance approves spending, and invoices are the norm. Shippers pay carriers 60 to 90 days after delivery (Trella, via FreightWaves 2020). Formal terms of 30 to 60 days often run to 60 to 90 days (Allianz Trade). VAT-registered companies need e-invoices from the Egyptian Tax Authority. A small trader pays cash.
+- The biggest producers run their own fleets: Juhayna lists more than 1,000 vans and trucks. So the first customers are mid-size producers and traders, and big ones that need extra trucks at peaks.
 
 **Today:**
 - They use their own trucks, a few drivers they know by phone, or a transport office. Trucking in Egypt is about 90 to 95% individually owned (EnterpriseAM interviews), and freight still moves "as a photo on WhatsApp" (EnterpriseAM).
-- The digital freight marketplace Trella connects shippers and trucks in general, but no source found mentions refrigerated trucks on it.
+- Paperwork moves as photos on WhatsApp (Trella's COO, EnterpriseAM Sep 2026).
+- Apps already there:
+  - **Trella**, a B2B freight marketplace in Egypt, Saudi Arabia and the UAE, lists flatbed, closed, curtain-side and special trucks, but no reefers (its site, checked Dec 2026).
+  - **Naqla**, an Egyptian trucking platform, has offered dry or refrigerated trucks (The Startup Scene, 2021). It is the closest competitor; whether it still offers reefers was not checked.
+  - **Escort Cold Chain Solutions** sells temperature loggers and live monitoring, not trucks.
+- No funded on-demand reefer marketplace was found.
 
 **What goes wrong:**
 - Much of the local reefer fleet is old, without telematics or real-time monitoring, and some drivers switch the cooling off mid-journey (EnterpriseAM, Jan 2026; Sullex interview).
 - Losses after harvest make up to 55% of Egypt's food loss and waste, partly for lack of cold chains (RVO study for the Netherlands, 2023).
-- There is no proof of temperature to show a customer or an auditor. Pharma and vaccines fall under the Egyptian Drug Authority's good storage and distribution practice, with 2 to 8°C storage, recorded monitoring and vehicles checked before loading.
+- There is no proof of temperature to show a customer or an auditor:
+  - European buyers want temperature logs that cannot be changed, from the field to the port (Danfoss, EnterpriseAM Jan 2026).
+  - A cold-chain fleet manager posting asks for continuous temperature logging, real-time alerts and logs ready for audit.
+  - Pharma and vaccines fall under the Egyptian Drug Authority's good storage and distribution practice: 2 to 8°C storage, monitoring in transit, and vehicles checked before loading.
 
-**What they pay:** no published per-km reefer truck prices were found. A truck owners' association list puts a reefer container from Alexandria's ports to Borg El Arab at about 6,900 EGP (Al Mal News). Prices are agreed by phone or through brokers.
+**What they pay:** no published reefer truck price, per trip or per km, was found for any route in Egypt. The only lists are for container haulage, such as a reefer container from Alexandria's ports to Borg El Arab at about 6,900 EGP (Al Mal News). The older lists are from before the 2022 to 2024 devaluations, so they are useless as prices. Prices are agreed by phone or through brokers (الكومسيونجية), and fuel rose twice in 2025.
 
-**What they want:** a truck in time, a price agreed before the trip, and a record of the temperature they can forward.
+**What they want:** a truck in time, a price agreed before the trip, and a record of the temperature they can forward. A sensor makes that record continuous; typed readings at both ends are not enough for pharma or EU exports.
 
 ### The driver
 
 **Who:**
-- The owner of one to three reefer trucks, often driving one himself.
-- Uses an Android phone: Android is about 88 to 91% of mobile traffic in Egypt (StatCounter, 2026).
-- Uses WhatsApp every day, and reads Arabic far more easily than English.
+- The owner of one to three reefer trucks, often driving one himself. About 90% of Egypt's roughly 1.3 million trucks are individually owned, and the average owner has three (EnterpriseAM, Feb and Sep 2026).
+- Uses an Android phone: Android is 83 to 91% of mobile traffic in Egypt across 2026 (StatCounter; 83% in November).
+- Reads Arabic far more easily than English. A Trella co-founder said "many drivers cannot read or write" (trans.info, 2022). So the app has to work with few words, large buttons and clear sounds, and the flyer has to be readable from a cab.
 - One listing for an employed truck driver offered 8,000 to 11,000 EGP a month (Forasna). An owner earns per trip.
 
 **Today:**
-- Finds loads through people he knows, transport offices and WhatsApp.
-- Drives empty return legs (EnterpriseAM).
-- Has no contract or safety net in a largely informal market (EnterpriseAM, Feb 2026).
-- In July 2026, an industry speaker said more than 15,000 reefer trucks risked standing idle, with owners complaining about foreign trucks taking work (Al Bawaba).
+- Finds loads through people he knows and through brokers, who control most loads.
+- Drives empty return legs: more than 30% of vehicles of all kinds return empty (Egytrans CEO, date not checked).
+- Has no contract, insurance or safety net, and works days of up to 18 hours (EnterpriseAM, Feb 2026).
+- Reefer truck owners put their fleet at up to 15,000 trucks. They say brokers set rates arbitrarily, often below running costs, that months go by idle while bank instalments run, and that foreign trucks take work. They asked for an electronic booking platform with published prices (Al Bawaba, June 2025). That is close to what Frostride is.
+- Many carriers accept only cash at first, and move to bank transfer once they trust the company (trans.info, 2022).
 
 **What he fears:**
-- Not being paid, or being paid late.
-- Being blamed for warm cargo he loaded warm.
+- Not being paid, or being paid late. Cash at delivery answers this for cash trips.
+- A broker's cut and a rate below his costs. The app shows his pay on every request before he accepts.
+- Being blamed for warm cargo he loaded warm. The loading photo and reading protect him.
 - Waiting days without a load.
 
-**Not found:** first-hand sources on how WhatsApp load groups work, or on how often owner-operators are paid late. Interview five drivers in week 0 to fill this in.
+**Not found:**
+- how reefer load groups on WhatsApp or Facebook work;
+- how often owner-operators are paid late;
+- whether drivers fear blame for warm cargo (this is inferred, not sourced);
+- the share of reefer trips that return empty.
+
+Interview five drivers in week 0 to fill this in.
 
 ## Tests
 
@@ -181,9 +200,11 @@ The order: text messages, the driver app, the flyer and messages, then the site 
 | Canonical link | none | once the domain is set |
 | Structured data | none | Organization and FAQPage (ten questions); LocalBusiness once a real address is set |
 
-**Search terms:**
-- Arabic: عربية تبريد، عربية تلاجة، تريلا تلاجة، نقل مبرد، شحن مبرد، نقل مجمدات.
-- English: refrigerated truck Cairo, reefer truck Egypt, cold chain transport Egypt.
+**Search terms** (from Google's suggestions in Egypt on 2 December 2026. These show how people phrase it, not how many search):
+- **Arabic:** عربية ثلاجة and عربيات ثلاجة, most often with للايجار (for hire) and a size: جامبو، ربع نقل، نص نقل، دبابة. Spelled ثلاجة, though said تلاجة.
+- **Formal Arabic:** شاحنة مبردة, mostly with للبيع (for sale).
+- **Fewer Egyptian suggestions:** نقل مبرد and شحن مبرد get mostly Saudi suggestions. تريلا تلاجة and نقل بضائع مبردة gave no suggestions.
+- **English:** cold chain logistics in Egypt, refrigerated truck Cairo, reefer truck Egypt.
 
 The English page can rank for the English terms. Its title, description, headings and the Questions section now carry them. It cannot rank for the Arabic terms until there is Arabic text on a page. Search volumes were not measured: there is no keyword tool without signing up. Check Google Search Console after launch.
 
@@ -262,7 +283,8 @@ Launch kit (drafts, all in this folder):
 - **The site's address:** `VITE_SITE_URL` or `PUBLIC_URL`. It turns on the canonical link, the share image URLs and the sitemap. After launch, add the site to Google Search Console and submit the sitemap.
 - **A Google Play developer account,** release-signed apps (docs/RELEASING.md), a privacy policy page and the Data safety form. Then set `VITE_ANDROID_DRIVER_URL` and `VITE_ANDROID_SHIPPER_URL`.
 - **Who pays for warm cargo, and whether cargo is insured.** These are the two questions the site cannot answer honestly today.
-- **Invoice terms** for companies: how often, and how many days to pay.
+- **Invoice terms** for companies: how often, and how many days to pay. Shippers often pay 60 to 90 days after delivery, so decide how Frostride pays drivers on invoice trips meanwhile.
+- **E-invoices.** VAT-registered companies need invoices issued through the Egyptian Tax Authority's e-invoicing system. The app does not issue tax invoices today; the client's accountant or system must.
 - **The real prices** (rate per km, extras, minimum, driver share) in PRICING.md and the sales sheet.
 - **Photos of their own trucks and team.**
 - **The first customer quotes, with written permission.**
@@ -279,12 +301,18 @@ Market and trucking:
 - EnterpriseAM, overland freight into Nafeza (Sep 2026): https://enterpriseam.com/logistics/2026/09/14/egypts-govt-is-bringing-overland-freight-into-nafeza-for-the-first-time-closing-a-gap-in-trade-digitization/
 - EnterpriseAM, Sullex cold chain developer: https://enterpriseam.com/egypt/goinggreens/meet-sullex-the-cold-chain-developer-that-seeks-to-transform-food-manufacturing-in-egypt/
 - RVO, Cold chain investment opportunities in horticulture in Egypt (2023): https://www.rvo.nl/sites/default/files/2023-10/Cold-chain-investment-opportunities-in-horticulture-in-Egypt_0.pdf
-- FreightWaves, Egyptian trucking marketplace (Trella): https://www.freightwaves.com/news/egyptian-trucking-marketplace-brings-efficiency-gains-in-chaotic-market
+- FreightWaves, Egyptian trucking marketplace (Trella; payment 60 to 90 days after delivery): https://www.freightwaves.com/news/egyptian-trucking-marketplace-brings-efficiency-gains-in-chaotic-market
+- FreshPlaza, Ain Sokhna and citrus exports (April 2026): https://www.freshplaza.com/article/9829932
 - KrASIA, Trella Series A: https://kr-asia.com/egypts-trella-raises-usd-42-million-in-series-a-round-led-by-maersk-and-raed-ventures
+- Trella's site (checked Dec 2026): https://trella.app
+- The Startup Scene, Naqla (2021): https://thestartupscene.me/BehindTheStartup/Meet-NAQLA-The-First-Startup-to-Address-the-Needs-of-an-Aging-Shipping-Industry
+- Mordor Intelligence, Egypt cold chain logistics market (USD 662 million in 2025): https://www.mordorintelligence.com/industry-reports/egypt-cold-chain-logistics-market
+- Juhayna, corporate identity (fleet): https://www.juhayna.com/corporate-identity
 
 Prices, payment, drivers:
 - Al Mal News, land transport prices from Alexandria and Dekheila ports: https://almalnews.com/1941118/
-- Al Bawaba News on reefer truck owners (Jul 2026): https://www.albawabhnews.com/5215674
+- Al Bawaba News on reefer truck owners (June 2025): https://www.albawabhnews.com/5215674
+- trans.info, interview with a Trella co-founder (2022), on cash and literacy
 - Allianz Trade, collection complexity in Egypt: https://www.allianz-trade.com/en_global/economic-research/collection-complexity/egypt.html
 - Forasna, truck driver jobs in Egypt: https://forasna.com/a/وظائف-سائقين-نقل-في-مصر
 - Yellow Pages Egypt, vehicle cold rooms: https://yellowpages.com.eg/ar/search/vehicle-cold-rooms
@@ -292,5 +320,7 @@ Prices, payment, drivers:
 Phones and pharma:
 - StatCounter, mobile OS share in Egypt: https://gs.statcounter.com/os-market-share/mobile/egypt
 - Egyptian Drug Authority, good storage and distribution practices guide: https://www.edaegypt.gov.eg/media/ziepfko3/regulatory-guide-for-good-storage-and-distribution-practices-gsdp-_en-vr5.pdf
+
+Some of these facts came from a research pass done alongside this test; each is listed with its source, and anything marked "not checked" should be confirmed before it is quoted outside this file.
 
 Competitors are named here only to describe the market. None of their wording, screens or brand was used.
