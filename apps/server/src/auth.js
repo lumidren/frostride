@@ -241,8 +241,10 @@ export function createAuth({ db, config, sms, limiter, log = console }) {
     if (!c) throw new HttpError(401, 'mfa_required', 'Enter the 6-digit code from your authenticator app.');
     const now = totpStep();
     const step = [now, now - 1, now + 1].find((s) => equal(totpCode(user.totp_secret, s), c));
-    if (step == null || step <= (user.totp_last_step ?? -1)) throw new HttpError(401, 'wrong_code', 'That code is not right. Use the newest code in your authenticator app.');
-    db.run('UPDATE users SET totp_last_step = ? WHERE id = ?', step, user.id);
+    // Marking the step used is one conditional update, so two sign-ins racing with
+    // the same code cannot both pass.
+    const used = step != null && db.run('UPDATE users SET totp_last_step = ? WHERE id = ? AND (totp_last_step IS NULL OR totp_last_step < ?)', step, user.id, step).changes;
+    if (!used) throw new HttpError(401, 'wrong_code', 'That code is not right. Use the newest code in your authenticator app.');
   }
 
   async function adminLogin(emailInput, password, ip, code) {

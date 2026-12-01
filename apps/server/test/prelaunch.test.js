@@ -188,3 +188,17 @@ test('A5: wrong passwords from strangers cannot lock a team member out', async (
   const owner = await client('203.0.113.200')('POST', '/api/admin/signin', { email: 'a5@example.com', password: 'the-real-long-password', code: totpCode(secret, totpStep()) });
   assert.equal(owner.status, 200, JSON.stringify(owner.data));
 });
+
+test('A7: one authenticator code signs in once, even when sent twice at the same moment', async () => {
+  const { hashPassword, newTotpSecret, totpCode, totpStep } = await import('../src/auth.js');
+  const secret = newTotpSecret();
+  app.db.run(
+    "INSERT INTO users (id, role, email, name, password_hash, totp_secret, disabled, created_at) VALUES ('a7-ops', 'admin', 'a7@example.com', 'Ops', ?, ?, 0, ?)",
+    hashPassword('another-long-password'),
+    secret,
+    Date.now(),
+  );
+  const body = { email: 'a7@example.com', password: 'another-long-password', code: totpCode(secret, totpStep()) };
+  const [a, b] = await Promise.all([client()('POST', '/api/admin/signin', body), client()('POST', '/api/admin/signin', body)]);
+  assert.deepEqual([a.status, b.status].sort(), [200, 401]);
+});
