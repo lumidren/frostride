@@ -762,10 +762,13 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
   }
 
   async function accept(user, id) {
+    const offer = db.one('SELECT * FROM trip_offers WHERE trip_id = ? AND driver_id = ?', id, user.id);
+    // Sent again after a lost answer: the load is already theirs.
+    const mine = offer?.response === 'accepted' ? getTrip(id) : null;
+    if (mine?.driver_id === user.id) return view(mine, 'driver');
     requireApproved(user);
     checkDrops(user.id);
     const now = Date.now();
-    const offer = db.one('SELECT * FROM trip_offers WHERE trip_id = ? AND driver_id = ?', id, user.id);
     if (!offer || offer.response) throw notFound();
     if (offer.expires_at + 3000 < now) throw bad('offer_expired', 'This load timed out.');
     const busy = db.one("SELECT 1 FROM trips WHERE driver_id = ? AND status IN ('accepted', 'at_pickup', 'on_road')", user.id);
@@ -810,18 +813,34 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
     return t ? view(t, 'driver') : null;
   }
 
-  /** Before a photo is read: only this trip's driver, at the pickup or on the road. */
-  function checkUpload(user, id) {
+  // Each driver step: the status it starts from, and the statuses that mean it already happened.
+  const STEPS = {
+    arrived: { from: 'accepted', done: ['at_pickup', 'on_road', 'delivered'] },
+    loaded: { from: 'at_pickup', done: ['on_road', 'delivered'] },
+    delivered: { from: 'on_road', done: ['delivered'] },
+  };
+
+  /**
+   * Before a photo is read: only this trip's driver, at the step that takes it.
+   * Returns 'repeat' when the step already happened (a retry after a lost
+   * answer), so the photo is not read at all.
+   */
+  function checkUpload(user, id, step) {
     const t = db.one('SELECT status FROM trips WHERE id = ? AND driver_id = ?', String(id ?? ''), user.id);
     if (!t) throw notFound();
-    if (t.status !== 'at_pickup' && t.status !== 'on_road') throw bad('wrong_step', 'This trip has moved on. Pull down to refresh.');
+    const s = STEPS[step];
+    if (s?.done.includes(t.status)) return 'repeat';
+    if (t.status !== s?.from) throw bad('wrong_step', 'This trip has moved on. Pull down to refresh.');
+    return null;
   }
 
-  function ownLiveTrip(user, id, status) {
+  /** The trip, if it is this driver's and at this step. `repeat` when the step already happened. */
+  function ownLiveTrip(user, id, step) {
     const t = getTrip(id);
     if (!t || t.driver_id !== user.id) throw notFound();
-    if (t.status !== status) throw bad('wrong_step', 'This trip has moved on. Pull down to refresh.');
-    return t;
+    if (STEPS[step].done.includes(t.status)) return { t, repeat: true };
+    if (t.status !== STEPS[step].from) throw bad('wrong_step', 'This trip has moved on. Pull down to refresh.');
+    return { t, repeat: false };
   }
 
   function nearEnough(user, lat, lng, what) {
@@ -854,7 +873,8 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
   }
 
   function arrived(user, id) {
-    const t = ownLiveTrip(user, id, 'accepted');
+    const { t, repeat } = ownLiveTrip(user, id, 'arrived');
+    if (repeat) return view(t, 'driver');
     nearEnough(user, t.pickup_lat, t.pickup_lng, 'pickup');
     db.run("UPDATE trips SET status = 'at_pickup', arrived_at = ? WHERE id = ? AND status = 'accepted'", Date.now(), id);
     const after = getTrip(id);
@@ -863,7 +883,8 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
   }
 
   function loaded(user, id, input) {
-    const t = ownLiveTrip(user, id, 'at_pickup');
+    const { t, repeat } = ownLiveTrip(user, id, 'loaded');
+    if (repeat) return view(t, 'driver');
     nearEnough(user, t.pickup_lat, t.pickup_lng, 'pickup');
     const temp = reading(input?.temperature);
     const img = files.check(input?.photo);
@@ -880,7 +901,8 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
   }
 
   function delivered(user, id, input) {
-    const t = ownLiveTrip(user, id, 'on_road');
+    const { t, repeat } = ownLiveTrip(user, id, 'delivered');
+    if (repeat) return view(t, 'driver');
     nearEnough(user, t.dropoff_lat, t.dropoff_lng, 'drop-off');
     const temp = reading(input?.temperature);
     if (t.payment_method === 'cash' && input?.cashCollected !== true) throw bad('cash_needed', `Collect ${t.price_total} EGP in cash before you finish.`);

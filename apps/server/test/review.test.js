@@ -520,6 +520,36 @@ test('ENG-8: after a driver drops a trip, the next truck starts with no old read
   await s.call('POST', `/api/shipper/trips/${data.trip.id}/cancel`);
 });
 
+test('ENG-12: a driver step sent again after a lost answer succeeds without doing it twice', async () => {
+  const s = await signUpShipper('01001116501');
+  const d = await onlineDriver('01005556501', 'ENG 6501', { lat: OBOUR.lat, lng: OBOUR.lng });
+  app.db.run('UPDATE drivers SET online = 0 WHERE user_id <> ?', d.me.id);
+  app.db.run("UPDATE trips SET status = 'cancelled', cancelled_at = ?, cancelled_by = 'admin' WHERE status = 'searching'", Date.now());
+  app.db.run("UPDATE trip_offers SET response = 'closed' WHERE response IS NULL");
+  const { data } = await book(s);
+  const id = data.trip.id;
+  app.service.dispatch();
+  const twice = async (step, body) => {
+    const first = await d.call('POST', `/api/driver/trips/${id}/${step}`, body);
+    assert.equal(first.status, 200, `${step}: ${JSON.stringify(first.data)}`);
+    const again = await d.call('POST', `/api/driver/trips/${id}/${step}`, body);
+    assert.equal(again.status, 200, `${step} again: ${JSON.stringify(again.data)}`);
+    assert.equal(again.data.trip.status, first.data.trip.status);
+    return first.data.trip;
+  };
+  await twice('accept');
+  assert.equal((await d.call('POST', `/api/driver/trips/${id}/delivered`, { temperature: 5, photo: PHOTO, cashCollected: true })).data.error.code, 'wrong_step', 'a step out of order is still refused');
+  await twice('arrived');
+  await twice('loaded', { temperature: 4, photo: PHOTO });
+  const photo = app.db.one('SELECT pickup_photo FROM trips WHERE id = ?', id).pickup_photo;
+  assert.equal(app.db.one("SELECT COUNT(*) AS n FROM files WHERE owner_id = ? AND kind = 'trip:pickup'", d.me.id).n, 1, 'one loading photo stored');
+  await moveDriver(d, { lat: TANTA.lat, lng: TANTA.lng });
+  await twice('delivered', { temperature: 5, photo: PHOTO, cashCollected: true });
+  assert.equal(app.db.one('SELECT pickup_photo FROM trips WHERE id = ?', id).pickup_photo, photo);
+  assert.equal(app.sms.outbox.filter((m) => m.to === '01001116501' && /delivered to/.test(m.body)).length, 1, 'one delivery text');
+  assert.equal(app.db.one("SELECT COUNT(*) AS n FROM temp_readings WHERE trip_id = ? AND source = 'driver'", id).n, 2, 'one reading per step');
+});
+
 test('ENG-6: marking invoices paid covers only the amount the team saw', async () => {
   const a = await admin();
   const s = await signUpShipper('01001116101');

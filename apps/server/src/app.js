@@ -251,6 +251,7 @@ export function createApp({ config, log = console, geo: geoOverride, sms: smsOve
     const kind = match.opts?.upload;
     let signupPhone = null;
     let upload = null;
+    let repeat = false;
     if (kind?.startsWith?.('signup:')) {
       limiter.check(`signup:${ipKey(ip)}`, 10, 60 * 60_000);
       signupPhone = auth.phoneFromSignup(kind.slice(7), req.headers['x-signup-token']);
@@ -259,8 +260,9 @@ export function createApp({ config, log = console, geo: geoOverride, sms: smsOve
       const user = auth.sessionUser(req, kind);
       if (!user) throw new HttpError(401, 'signed_out', 'Please sign in again.');
       // Only the driver of this trip, at a step that takes a photo, may send one.
-      service.checkUpload(user, match.params.id);
-      upload = { pool: 'pool:trip', max: UPLOAD_SLOTS.trip, key: `user:${user.id}` };
+      // A retry of a step that already happened gets its answer without the photo being read.
+      repeat = service.checkUpload(user, match.params.id, url.pathname.split('/').pop()) === 'repeat';
+      if (!repeat) upload = { pool: 'pool:trip', max: UPLOAD_SLOTS.trip, key: `user:${user.id}` };
     }
     if (upload && busy(upload.key) >= 1) throw new HttpError(429, 'rate_limited', 'Your last photo is still being sent. Wait for it to finish.');
     if (upload && busy(upload.pool) >= upload.max) throw new HttpError(503, 'busy', 'Many photos are being sent right now. Try again in a moment.');
@@ -271,7 +273,7 @@ export function createApp({ config, log = console, geo: geoOverride, sms: smsOve
       ip,
       query: url.searchParams,
       params: match.params,
-      body: req.method === 'POST' ? await readBody(req, upload) : {},
+      body: repeat ? (req.resume(), {}) : req.method === 'POST' ? await readBody(req, upload) : {},
       signupPhone,
       /** Limit per caller address (IPv6 grouped by /64). */
       limiter: (name, max, windowMs, message) => limiter.check(`${name}:${ipKey(ip)}`, max, windowMs, message),
