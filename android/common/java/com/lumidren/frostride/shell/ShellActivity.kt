@@ -57,7 +57,7 @@ abstract class ShellActivity : Activity() {
     private var pageFailed = false
     private var chooser: ValueCallback<Array<Uri>>? = null
     private var photo: Uri? = null
-    private var afterLocationPermission: ((Boolean) -> Unit)? = null
+    private val waitingForLocation = mutableListOf<(Boolean) -> Unit>()
 
     protected val home get() = serverUrl + startPath
     private val server by lazy { Uri.parse(serverUrl) }
@@ -295,17 +295,24 @@ abstract class ShellActivity : Activity() {
         checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
             checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
+    /**
+     * Asks once, however many callers wait: Android cancels a second request while the first
+     * dialog is open, which would read as a refusal.
+     */
     protected fun withLocationPermission(then: (Boolean) -> Unit) {
         if (hasLocation()) return then(true)
-        afterLocationPermission = then
-        requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), REQ_LOCATION)
+        waitingForLocation += then
+        if (waitingForLocation.size == 1) {
+            requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), REQ_LOCATION)
+        }
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         if (requestCode == REQ_LOCATION) {
-            val then = afterLocationPermission
-            afterLocationPermission = null
-            then?.invoke(hasLocation())
+            val waiting = waitingForLocation.toList()
+            waitingForLocation.clear()
+            val ok = hasLocation()
+            waiting.forEach { it(ok) }
         } else {
             onPermissionsAnswered(requestCode)
         }

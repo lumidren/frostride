@@ -22,7 +22,7 @@ class DriverActivity : ShellActivity() {
     override val startPath = "/driver/"
     override val debuggable = BuildConfig.DEBUG
 
-    private var afterNotify: (() -> Unit)? = null
+    private val waitingForNotifications = mutableListOf<() -> Unit>()
 
     override fun onCreate(saved: Bundle?) {
         super.onCreate(saved)
@@ -96,14 +96,14 @@ class DriverActivity : ShellActivity() {
         if (Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
             return then()
         }
-        afterNotify = then
-        requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIFY)
+        waitingForNotifications += then
+        if (waitingForNotifications.size == 1) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIFY)
     }
 
     override fun onPermissionsAnswered(requestCode: Int) {
         if (requestCode != REQ_NOTIFY) return
-        val then = afterNotify
-        afterNotify = null
-        then?.invoke()
+        val waiting = waitingForNotifications.toList()
+        waitingForNotifications.clear()
+        waiting.forEach { it() }
     }
 }
