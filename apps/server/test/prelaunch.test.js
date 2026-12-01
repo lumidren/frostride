@@ -276,3 +276,12 @@ test('M5: a driver is never offered a load booked from their own phone number', 
   assert.equal(offer.data.offer, null, 'the same person was offered their own load');
   assert.equal((await d.call('POST', `/api/driver/trips/${data.trip.id}/accept`)).status, 404);
 });
+
+test('A4: a phone session ends 90 days after sign-in, however often it is used', async () => {
+  const s = await signUp('shipper', '01066664001');
+  assert.equal((await s.call('GET', '/api/shipper/me')).status, 200);
+  // As if signed in 100 days ago and used every day since.
+  const day = 86_400_000;
+  app.db.run('UPDATE sessions SET created_at = ?, last_used_at = ?, expires_at = ? WHERE user_id = ?', Date.now() - 100 * day, Date.now() - 2 * 3_600_000, Date.now() + 58 * day, s.me.id);
+  assert.equal((await s.call('GET', '/api/shipper/me')).status, 401);
+});

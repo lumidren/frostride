@@ -12,6 +12,9 @@ const CODE_ATTEMPTS = 5;
 const CODES_PER_PHONE_DAY = 10;
 const SIGNUP_TTL = 30 * 60_000;
 const SESSION_TTL = { shipper: 60 * 86_400_000, driver: 60 * 86_400_000, admin: 12 * 3_600_000 };
+// However often it is used, a session ends this long after sign-in, so a copied
+// token does not live for ever.
+const SESSION_MAX_AGE = { shipper: 90 * 86_400_000, driver: 90 * 86_400_000, admin: 12 * 3_600_000 };
 const COOKIE = { shipper: 'fr_shipper', driver: 'fr_driver', admin: 'fr_admin' };
 const HOUR = 3_600_000;
 
@@ -293,24 +296,24 @@ export function createAuth({ db, config, sms, limiter, log = console }) {
     const hash = tokenHash(req, role);
     if (!hash) return null;
     const row = db.one(
-      'SELECT s.expires_at, s.last_used_at, u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.role = ?',
+      'SELECT s.expires_at, s.last_used_at, s.created_at AS session_created_at, u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.role = ?',
       hash,
       role,
     );
-    if (!row || row.expires_at < Date.now() || row.disabled) return null;
     const now = Date.now();
+    if (!row || row.expires_at < now || row.disabled || now - row.session_created_at > SESSION_MAX_AGE[role]) return null;
     // Sliding expiry for the phone apps, refreshed at most hourly.
     if (role !== 'admin' && now - row.last_used_at > HOUR) {
       db.run('UPDATE sessions SET last_used_at = ?, expires_at = ? WHERE token_hash = ?', now, now + SESSION_TTL[role], hash);
     }
-    const { expires_at, last_used_at, password_hash, totp_secret, totp_last_step, ...user } = row;
+    const { expires_at, last_used_at, session_created_at, password_hash, totp_secret, totp_last_step, ...user } = row;
     return user;
   }
 
   /** True while the session behind a live-update stream is still valid. */
   function sessionAlive(hash) {
-    const row = db.one('SELECT s.expires_at, u.disabled FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?', hash);
-    return Boolean(row && row.expires_at > Date.now() && !row.disabled);
+    const row = db.one('SELECT s.expires_at, s.created_at, s.role, u.disabled FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?', hash);
+    return Boolean(row && row.expires_at > Date.now() && !row.disabled && Date.now() - row.created_at <= SESSION_MAX_AGE[row.role]);
   }
 
   function endSession(req, res, role) {
