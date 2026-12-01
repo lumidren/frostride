@@ -152,9 +152,9 @@ abstract class ShellActivity : Activity() {
             "tel" -> Intent(Intent.ACTION_DIAL, uri)
             "mailto", "sms", "smsto" -> Intent(Intent.ACTION_SENDTO, uri)
             "http", "https" -> Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE)
-            // intent:, javascript:, file:, content: and the like never leave from a page.
-            "intent", "javascript", "file", "content", "data", "about", null -> return true
-            else -> Intent(Intent.ACTION_VIEW, uri)
+            // Nothing else leaves: intent:, javascript:, file: and other apps' own schemes
+            // could open screens of other apps that were never meant to be opened by a link.
+            else -> return true
         }
         try {
             startActivity(intent)
@@ -278,7 +278,9 @@ abstract class ShellActivity : Activity() {
         }
         val callback = chooser ?: return
         chooser = null
-        val picked = data?.data
+        // Only content:// from the picker: a file:// address could point into this app's own
+        // files (its cookies, for one).
+        val picked = data?.data?.takeIf { it.scheme == "content" }
         val taken = photo
         val result = when {
             resultCode != RESULT_OK -> null
@@ -321,14 +323,16 @@ abstract class ShellActivity : Activity() {
     /** For permissions a subclass asks for. */
     protected open fun onPermissionsAnswered(requestCode: Int) = Unit
 
-    /** Hands a position to the page, as a `frostride:fix` event. */
+    /** Hands a position to the page, as a `frostride:fix` event. Only to Frostride's own pages. */
     protected fun sendFix(l: Location) {
+        if (!onServer(web.url?.let(Uri::parse))) return
         val detail = JSONObject().put("lat", l.latitude).put("lng", l.longitude).put("accuracy", l.accuracy.toDouble()).put("at", l.time)
         web.evaluateJavascript("window.dispatchEvent(new CustomEvent('frostride:fix',{detail:$detail}))", null)
     }
 
     /** Tells the page why there is no position: denied, off, mock or timeout. */
     protected fun sendFixError(code: String) {
+        if (!onServer(web.url?.let(Uri::parse))) return
         web.evaluateJavascript("window.dispatchEvent(new CustomEvent('frostride:fix-error',{detail:${JSONObject.quote(code)}}))", null)
     }
 
