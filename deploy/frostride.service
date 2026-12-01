@@ -21,8 +21,17 @@ ProtectHome=true
 PrivateTmp=true
 ReadWritePaths=/var/lib/frostride
 ProtectKernelTunables=true
+ProtectKernelModules=true
 ProtectControlGroups=true
+ProtectProc=invisible
+PrivateDevices=true
 RestrictSUIDSGID=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+LockPersonality=true
+SystemCallArchitectures=native
+# New files (database, photos) readable by the service user only.
+UMask=0077
 LimitNOFILE=65536
 
 [Install]
