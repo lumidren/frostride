@@ -218,15 +218,23 @@ export function createApp({ config, log = console, geo: geoOverride, sms: smsOve
     }
   }
 
-  const MAX_UPLOADS = 8;
-  let uploadsInFlight = 0;
+  // Large bodies are read a few at a time: 6 trip photos and 2 driver sign-ups at
+  // once, one per driver or sign-up number, so nobody can hold every slot and stop
+  // drivers on a trip from sending their photos.
+  const UPLOAD_SLOTS = { trip: 6, signup: 2 };
+  const inFlight = new Map();
+  const busy = (key) => inFlight.get(key) ?? 0;
   async function readBody(req, upload) {
     if (!upload) return readJson(req);
-    uploadsInFlight++;
+    const keys = [upload.pool, upload.key];
+    for (const k of keys) inFlight.set(k, busy(k) + 1);
     try {
       return await readJson(req, UPLOAD_BODY);
     } finally {
-      uploadsInFlight--;
+      for (const k of keys) {
+        if (busy(k) > 1) inFlight.set(k, busy(k) - 1);
+        else inFlight.delete(k);
+      }
     }
   }
 
@@ -240,15 +248,22 @@ export function createApp({ config, log = console, geo: geoOverride, sms: smsOve
     // Bodies are small, except photo uploads. Before reading one, the session or the
     // sign-up token (sent as a header) and the rate limit are checked, and only a few
     // uploads are read at once, so nobody can fill the memory without signing in.
-    const upload = match.opts?.upload;
+    const kind = match.opts?.upload;
     let signupPhone = null;
-    if (upload?.startsWith?.('signup:')) {
+    let upload = null;
+    if (kind?.startsWith?.('signup:')) {
       limiter.check(`signup:${ipKey(ip)}`, 10, 60 * 60_000);
-      signupPhone = auth.phoneFromSignup(upload.slice(7), req.headers['x-signup-token']);
-    } else if (upload && !auth.sessionUser(req, upload)) {
-      throw new HttpError(401, 'signed_out', 'Please sign in again.');
+      signupPhone = auth.phoneFromSignup(kind.slice(7), req.headers['x-signup-token']);
+      upload = { pool: 'pool:signup', max: UPLOAD_SLOTS.signup, key: `signup:${signupPhone}` };
+    } else if (kind) {
+      const user = auth.sessionUser(req, kind);
+      if (!user) throw new HttpError(401, 'signed_out', 'Please sign in again.');
+      // Only the driver of this trip, at a step that takes a photo, may send one.
+      service.checkUpload(user, match.params.id);
+      upload = { pool: 'pool:trip', max: UPLOAD_SLOTS.trip, key: `user:${user.id}` };
     }
-    if (upload && uploadsInFlight >= MAX_UPLOADS) throw new HttpError(503, 'busy', 'Many photos are being sent right now. Try again in a moment.');
+    if (upload && busy(upload.key) >= 1) throw new HttpError(429, 'rate_limited', 'Your last photo is still being sent. Wait for it to finish.');
+    if (upload && busy(upload.pool) >= upload.max) throw new HttpError(503, 'busy', 'Many photos are being sent right now. Try again in a moment.');
     const ctx = {
       req,
       res,

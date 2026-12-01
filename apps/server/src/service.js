@@ -753,6 +753,13 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
     return t ? view(t, 'driver') : null;
   }
 
+  /** Before a photo is read: only this trip's driver, at the pickup or on the road. */
+  function checkUpload(user, id) {
+    const t = db.one('SELECT status FROM trips WHERE id = ? AND driver_id = ?', String(id ?? ''), user.id);
+    if (!t) throw notFound();
+    if (t.status !== 'at_pickup' && t.status !== 'on_road') throw bad('wrong_step', 'This trip has moved on. Pull down to refresh.');
+  }
+
   function ownLiveTrip(user, id, status) {
     const t = getTrip(id);
     if (!t || t.driver_id !== user.id) throw notFound();
@@ -1109,6 +1116,7 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
     accept,
     decline,
     activeTrip,
+    checkUpload,
     arrived,
     loaded,
     delivered,

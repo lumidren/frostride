@@ -3,6 +3,7 @@
 
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { request } from 'node:http';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -46,7 +47,7 @@ after(() => {
 let nextIp = 1;
 function client(ip = `198.51.100.${nextIp++}`) {
   const jar = new Map();
-  return async (method, url, body, headers = {}) => {
+  const call = async (method, url, body, headers = {}) => {
     const res = await fetch(base + url, {
       method,
       headers: { ...(body ? { 'content-type': 'application/json' } : {}), cookie: [...jar].map(([k, v]) => `${k}=${v}`).join('; '), 'x-forwarded-for': ip, ...headers },
@@ -61,6 +62,9 @@ function client(ip = `198.51.100.${nextIp++}`) {
     const data = res.headers.get('content-type')?.includes('json') ? await res.json() : await res.text();
     return { status: res.status, data };
   };
+  call.cookie = () => [...jar].map(([k, v]) => `${k}=${v}`).join('; ');
+  call.ip = ip;
+  return call;
 }
 
 const seg = (marker, payload) => {
@@ -201,4 +205,31 @@ test('A7: one authenticator code signs in once, even when sent twice at the same
   const body = { email: 'a7@example.com', password: 'another-long-password', code: totpCode(secret, totpStep()) };
   const [a, b] = await Promise.all([client()('POST', '/api/admin/signin', body), client()('POST', '/api/admin/signin', body)]);
   assert.deepEqual([a.status, b.status].sort(), [200, 401]);
+});
+
+/** Starts an upload that never finishes. Returns a function that drops it. */
+function slowUpload(url, cookie, ip) {
+  const req = request(`${base}${url}`, { method: 'POST', headers: { 'content-type': 'application/json', 'content-length': 8 * 1024 * 1024, cookie, 'x-forwarded-for': ip } });
+  req.on('error', () => {});
+  req.write(`{"pad":"${'x'.repeat(1024)}`);
+  return () => req.destroy();
+}
+
+test('X2: one driver cannot hold every upload slot and stop other drivers loading', async () => {
+  // Someone who only signed up: not approved, no trip.
+  const sneaky = await signUp('driver', '01166662001', { plate: 'PRE 2001' });
+  const drops = Array.from({ length: 8 }, (_, i) => slowUpload('/api/driver/trips/whatever/loaded', sneaky.call.cookie(), `198.51.100.${180 + i}`));
+  try {
+    await new Promise((r) => setTimeout(r, 150));
+    const s = await signUp('shipper', '01066662001');
+    const d = await onlineDriver('01166662002', 'PRE 2002', OBOUR);
+    const { data } = await book(s);
+    app.service.dispatch();
+    await d.call('POST', `/api/driver/trips/${data.trip.id}/accept`);
+    await d.call('POST', `/api/driver/trips/${data.trip.id}/arrived`);
+    const loaded = await d.call('POST', `/api/driver/trips/${data.trip.id}/loaded`, { temperature: 4, photo: PHOTO });
+    assert.equal(loaded.status, 200, JSON.stringify(loaded.data));
+  } finally {
+    for (const drop of drops) drop();
+  }
 });
