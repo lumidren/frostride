@@ -23,6 +23,7 @@ cd /opt/frostride
 
 # 2. Settings
 sudo -u frostride cp .env.example .env
+sudo -u frostride chmod 600 .env     # secrets: readable by the service user only
 sudo -u frostride nano .env          # fill PUBLIC_URL, APP_SECRET, DATA_DIR=/var/lib/frostride, TWILIO_*, GEOCODER_EMAIL, VITE_CONTACT_*
 
 # 3. Build
