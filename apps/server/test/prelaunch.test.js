@@ -382,3 +382,53 @@ test('A12: a burst of requests cannot send more sign-in texts than the ceiling',
     app.sms.send = realSend;
   }
 });
+
+// --------------------------------------------------------------- access between users
+
+/** Books a load and has the driver accept it. Loads left searching by other tests are closed first, so their offers do not get in the way. */
+async function acceptedTrip(s, d) {
+  app.db.run("UPDATE trips SET status = 'cancelled', cancelled_at = ?, cancelled_by = 'admin' WHERE status IN ('searching', 'scheduled')", Date.now());
+  app.db.run("UPDATE trip_offers SET response = 'closed' WHERE response IS NULL");
+  const { data } = await book(s);
+  app.service.dispatch();
+  const a = await d.call('POST', `/api/driver/trips/${data.trip.id}/accept`);
+  assert.equal(a.status, 200, JSON.stringify(a.data));
+  return data.trip;
+}
+
+test('X3: a shipper may cancel 3 trips a day after a driver took them, then must call', async () => {
+  const s = await signUp('shipper', '01066670001');
+  const d = await onlineDriver('01166670001', 'PRE 7101', OBOUR);
+  for (let i = 0; i < 3; i++) {
+    const t = await acceptedTrip(s, d);
+    assert.equal((await s.call('POST', `/api/shipper/trips/${t.id}/cancel`)).status, 200);
+  }
+  const t = await acceptedTrip(s, d);
+  const fourth = await s.call('POST', `/api/shipper/trips/${t.id}/cancel`);
+  assert.equal(fourth.status, 429, JSON.stringify(fourth.data));
+  assert.match(fourth.data.error.message, /Call Frostride/);
+});
+
+test('X3: a driver who dropped 3 trips today must call before taking more loads', async () => {
+  const s = await signUp('shipper', '01066670002');
+  const d = await onlineDriver('01166670002', 'PRE 7102', OBOUR);
+  for (let i = 0; i < 3; i++) {
+    const t = await acceptedTrip(s, d);
+    assert.equal((await d.call('POST', `/api/driver/trips/${t.id}/abandon`)).status, 200);
+    await s.call('POST', `/api/shipper/trips/${t.id}/cancel`);
+  }
+  await d.call('POST', '/api/driver/online', { online: false });
+  const online = await d.call('POST', '/api/driver/online', { online: true });
+  assert.equal(online.status, 429, JSON.stringify(online.data));
+  assert.match(online.data.error.message, /Call Frostride/);
+});
+
+test('X3: once a trip is over, neither side sees the other phone number', async () => {
+  const s = await signUp('shipper', '01066670003');
+  const d = await onlineDriver('01166670003', 'PRE 7103', OBOUR);
+  const t = await acceptedTrip(s, d);
+  assert.ok((await s.call('GET', `/api/shipper/trips/${t.id}`)).data.trip.driver.phone, 'during the trip the shipper can call the driver');
+  await s.call('POST', `/api/shipper/trips/${t.id}/cancel`);
+  assert.equal((await s.call('GET', `/api/shipper/trips/${t.id}`)).data.trip.driver.phone, null);
+  assert.equal((await d.call('GET', `/api/driver/trips/${t.id}`)).data.trip.shipper.phone, null);
+});

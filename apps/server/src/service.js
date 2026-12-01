@@ -14,6 +14,9 @@ const HOUR = 60 * MIN;
 const POSITION_FRESH = 10 * MIN;
 const SENSOR_FRESH = 15 * MIN;
 const MAX_KMH = 200;
+// Cancels after a driver took the load (shippers) and dropped trips (drivers), per day.
+const LATE_CANCELS_PER_DAY = 3;
+const DROPS_PER_DAY = 3;
 
 /** Only the real presets: 'constructor' and friends are not temperatures. */
 const isTemp = (v) => typeof v === 'string' && Object.hasOwn(TEMPS, v);
@@ -169,6 +172,8 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
     const now = Date.now();
     const T = TEMPS[t.temp];
     const live = isLive(t.status);
+    // Once a trip is over, the shipper and the driver no longer see each other's number.
+    const over = t.status === 'delivered' || t.status === 'cancelled' || t.status === 'expired';
     const route = list && !live ? [] : JSON.parse(t.route_json);
     const cum = cumulative(route);
     const routeKm = cum[cum.length - 1] || t.distance_km;
@@ -240,14 +245,14 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
       driver: driver
         ? role === 'public'
           ? { name: driver.name.split(' ')[0], plate: driver.plate, capacity: driver.capacity, phone: null }
-          : { id: driver.id, name: driver.name, plate: driver.plate, capacity: driver.capacity, phone: driver.phone }
+          : { id: driver.id, name: driver.name, plate: driver.plate, capacity: driver.capacity, phone: role === 'shipper' && over ? null : driver.phone }
         : null,
     };
     if (role === 'public') return out;
 
     const shipper = getUser(t.shipper_id);
     Object.assign(out, {
-      shipper: shipper ? { id: shipper.id, name: shipper.name, phone: shipper.phone } : null,
+      shipper: shipper ? { id: shipper.id, name: shipper.name, phone: role === 'driver' && over ? null : shipper.phone } : null,
       price: { base: t.price_base, extra: t.price_extra, total: t.price_total, minimumApplied: Boolean(t.minimum_applied) },
       // The driver's share is for the driver and the team, not the shipper.
       pay: role === 'shipper' ? null : t.driver_pay,
@@ -468,6 +473,12 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
     if (!allowed.includes(t.status)) {
       throw bad('too_late', t.status === 'on_road' ? 'The cargo is already on board, so this trip can no longer be cancelled. Call Frostride.' : 'This trip is already closed.');
     }
+    // Cancelling after a driver took the load wastes the driver's drive and shows the
+    // shipper who the driver is, so it is limited.
+    if (role === 'shipper' && (t.status === 'accepted' || t.status === 'at_pickup')) {
+      const late = db.one("SELECT COUNT(*) AS n FROM trips WHERE shipper_id = ? AND status = 'cancelled' AND cancelled_by = 'shipper' AND accepted_at IS NOT NULL AND cancelled_at > ?", user.id, Date.now() - 24 * HOUR).n;
+      if (late >= LATE_CANCELS_PER_DAY) throw new HttpError(429, 'call_us', 'You have cancelled 3 trips today after a driver took them. Call Frostride to cancel this one.');
+    }
     const r = db.run(`UPDATE trips SET status = 'cancelled', cancelled_at = ?, cancelled_by = ? WHERE id = ? AND status = ?`, Date.now(), role, id, t.status);
     if (!r.changes) throw bad('changed', 'This trip just changed. Look again.');
     db.run("UPDATE trip_offers SET response = 'closed' WHERE trip_id = ? AND response IS NULL", id);
@@ -499,7 +510,8 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
                            AND (o.response IS NOT NULL OR o.expires_at > ? OR o.offered_at > ?))
            AND NOT EXISTS (SELECT 1 FROM trip_offers o WHERE o.driver_id = u.id AND o.response IS NULL AND o.expires_at > ?)
            -- Never the shipper's own number: one person must not book and carry the same load.
-           AND u.phone IS NOT (SELECT phone FROM users WHERE id = ?)`,
+           AND u.phone IS NOT (SELECT phone FROM users WHERE id = ?)
+           AND (SELECT COUNT(*) FROM audit_log a WHERE a.actor_id = u.id AND a.action = 'trip.abandon' AND a.at > ?) < ?`,
         now - 2 * MIN,
         t.pallets,
         t.id,
@@ -507,6 +519,8 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
         now - 60_000,
         now,
         t.shipper_id,
+        now - 24 * HOUR,
+        DROPS_PER_DAY,
       )
       .map((d) => ({ ...d, km: haversineKm([d.last_lat, d.last_lng], [t.pickup_lat, t.pickup_lng]) }))
       .filter((d) => d.km <= D.radiusKm)
@@ -636,8 +650,17 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
     if (d?.status !== 'approved') throw forbidden(d?.status === 'pending' ? 'Your documents are still being checked.' : 'Your account cannot take loads right now. Call Frostride.');
   }
 
+  /** Trips this driver dropped in the last day. A driver who drops loads shows shippers' details for nothing. */
+  function dropsToday(driverId) {
+    return db.one("SELECT COUNT(*) AS n FROM audit_log WHERE actor_id = ? AND action = 'trip.abandon' AND at > ?", driverId, Date.now() - 24 * HOUR).n;
+  }
+  function checkDrops(driverId) {
+    if (dropsToday(driverId) >= DROPS_PER_DAY) throw new HttpError(429, 'call_us', 'You dropped 3 trips today. Call Frostride before taking more loads.');
+  }
+
   function setOnline(user, online) {
     if (online) requireApproved(user);
+    if (online) checkDrops(user.id);
     // last_seen is the time of the last GPS position, so going online leaves it
     // alone. Dispatch waits for a real position, and the speed check measures
     // from the last one.
@@ -712,6 +735,7 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
 
   async function accept(user, id) {
     requireApproved(user);
+    checkDrops(user.id);
     const now = Date.now();
     const offer = db.one('SELECT * FROM trip_offers WHERE trip_id = ? AND driver_id = ?', id, user.id);
     if (!offer || offer.response) throw notFound();

@@ -31,9 +31,12 @@ export function DriverRow({ driver, callLabel = 'Call driver' }) {
           · Reefer, {driver.capacity} pallets
         </Typography>
       </Box>
-      <IconButton component="a" href={`tel:${driver.phone}`} aria-label={`${callLabel}, ${driver.name}`} sx={{ width: 48, height: 48, bgcolor: colors.ice, color: 'primary.main', '&:hover': { bgcolor: '#D3E8FB' } }}>
-        <CallOutlined />
-      </IconButton>
+      {/* The number is hidden once a trip is over. */}
+      {driver.phone && (
+        <IconButton component="a" href={`tel:${driver.phone}`} aria-label={`${callLabel}, ${driver.name}`} sx={{ width: 48, height: 48, bgcolor: colors.ice, color: 'primary.main', '&:hover': { bgcolor: '#D3E8FB' } }}>
+          <CallOutlined />
+        </IconButton>
+      )}
     </Box>
   );
 }
