@@ -145,15 +145,21 @@ export function createAuth({ db, config, sms, limiter, log = console }) {
     return normalizePhone(input);
   }
 
+  // sms_log kinds: 'code' for a number that has an account, 'code:new' for one that does not.
   const smsCount = (since, phone) =>
     phone
-      ? db.one("SELECT COUNT(*) AS n FROM sms_log WHERE kind = 'code' AND phone = ? AND at > ?", phone, since).n
-      : db.one("SELECT COUNT(*) AS n FROM sms_log WHERE kind = 'code' AND at > ?", since).n;
+      ? db.one("SELECT COUNT(*) AS n FROM sms_log WHERE kind IN ('code', 'code:new') AND phone = ? AND at > ?", phone, since).n
+      : db.one("SELECT COUNT(*) AS n FROM sms_log WHERE kind = 'code:new' AND at > ?", since).n;
 
   let pausedWarned = 0;
-  function smsBudget(phone) {
+  /**
+   * The platform-wide ceiling only counts numbers without an account, so strangers
+   * using it up cannot stop existing shippers and drivers from signing in. Every
+   * number, known or not, keeps its own daily cap.
+   */
+  function smsBudget(phone, known) {
     const now = Date.now();
-    if (smsCount(now - HOUR) >= config.sms.codesPerHour || smsCount(now - 24 * HOUR) >= config.sms.codesPerDay) {
+    if (!known && (smsCount(now - HOUR) >= config.sms.codesPerHour || smsCount(now - 24 * HOUR) >= config.sms.codesPerDay)) {
       if (now - pausedWarned > 10 * 60_000) {
         pausedWarned = now;
         log.error?.('Sign-in texts paused: the hourly or daily limit (SMS_CODES_PER_HOUR / SMS_CODES_PER_DAY) was reached. Check for abuse before raising it.');
@@ -170,7 +176,8 @@ export function createAuth({ db, config, sms, limiter, log = console }) {
     limiter.check(`otp:ip:${ipKey(ip)}`, 10, HOUR);
     limiter.check(`otp:phone:${phone}:min`, 1, 45_000, 'We just sent a code. Wait a moment before asking for another.');
     limiter.check(`otp:phone:${phone}:hour`, 6, HOUR);
-    smsBudget(phone);
+    const known = Boolean(db.one('SELECT 1 FROM users WHERE role = ? AND phone = ?', role, phone));
+    smsBudget(phone, known);
     const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
     const now = Date.now();
     db.run(
@@ -182,7 +189,7 @@ export function createAuth({ db, config, sms, limiter, log = console }) {
       now + CODE_TTL,
       now,
     );
-    db.run("INSERT INTO sms_log (at, kind, phone) VALUES (?, 'code', ?)", now, phone);
+    db.run('INSERT INTO sms_log (at, kind, phone) VALUES (?, ?, ?)', now, known ? 'code' : 'code:new', phone);
     try {
       await sms.send(phone, `${code} is your Frostride code. It expires in 5 minutes.`);
     } catch (err) {

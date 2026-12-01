@@ -422,7 +422,7 @@ test('M2: wrong admin passwords from one address do not lock the account elsewhe
 
 test('M2: the platform-wide sign-in text budget pauses codes instead of paying for abuse', async () => {
   const saved = app.config.sms.codesPerHour;
-  app.config.sms.codesPerHour = app.db.one("SELECT COUNT(*) AS n FROM sms_log WHERE kind = 'code' AND at > ?", Date.now() - 3_600_000).n;
+  app.config.sms.codesPerHour = app.db.one("SELECT COUNT(*) AS n FROM sms_log WHERE kind = 'code:new' AND at > ?", Date.now() - 3_600_000).n;
   try {
     const r = await client()('POST', '/api/shipper/code', { phone: '01001113320' });
     assert.equal(r.status, 503);

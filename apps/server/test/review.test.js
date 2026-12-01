@@ -166,6 +166,21 @@ test('S2: driver sign-up refuses a bad sign-up token before reading the upload',
   assert.match(answer.body, /signup_expired/);
 });
 
+test('S3: a full platform text limit still lets registered people sign in', async () => {
+  const phone = '01005554301';
+  app.db.run("INSERT INTO users (id, role, phone, name, disabled, created_at) VALUES ('s3-driver', 'driver', ?, 'Known Driver', 0, ?)", phone, Date.now());
+  app.db.run("INSERT INTO drivers (user_id, plate, capacity, status) VALUES ('s3-driver', 'RVW 4301', 12, 'approved')");
+  const saved = app.config.sms.codesPerHour;
+  app.config.sms.codesPerHour = 0; // as if strangers had used up the hour
+  try {
+    assert.equal((await client()('POST', '/api/driver/code', { phone })).status, 200, 'registered number still gets a code');
+    const stranger = await client()('POST', '/api/driver/code', { phone: '01005554302' });
+    assert.equal(stranger.data.error.code, 'sms_paused', 'new numbers wait');
+  } finally {
+    app.config.sms.codesPerHour = saved;
+  }
+});
+
 // ---------------------------------------------------------------- functionality
 
 test('F1: a booking is refused when the price shown is not the price charged', async () => {
