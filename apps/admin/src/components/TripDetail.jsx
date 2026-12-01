@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Alert, Box, Button, Divider, IconButton, Typography } from '@mui/material';
 import CloseRounded from '@mui/icons-material/CloseRounded';
 import { ConfirmDialog, Glass, InfoRow, SectionLabel, StatusChip, TempReading, colors } from '@frostride/ui';
-import { api, cargoLabel, formatDate, formatDayTime, formatEGP, formatPhone, formatRange, formatTemp } from '@frostride/data';
+import { api, cargoLabel, formatDate, formatDayTime, formatEGP, formatPhone, formatRange, formatTemp, readingSourceLabel } from '@frostride/data';
 import { useAction } from '@frostride/data/react';
 
 export function tone(status) {
@@ -109,6 +109,11 @@ export function TripDetail({ trip, onClose }) {
               Loading {formatTemp(trip.readings?.pickup)}
               {trip.readings?.delivery != null ? `, delivery ${formatTemp(trip.readings.delivery)}` : ''}. Allowed {formatRange(T.min, T.max)}.
             </Typography>
+            {s && (
+              <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                {readingSourceLabel(s.source)}
+              </Typography>
+            )}
           </Box>
         )}
 

@@ -139,7 +139,7 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
   function tempSummary(t) {
     if (!t.loaded_at) return null;
     const end = t.delivered_at ?? Date.now();
-    const rows = db.all('SELECT at, value FROM temp_readings WHERE trip_id = ? AND at >= ? AND at <= ? ORDER BY at', t.id, t.loaded_at, end);
+    const rows = db.all('SELECT at, value, source FROM temp_readings WHERE trip_id = ? AND at >= ? AND at <= ? ORDER BY at', t.id, t.loaded_at, end);
     if (!rows.length) return null;
     const T = TEMPS[t.temp];
     let outMs = 0;
@@ -152,7 +152,11 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
     const values = rows.map((r) => r.value);
     const min = Math.min(...values);
     const max = Math.max(...values);
-    return { min, max, readings: rows.length, outMinutes: Math.round(outMs / MIN), inRange: min >= T.min && max <= T.max };
+    // Where the readings came from: a reading the driver typed proves much less than the truck's sensor.
+    const fromSensor = rows.some((r) => r.source === 'sensor');
+    const typed = rows.some((r) => r.source !== 'sensor');
+    const source = fromSensor && typed ? 'both' : fromSensor ? 'sensor' : 'driver';
+    return { min, max, readings: rows.length, outMinutes: Math.round(outMs / MIN), inRange: min >= T.min && max <= T.max, source };
   }
 
   function currentTemp(t) {

@@ -432,3 +432,13 @@ test('X3: once a trip is over, neither side sees the other phone number', async 
   assert.equal((await s.call('GET', `/api/shipper/trips/${t.id}`)).data.trip.driver.phone, null);
   assert.equal((await d.call('GET', `/api/driver/trips/${t.id}`)).data.trip.shipper.phone, null);
 });
+
+test('M6: the receipt says when the only temperature readings were typed by the driver', async () => {
+  const s = await signUp('shipper', '01066671001');
+  const d = await onlineDriver('01166671001', 'PRE 7201', OBOUR);
+  const t = await acceptedTrip(s, d);
+  await d.call('POST', `/api/driver/trips/${t.id}/arrived`);
+  await d.call('POST', `/api/driver/trips/${t.id}/loaded`, { temperature: 4, photo: PHOTO });
+  const receipt = (await s.call('GET', `/api/shipper/trips/${t.id}`)).data.trip;
+  assert.equal(receipt.tempSummary?.source, 'driver', JSON.stringify(receipt.tempSummary));
+});

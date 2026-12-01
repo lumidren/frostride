@@ -3,7 +3,7 @@ import { Box, Button, Divider, GlobalStyles, Typography } from '@mui/material';
 import PictureAsPdfOutlined from '@mui/icons-material/PictureAsPdfOutlined';
 import { EmptyState, InfoRow, Logo, Page, SectionLabel, colors } from '@frostride/ui';
 import { FitBounds, MapView, PlaceMarker, RouteLine } from '@frostride/ui/map';
-import { api, cargoLabel, formatDate, formatDayTime, formatEGP, formatRange, formatTemp } from '@frostride/data';
+import { api, cargoLabel, formatDate, formatDayTime, formatEGP, formatRange, formatTemp, readingSourceLabel } from '@frostride/data';
 import { useQuery } from '@frostride/data/react';
 import { useSession } from '../session.jsx';
 
@@ -38,6 +38,9 @@ function TempLine({ trip }) {
       </Typography>
       <Typography variant="body2" sx={{ color: 'text.secondary' }}>
         {s.readings} {s.readings === 1 ? 'reading' : 'readings'} between {formatTemp(s.min)} and {formatTemp(s.max)}. Allowed {formatRange(T.min, T.max)}.
+      </Typography>
+      <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+        {readingSourceLabel(s.source)}
       </Typography>
     </Box>
   );

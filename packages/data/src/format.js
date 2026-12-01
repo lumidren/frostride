@@ -79,3 +79,10 @@ export function normalizePlate(input) {
   const m = s.match(/^([A-Z]{2,3})(\d{3,4})$/);
   return m ? `${m[1]} ${m[2]}` : null;
 }
+
+/** Where a trip's temperature readings came from, for receipts and the admin panel. */
+export function readingSourceLabel(source) {
+  if (source === 'sensor') return "From the truck's sensor.";
+  if (source === 'both') return "From the truck's sensor, plus the driver's readings at loading and delivery.";
+  return 'Typed by the driver at loading and delivery. This truck has no sensor.';
+}
