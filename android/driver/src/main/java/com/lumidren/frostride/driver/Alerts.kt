@@ -21,6 +21,21 @@ object Alerts {
     const val EXTRA_REQUEST = "request"
     private const val BLUE = 0xFF1565C0.toInt()
 
+    /**
+     * Opening the app over the lock screen needs this one-time value, which only the
+     * request notification carries. The activity is exported (it is the launcher), so
+     * without it any app on the phone could show Frostride Driver over the lock screen.
+     */
+    @Volatile private var lockScreenToken: String? = null
+
+    /** True once for the value the current request notification carries. */
+    fun takeLockScreenToken(value: String?): Boolean {
+        val expected = lockScreenToken ?: return false
+        if (value == null || value != expected) return false
+        lockScreenToken = null
+        return true
+    }
+
     fun channels(c: Context) {
         val nm = c.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
@@ -91,11 +106,13 @@ object Alerts {
         runCatching { RingtoneManager.getRingtone(c, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION))?.play() }
     }
 
-    private fun open(c: Context, request: Boolean): PendingIntent =
-        PendingIntent.getActivity(
-            c,
-            if (request) 2 else 1,
-            Intent(c, DriverActivity::class.java).putExtra(EXTRA_REQUEST, request),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
+    private fun open(c: Context, request: Boolean): PendingIntent {
+        val intent = Intent(c, DriverActivity::class.java)
+        if (request) {
+            val token = java.util.UUID.randomUUID().toString()
+            lockScreenToken = token
+            intent.putExtra(EXTRA_REQUEST, token)
+        }
+        return PendingIntent.getActivity(c, if (request) 2 else 1, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    }
 }

@@ -56,9 +56,9 @@ class DriverActivity : ShellActivity() {
         setTurnScreenOn(false)
     }
 
-    /** Opened from a ringing request: show it over the lock screen. */
+    /** Opened from a ringing request: show it over the lock screen. Only that notification can. */
     private fun showOverLockScreen(intent: Intent?) {
-        if (intent?.getBooleanExtra(Alerts.EXTRA_REQUEST, false) != true) return
+        if (!Alerts.takeLockScreenToken(intent?.getStringExtra(Alerts.EXTRA_REQUEST))) return
         setShowWhenLocked(true)
         setTurnScreenOn(true)
     }
