@@ -1,0 +1,371 @@
+package com.lumidren.frostride.shell
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.location.Location
+import android.net.Uri
+import android.os.Bundle
+import android.provider.MediaStore
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.webkit.CookieManager
+import android.webkit.GeolocationPermissions
+import android.webkit.JavascriptInterface
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.Button
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+import org.json.JSONObject
+
+/**
+ * The app: the Frostride page from the server in a WebView, plus what a browser tab cannot do
+ * on its own here: the camera for photos, the phone's own location, the dialer for calls,
+ * links to other sites in the browser, a back button that knows the app, and a plain screen
+ * when there is no connection. Each app sets its address in a subclass.
+ */
+abstract class ShellActivity : Activity() {
+    /** The server origin, like https://frostride.example (no path). */
+    protected abstract val serverUrl: String
+
+    /** Where this app lives on the server, like /driver/. */
+    protected abstract val startPath: String
+
+    /** Lets Chrome's inspector attach to the page; debug builds only. */
+    protected abstract val debuggable: Boolean
+
+    protected lateinit var web: WebView
+    private lateinit var offline: View
+    private lateinit var retryButton: Button
+    private var pageFailed = false
+    private var chooser: ValueCallback<Array<Uri>>? = null
+    private var photo: Uri? = null
+    private var afterLocationPermission: ((Boolean) -> Unit)? = null
+
+    protected val home get() = serverUrl + startPath
+    private val server by lazy { Uri.parse(serverUrl) }
+
+    override fun onCreate(saved: Bundle?) {
+        super.onCreate(saved)
+        web = WebView(this)
+        offline = offlineView()
+        offline.visibility = View.GONE
+        setContentView(
+            FrameLayout(this).apply {
+                addView(web, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+                addView(offline, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+            },
+        )
+        setUp()
+        PhotoProvider.clean(this)
+        web.loadUrl(home)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        web.onResume()
+    }
+
+    override fun onPause() {
+        web.onPause()
+        // Keeps the sign-in for the next launch.
+        CookieManager.getInstance().flush()
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        web.destroy()
+        super.onDestroy()
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun setUp() {
+        WebView.setWebContentsDebuggingEnabled(debuggable)
+        CookieManager.getInstance().setAcceptCookie(true)
+        CookieManager.getInstance().setAcceptThirdPartyCookies(web, false)
+        with(web.settings) {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            setGeolocationEnabled(true)
+            allowFileAccess = false
+            javaScriptCanOpenWindowsAutomatically = false
+            setSupportMultipleWindows(false)
+            userAgentString = "$userAgentString FrostrideApp/${appVersion()}"
+        }
+        web.addJavascriptInterface(bridge(), "FrostrideShell")
+        web.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = leave(request.url)
+
+            override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+                pageFailed = false
+            }
+
+            override fun onPageFinished(view: WebView, url: String?) {
+                retryButton.isEnabled = true
+                retryButton.text = "Try again"
+                if (!pageFailed) offline.visibility = View.GONE
+            }
+
+            override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+                if (request.isForMainFrame) showOffline()
+            }
+
+            override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) {
+                if (request.isForMainFrame && response.statusCode >= 500) showOffline()
+            }
+        }
+        web.webChromeClient = object : WebChromeClient() {
+            override fun onGeolocationPermissionsShowPrompt(origin: String, callback: GeolocationPermissions.Callback) {
+                if (!onServer(Uri.parse(origin))) return callback.invoke(origin, false, false)
+                withLocationPermission { ok -> callback.invoke(origin, ok, false) }
+            }
+
+            override fun onShowFileChooser(view: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams) =
+                choosePhoto(callback, params.isCaptureEnabled)
+        }
+    }
+
+    protected fun onServer(uri: Uri?) =
+        uri != null && uri.scheme == server.scheme && uri.host == server.host && uri.port == server.port
+
+    /** True when a link leaves the app: phone numbers go to the dialer, other sites to the browser. */
+    private fun leave(uri: Uri): Boolean {
+        if (onServer(uri)) return false
+        val intent = when (uri.scheme?.lowercase()) {
+            "tel" -> Intent(Intent.ACTION_DIAL, uri)
+            "mailto", "sms", "smsto" -> Intent(Intent.ACTION_SENDTO, uri)
+            "http", "https" -> Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE)
+            // intent:, javascript:, file:, content: and the like never leave from a page.
+            "intent", "javascript", "file", "content", "data", "about", null -> return true
+            else -> Intent(Intent.ACTION_VIEW, uri)
+        }
+        try {
+            startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
+            toast("No app on this phone can open that.")
+        }
+        return true
+    }
+
+    // ------------------------------------------------------------------ no connection
+
+    private fun showOffline() {
+        pageFailed = true
+        offline.visibility = View.VISIBLE
+        retryButton.isEnabled = true
+        retryButton.text = "Try again"
+    }
+
+    private fun offlineView(): View {
+        val dp = resources.displayMetrics.density
+        val title = TextView(this).apply {
+            text = "No connection"
+            textSize = 22f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(0xFF0B1F33.toInt())
+            gravity = Gravity.CENTER
+        }
+        val body = TextView(this).apply {
+            text = "Check that mobile data or Wi-Fi is on, then try again."
+            textSize = 16f
+            setTextColor(0xFF536377.toInt())
+            gravity = Gravity.CENTER
+            setPadding(0, (8 * dp).toInt(), 0, (24 * dp).toInt())
+        }
+        retryButton = Button(this).apply {
+            text = "Try again"
+            isAllCaps = false
+            textSize = 16f
+            setTextColor(Color.WHITE)
+            stateListAnimator = null
+            background = GradientDrawable().apply {
+                setColor(0xFF1565C0.toInt())
+                cornerRadius = 12 * dp
+            }
+            setPadding((32 * dp).toInt(), 0, (32 * dp).toInt(), 0)
+            setOnClickListener {
+                isEnabled = false
+                text = "Trying…"
+                val url = web.url
+                if (url != null && onServer(Uri.parse(url))) web.reload() else web.loadUrl(home)
+            }
+        }
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setBackgroundColor(Color.WHITE)
+            isClickable = true
+            val pad = (32 * dp).toInt()
+            setPadding(pad, pad, pad, pad)
+            addView(title, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+            addView(body, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+            addView(retryButton, LinearLayout.LayoutParams(WRAP_CONTENT, (48 * dp).toInt()))
+        }
+    }
+
+    // ------------------------------------------------------------------ back button
+
+    /**
+     * Back closes an open sheet or dialog first, then goes back in the app. It quits only from
+     * a home tab, the screen the app opens on.
+     */
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        if (offline.visibility == View.VISIBLE || !onServer(web.url?.let(Uri::parse))) {
+            @Suppress("DEPRECATION")
+            super.onBackPressed()
+            return
+        }
+        web.evaluateJavascript(BACK) { result ->
+            when (result?.trim('"')) {
+                "closed" -> Unit
+                "home" -> finish()
+                else -> if (web.canGoBack()) web.goBack() else web.loadUrl(home)
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ photos
+
+    private fun choosePhoto(callback: ValueCallback<Array<Uri>>, cameraOnly: Boolean): Boolean {
+        chooser?.onReceiveValue(null)
+        chooser = callback
+        val target = PhotoProvider.newPhoto(this)
+        photo = target
+        val camera = Intent(MediaStore.ACTION_IMAGE_CAPTURE)
+            .putExtra(MediaStore.EXTRA_OUTPUT, target)
+            .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        val pick = Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*")
+        val intent = if (cameraOnly) camera else Intent.createChooser(pick, "Add a photo").putExtra(Intent.EXTRA_INITIAL_INTENTS, arrayOf(camera))
+        try {
+            startActivityForResult(intent, REQ_PHOTO)
+        } catch (_: ActivityNotFoundException) {
+            // No camera app: let them pick a photo instead.
+            try {
+                startActivityForResult(pick, REQ_PHOTO)
+            } catch (_: ActivityNotFoundException) {
+                chooser = null
+                callback.onReceiveValue(null)
+                toast("No camera or photo app on this phone.")
+            }
+        }
+        return true
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode != REQ_PHOTO) {
+            @Suppress("DEPRECATION")
+            super.onActivityResult(requestCode, resultCode, data)
+            return
+        }
+        val callback = chooser ?: return
+        chooser = null
+        val picked = data?.data
+        val taken = photo
+        val result = when {
+            resultCode != RESULT_OK -> null
+            picked != null -> arrayOf(picked)
+            taken != null && PhotoProvider.hasContent(this, taken) -> arrayOf(taken)
+            else -> null
+        }
+        callback.onReceiveValue(result)
+    }
+
+    // ------------------------------------------------------------------ location
+
+    protected fun hasLocation() =
+        checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+            checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
+    protected fun withLocationPermission(then: (Boolean) -> Unit) {
+        if (hasLocation()) return then(true)
+        afterLocationPermission = then
+        requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), REQ_LOCATION)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        if (requestCode == REQ_LOCATION) {
+            val then = afterLocationPermission
+            afterLocationPermission = null
+            then?.invoke(hasLocation())
+        } else {
+            onPermissionsAnswered(requestCode)
+        }
+    }
+
+    /** For permissions a subclass asks for. */
+    protected open fun onPermissionsAnswered(requestCode: Int) = Unit
+
+    /** Hands a position to the page, as a `frostride:fix` event. */
+    protected fun sendFix(l: Location) {
+        val detail = JSONObject().put("lat", l.latitude).put("lng", l.longitude).put("accuracy", l.accuracy.toDouble()).put("at", l.time)
+        web.evaluateJavascript("window.dispatchEvent(new CustomEvent('frostride:fix',{detail:$detail}))", null)
+    }
+
+    /** Tells the page why there is no position: denied, off, mock or timeout. */
+    protected fun sendFixError(code: String) {
+        web.evaluateJavascript("window.dispatchEvent(new CustomEvent('frostride:fix-error',{detail:${JSONObject.quote(code)}}))", null)
+    }
+
+    // ------------------------------------------------------------------ the page's side
+
+    /** What the pages may ask of the phone. Each call first checks the page is Frostride's own. */
+    open inner class Bridge {
+        @JavascriptInterface
+        fun version(): String = appVersion()
+
+        /** One position, answered with a frostride:fix or frostride:fix-error event. */
+        @JavascriptInterface
+        fun locate() = onPage {
+            withLocationPermission { ok ->
+                if (ok) Locator.once(this@ShellActivity, ::sendFix, ::sendFixError) else sendFixError("denied")
+            }
+        }
+    }
+
+    protected open fun bridge(): Any = Bridge()
+
+    /** Runs on the main thread, only while the page shown is on the Frostride server. */
+    protected fun onPage(block: () -> Unit) = runOnUiThread { if (onServer(web.url?.let(Uri::parse))) block() }
+
+    protected fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
+
+    private fun appVersion(): String = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: "?"
+
+    companion object {
+        private const val REQ_PHOTO = 41
+        private const val REQ_LOCATION = 42
+
+        /** Closes an open MUI dialog or sheet with Escape, or says whether this is a home tab. */
+        private val BACK = """
+            (function () {
+              var open = document.querySelector('.MuiModal-root:not(.MuiModal-hidden)');
+              if (open) {
+                var target = open.contains(document.activeElement) ? document.activeElement : open;
+                target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+                return 'closed';
+              }
+              var route = location.hash.replace(/^#/, '');
+              return route === '' || route === '/' ? 'home' : route;
+            })()
+        """.trimIndent()
+    }
+}
