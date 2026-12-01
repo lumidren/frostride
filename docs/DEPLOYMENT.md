@@ -163,7 +163,8 @@ Restore, and test this once a month on a copy:
 - Uptime check on `GET /api/health`.
 - `journalctl -u frostride` for errors (5xx are logged with stack traces; SMS and map failures are logged as warnings).
 - Watch disk space in `DATA_DIR` (photos grow with trips: roughly 100 KB per delivered trip).
-- `Sign-in texts paused` in the log means the platform-wide SMS ceiling was reached. Look at Twilio's message log for unusual number ranges before raising `SMS_CODES_PER_HOUR`.
+- `Sign-in texts paused for new numbers` in the log means the platform-wide SMS ceiling was reached. New numbers get no text until the hour or day rolls over. Look at Twilio's message log for unusual number ranges before raising `SMS_CODES_PER_HOUR`.
+- `Many sign-in texts to existing accounts` means someone may be guessing codes or running up the bill with known numbers. Those texts are never paused; each number is capped at 10 codes and 10 wrong tries a day.
 - In Twilio, switch on Geo Permissions for Egypt only and set a spending alert.
 
 ## Limits of this setup

@@ -162,16 +162,20 @@ export function createAuth({ db, config, sms, limiter, log = console }) {
   /**
    * The platform-wide ceiling only counts numbers without an account, so strangers
    * using it up cannot stop existing shippers and drivers from signing in. Every
-   * number, known or not, keeps its own daily cap.
+   * number, known or not, keeps its own daily cap. A new number over the ceiling
+   * gets the usual answer but no text (see requestCode).
    */
   function smsBudget(phone, known) {
     const now = Date.now();
+    if (smsCount(now - 24 * HOUR, phone) >= CODES_PER_PHONE_DAY) {
+      throw new HttpError(429, 'rate_limited', 'Too many codes for this number today. Try again tomorrow or call Frostride.');
+    }
     if (!known && (smsCount(now - HOUR) >= config.sms.codesPerHour || smsCount(now - 24 * HOUR) >= config.sms.codesPerDay)) {
       if (now - pausedWarned > 10 * 60_000) {
         pausedWarned = now;
-        log.error?.('Sign-in texts paused: the hourly or daily limit (SMS_CODES_PER_HOUR / SMS_CODES_PER_DAY) was reached. Check for abuse before raising it.');
+        log.error?.('Sign-in texts paused for new numbers: the hourly or daily limit (SMS_CODES_PER_HOUR / SMS_CODES_PER_DAY) was reached. Check for abuse before raising it.');
       }
-      throw new HttpError(503, 'sms_paused', 'Sign-in by text is busy right now. Try again in a few minutes or call Frostride.');
+      return 'paused';
     }
     // Texts to existing accounts are never paused (that would lock customers out),
     // but a spike is reported so the team can look for abuse.
@@ -179,10 +183,12 @@ export function createAuth({ db, config, sms, limiter, log = console }) {
       knownWarned = now;
       log.error?.('Many sign-in texts to existing accounts this hour (more than SMS_CODES_PER_HOUR). Check for abuse: someone may be guessing codes or running up the SMS bill.');
     }
-    if (smsCount(now - 24 * HOUR, phone) >= CODES_PER_PHONE_DAY) {
-      throw new HttpError(429, 'rate_limited', 'Too many codes for this number today. Try again tomorrow or call Frostride.');
-    }
+    return 'send';
   }
+
+  // How long handing a text to the SMS provider usually takes, so a paused request
+  // answers in about the same time as a real one.
+  let sendMs = 400;
 
   async function requestCode(role, phoneInput, ip) {
     const phone = cleanPhone(phoneInput);
@@ -190,9 +196,16 @@ export function createAuth({ db, config, sms, limiter, log = console }) {
     // The stored daily budgets come first, so a refused request does not use up the
     // number's short limits or add keys to the in-memory table.
     const known = Boolean(db.one('SELECT 1 FROM users WHERE role = ? AND phone = ?', role, phone));
-    smsBudget(phone, known);
+    const budget = smsBudget(phone, known);
     limiter.check(`otp:phone:${phone}:min`, 1, 45_000, 'We just sent a code. Wait a moment before asking for another.');
     limiter.check(`otp:phone:${phone}:hour`, 6, HOUR);
+    // New numbers while texts are paused: the same answer as a real code, after about
+    // the same time, but no text and no code. Otherwise the difference would tell
+    // anyone which numbers have an account.
+    if (budget === 'paused') {
+      await new Promise((r) => setTimeout(r, sendMs * (0.75 + Math.random() * 0.5)));
+      return { phone };
+    }
     const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
     const now = Date.now();
     db.run(
@@ -208,7 +221,9 @@ export function createAuth({ db, config, sms, limiter, log = console }) {
     // taken back if the text fails, so an SMS outage does not use up anyone's limit.
     const counted = db.run('INSERT INTO sms_log (at, kind, phone) VALUES (?, ?, ?)', now, known ? 'code' : 'code:new', phone).lastInsertRowid;
     try {
+      const started = Date.now();
       await sms.send(phone, `${code} is your Frostride code. It expires in 5 minutes.`);
+      sendMs = sendMs * 0.8 + (Date.now() - started) * 0.2;
     } catch (err) {
       db.run('DELETE FROM sms_log WHERE rowid = ?', counted);
       db.run('DELETE FROM otp_codes WHERE role = ? AND phone = ?', role, phone);

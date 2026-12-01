@@ -430,9 +430,10 @@ test('M2: the platform-wide sign-in text budget pauses codes instead of paying f
   const saved = app.config.sms.codesPerHour;
   app.config.sms.codesPerHour = app.db.one("SELECT COUNT(*) AS n FROM sms_log WHERE kind = 'code:new' AND at > ?", Date.now() - 3_600_000).n;
   try {
+    // Over the budget no text goes out. The answer looks like any other (PRELAUNCH A1).
     const r = await client()('POST', '/api/shipper/code', { phone: '01001113320' });
-    assert.equal(r.status, 503);
-    assert.equal(r.data.error.code, 'sms_paused');
+    assert.equal(r.status, 200);
+    assert.ok(!app.sms.outbox.some((m) => m.to === '01001113320'), 'a text was paid for over the budget');
   } finally {
     app.config.sms.codesPerHour = saved;
   }

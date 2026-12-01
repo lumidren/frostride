@@ -124,7 +124,7 @@ function steps(a, b, km) {
 
 // --------------------------------------------------------------- accounts
 
-test('A1: a full sign-in text ceiling does not reveal which numbers have an account', { todo: 'the fix waits for a decision' }, async () => {
+test('A1: a full sign-in text ceiling does not reveal which numbers have an account', async () => {
   app.config.sms.codesPerHour = 2;
   try {
     app.db.run("INSERT INTO users (id, role, phone, name, created_at) VALUES ('a1-known', 'shipper', '01066660001', 'Known Co', ?)", Date.now());
@@ -133,6 +133,7 @@ test('A1: a full sign-in text ceiling does not reveal which numbers have an acco
     const unknown = await client()('POST', '/api/shipper/code', { phone: '01066660199' });
     assert.equal(unknown.status, known.status, `number with an account: ${known.status}, without: ${unknown.status}`);
     assert.deepEqual(Object.keys(unknown.data), Object.keys(known.data));
+    assert.ok(!app.sms.outbox.some((m) => m.to === '01066660199'), 'a text went out over the ceiling');
   } finally {
     app.config.sms.codesPerHour = 300;
   }
@@ -373,7 +374,8 @@ test('A12: a burst of requests cannot send more sign-in texts than the ceiling',
   try {
     const phones = Array.from({ length: 6 }, (_, i) => `0106666900${i}`);
     const answers = await Promise.all(phones.map((phone) => client()('POST', '/api/shipper/code', { phone })));
-    const sent = answers.filter((a) => a.status === 200).length;
+    void answers;
+    const sent = app.sms.outbox.filter((m) => phones.includes(m.to)).length;
     assert.equal(sent, 1, `room for 1 text, sent ${sent}`);
   } finally {
     app.config.sms.codesPerHour = 300;

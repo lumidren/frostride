@@ -175,7 +175,8 @@ test('S3: a full platform text limit still lets registered people sign in', asyn
   try {
     assert.equal((await client()('POST', '/api/driver/code', { phone })).status, 200, 'registered number still gets a code');
     const stranger = await client()('POST', '/api/driver/code', { phone: '01005554302' });
-    assert.equal(stranger.data.error.code, 'sms_paused', 'new numbers wait');
+    assert.equal(stranger.status, 200, 'the answer does not tell who has an account (PRELAUNCH A1)');
+    assert.ok(!app.sms.outbox.some((m) => m.to === '01005554302'), 'new numbers get no text while paused');
   } finally {
     app.config.sms.codesPerHour = saved;
   }
@@ -223,16 +224,19 @@ test('F6: going online somewhere new does not make the first position look like 
   await d.call('POST', '/api/driver/online', { online: false });
 });
 
-test('S10: expected 503 answers log one line, not a stack trace', async () => {
-  const saved = app.config.sms.codesPerHour;
-  app.config.sms.codesPerHour = 0;
+test('S10: expected 5xx answers log one line, not a stack trace', async () => {
+  // A text the provider refused is an expected 502 (sms_paused, the old example, no longer answers 503).
+  const send = app.sms.send;
+  app.sms.send = async () => {
+    throw new Error('Twilio is down');
+  };
   logs.length = 0;
   try {
-    assert.equal((await client()('POST', '/api/shipper/code', { phone: '01001114100' })).status, 503);
+    assert.equal((await client()('POST', '/api/shipper/code', { phone: '01001114100' })).status, 502);
   } finally {
-    app.config.sms.codesPerHour = saved;
+    app.sms.send = send;
   }
-  assert.ok(logs.some((l) => /sms_paused/.test(l)), 'the refusal is logged');
+  assert.ok(logs.some((l) => /answered 502 sms_failed/.test(l)), 'the refusal is logged');
   assert.equal(logs.filter((l) => /\n\s+at /.test(l)).length, 0, 'without a stack trace');
 });
 
