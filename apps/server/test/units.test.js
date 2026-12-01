@@ -196,6 +196,7 @@ async function staticServer(t) {
   mkdirSync(path.join(appDir, 'assets'), { recursive: true });
   writeFileSync(path.join(appDir, 'index.html'), '<!doctype html><title>Shipper</title>');
   writeFileSync(path.join(appDir, 'assets', 'app-1a2b.js'), 'console.log(1)');
+  writeFileSync(path.join(appDir, 'sitemap.xml'), '<?xml version="1.0"?><urlset/>');
   writeFileSync(path.join(dir, 'secret.txt'), 'not public');
   const mounts = [{ prefix: '/shipper/', dir: appDir }];
   const server = http.createServer((req, res) => {
@@ -226,6 +227,8 @@ test('built apps: index revalidates, hashed assets are cached for a year', async
   const redirect = await get('/shipper');
   assert.equal(redirect.status, 301);
   assert.equal(redirect.headers.get('location'), '/shipper/');
+  // Search engines read the sitemap only when it is served as XML.
+  assert.match((await get('/shipper/sitemap.xml')).headers.get('content-type'), /^application\/xml/);
   const head = await get('/shipper/', { method: 'HEAD' });
   assert.equal(head.status, 200);
   assert.equal(await head.text(), '');
