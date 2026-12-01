@@ -3,21 +3,21 @@
 ## Trip lifecycle
 
 ```mermaid
-stateDiagram-v2
-  state "Open trip" as Open {
-    [*] --> scheduled: booked for later
-    [*] --> searching: booked for now
-    scheduled --> searching: 90 min before pickup
-    searching --> accepted: first driver to accept
-    accepted --> at_pickup: Arrived, within 3 km
-    at_pickup --> on_road: Loaded, photo and temperature
-    accepted --> searching: driver drops it
-    at_pickup --> searching: driver drops it
-  }
-  on_road --> delivered: Delivered, photo, temperature, cash
-  searching --> expired: no driver in 10 min
-  Open --> cancelled: shipper until loaded, team any time
+flowchart TD
+  B(["Booked"]) -->|for now| searching
+  B -->|for later| scheduled
+  scheduled -->|90 min before pickup| searching
+  searching -->|first driver accepts| accepted
+  searching -->|no driver in 10 min| expired([expired])
+  accepted -->|Arrived, within 3 km| at_pickup
+  at_pickup -->|Loaded: photo, temperature| on_road
+  on_road -->|Delivered: photo, temperature, cash| delivered([delivered])
+  accepted -.->|driver drops it| back["back to searching"]
+  at_pickup -.->|driver drops it| back
+  X["Any open trip"] -->|shipper until loaded,<br/>team at any time| cancelled([cancelled])
 ```
+
+Statuses: `scheduled`, `searching`, `accepted`, `at_pickup`, `on_road` are open; `delivered`, `expired`, `cancelled` are final. A dropped trip goes back to `searching` and is offered to other drivers.
 
 ## Booking to delivery
 
