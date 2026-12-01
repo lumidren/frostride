@@ -1,0 +1,67 @@
+// Temperature presets, cargo types and fares.
+
+export const TEMPS = {
+  frozen: { id: 'frozen', label: 'Frozen', range: '−18°C', min: -22, max: -15, target: -18 },
+  chilled: { id: 'chilled', label: 'Chilled', range: '2–8°C', min: 2, max: 8, target: 4.6 },
+  cool: { id: 'cool', label: 'Cool', range: '12–18°C', min: 12, max: 18, target: 15 },
+};
+
+export const TEMP_IDS = ['frozen', 'chilled', 'cool'];
+
+export const CARGO_TYPES = [
+  { id: 'dairy', label: 'Dairy' },
+  { id: 'meat', label: 'Meat and poultry' },
+  { id: 'fish', label: 'Fish and seafood' },
+  { id: 'produce', label: 'Fruit and vegetables' },
+  { id: 'frozen', label: 'Frozen food' },
+  { id: 'medicine', label: 'Medicine' },
+  { id: 'flowers', label: 'Flowers' },
+  { id: 'other', label: 'Other' },
+];
+
+export const MAX_PALLETS = 24;
+
+export const DEFAULT_PRICING = {
+  ratePerKm: 22,
+  extras: { frozen: 35, chilled: 20, cool: 10 },
+  minimumFare: 1500,
+};
+
+// Share of the fare that goes to the driver.
+export const DRIVER_SHARE = 0.85;
+
+const round10 = (n) => Math.round(n / 10) * 10;
+
+export function cargoLabel(id) {
+  return CARGO_TYPES.find((c) => c.id === id)?.label ?? 'Other';
+}
+
+/** Fare for a trip. Amounts are whole EGP, rounded to 10. */
+export function priceFor(km, temp, pricing = DEFAULT_PRICING) {
+  const base = km * pricing.ratePerKm;
+  const extra = (base * (pricing.extras[temp] ?? 0)) / 100;
+  const raw = base + extra;
+  const minimumApplied = raw < pricing.minimumFare;
+  return {
+    base: round10(base),
+    extra: round10(extra),
+    total: minimumApplied ? pricing.minimumFare : round10(raw),
+    minimumApplied,
+  };
+}
+
+export function driverPay(total) {
+  return round10(total * DRIVER_SHARE);
+}
+
+export function validatePricing(p) {
+  const errors = {};
+  const num = (v) => typeof v === 'number' && Number.isFinite(v);
+  if (!num(p.ratePerKm) || p.ratePerKm <= 0 || p.ratePerKm > 500) errors.ratePerKm = 'Enter a rate between 1 and 500.';
+  if (!num(p.minimumFare) || p.minimumFare < 0 || p.minimumFare > 100000) errors.minimumFare = 'Enter a fare between 0 and 100,000.';
+  for (const t of TEMP_IDS) {
+    const v = p.extras?.[t];
+    if (!num(v) || v < 0 || v > 300) errors[t] = 'Enter a percentage between 0 and 300.';
+  }
+  return errors;
+}
