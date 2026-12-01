@@ -40,7 +40,7 @@ export function PhoneSignIn({ appName, requestCode, verify, hint, formatPhone = 
           {step === 'phone' ? 'Sign in' : 'Enter the code'}
         </Typography>
         <Typography variant="body1" sx={{ color: 'text.secondary' }}>
-          {step === 'phone' ? 'We will text a code to your mobile number.' : `We sent a 6-digit code to ${formatPhone(phone)}.`}
+          {step === 'phone' ? 'We will text a code to your mobile number. New here? The same code creates your account.' : `We sent a 6-digit code to ${formatPhone(phone)}. It can take a minute.`}
         </Typography>
       </Box>
 
@@ -80,7 +80,7 @@ export function PhoneSignIn({ appName, requestCode, verify, hint, formatPhone = 
             setError('');
           }}
         >
-          Use a different number
+          Change the number or send the code again
         </Button>
       )}
 

@@ -38,13 +38,14 @@ function SignUp({ signupToken, onDone, onRestart }) {
         </Typography>
         <Typography sx={{ color: 'text.secondary' }}>We check your documents before your first load.</Typography>
       </Box>
-      <TextField label="Full name" value={name} onChange={(e) => setName(e.target.value)} slotProps={{ htmlInput: { autoComplete: 'name', maxLength: 80 } }} />
+      <TextField label="Full name" value={name} onChange={(e) => setName(e.target.value)} helperText="First and last name" slotProps={{ htmlInput: { autoComplete: 'name', maxLength: 80 } }} />
       <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.5 }}>
         <TextField
           label="Truck plate"
           placeholder="CAI 1234"
           value={plate}
           onChange={(e) => setPlate(e.target.value.toUpperCase())}
+          helperText="Latin letters and numbers"
           slotProps={{ htmlInput: { autoCapitalize: 'characters', maxLength: 9 } }}
         />
         <TextField
