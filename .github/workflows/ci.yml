@@ -1,0 +1,74 @@
+# Every push to main and every pull request: tests, builds, the dependency
+# audit and both Android apps. Actions are pinned to a commit (the tag is in the
+# comment), so a moved tag cannot change what runs here. To update one, look up
+# the new release's commit and change both. The token can only read.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    name: Server and apps (Node ${{ matrix.node }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # The oldest Node that package.json "engines" allows, and the one in .nvmrc and the Dockerfile.
+        node: ['22.13', '24']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - name: Install exactly what package-lock.json says
+        run: npm ci --no-fund
+      - name: Tests (the runner's clock is UTC, so Cairo-time code is checked away from Cairo)
+        run: npm test
+      - name: Build the four apps
+        run: npm run build
+      - name: Known vulnerabilities in dependencies
+        if: matrix.node == '24'
+        run: npm audit --audit-level=moderate
+
+  android:
+    name: Android apps
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the Gradle wrapper is the real one
+        uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - name: Build both APKs
+        # A test build: the emulator's address for the server, signed with a
+        # debug key. Launch APKs are built by hand with the release key
+        # (docs/RELEASING.md); the key never goes to CI.
+        working-directory: android
+        run: ./gradlew assembleRelease -PfrostrideUrl=http://10.0.2.2:8787
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-apks-${{ github.sha }}
+          path: android/*/build/outputs/apk/release/*.apk
+          retention-days: 14
+          if-no-files-found: error
