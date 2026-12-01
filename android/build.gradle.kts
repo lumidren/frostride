@@ -29,13 +29,12 @@ val frostrideUrl: String by extra(
             throw GradleException("frostrideUrl must be an origin like https://frostride.example or http://192.168.1.20:8787, not \"$url\".")
         }
         // Plain http sends the sign-in cookie in the clear, so it is allowed only for a test
-        // server on this PC or the local network, never for a public address.
+        // server on the local network, never for a public address. Not localhost or 127.x
+        // either: on a phone that is any app on the phone itself.
         val host = url.substringAfter("://").substringBefore(":")
-        val testHost = host == "localhost" || Regex(
-            "^(127\\.\\d+|10\\.\\d+|192\\.168|172\\.(1[6-9]|2\\d|3[01]))\\.\\d+\\.\\d+$",
-        ).matches(host)
+        val testHost = Regex("^(10\\.\\d+|192\\.168|172\\.(1[6-9]|2\\d|3[01]))\\.\\d+\\.\\d+$").matches(host)
         if (url.startsWith("http://") && !testHost) {
-            throw GradleException("Plain http is only for a test server on a private address (10.x, 172.16-31.x, 192.168.x, 127.x, localhost). Use https://$host.")
+            throw GradleException("Plain http is only for a test server on a private address (10.x, 172.16-31.x, 192.168.x; the emulator reaches this PC at 10.0.2.2). Use https://$host.")
         }
         url
     },
