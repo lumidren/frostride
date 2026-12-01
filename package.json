@@ -1,0 +1,22 @@
+{
+  "name": "frostride",
+  "private": true,
+  "description": "Refrigerated trucks on demand: shipper app, driver app, admin panel and brand site.",
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev:shipper": "npm run dev --workspace @frostride/shipper",
+    "dev:driver": "npm run dev --workspace @frostride/driver",
+    "dev:admin": "npm run dev --workspace @frostride/admin",
+    "dev:site": "npm run dev --workspace @frostride/site",
+    "dev:kit": "npm run kit --workspace @frostride/ui",
+    "build": "npm run build --workspaces --if-present",
+    "test": "node --test packages/data/test/*.test.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

@@ -1,0 +1,8 @@
+node_modules/
+dist/
+*.local
+.vite/
+.DS_Store
+Thumbs.db
+npm-debug.log*
+.claude/settings.local.json
