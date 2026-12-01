@@ -455,6 +455,27 @@ test('E1: invoice trips need the team to allow them, and can be marked paid', as
   assert.equal((await a('GET', '/api/admin/shippers')).data.shippers.find((x) => x.id === s.me.id).unpaid, 0);
 });
 
+test('ENG-7: a booking sent again after a lost answer books one truck, not two', async () => {
+  const s = await signUpShipper('01001116201');
+  const count = () => app.db.one('SELECT COUNT(*) AS n FROM trips WHERE shipper_id = ?', s.me.id).n;
+  const first = await book(s, { requestId: 'req-eng7-aaaaaaaa' });
+  assert.equal(first.status, 200);
+  const again = await book(s, { requestId: 'req-eng7-aaaaaaaa' });
+  assert.equal(again.status, 200);
+  assert.equal(again.data.trip.id, first.data.trip.id, 'the retry answers with the same trip');
+  assert.equal(count(), 1);
+  // Two copies at once: one waits on the route lookup while the other books.
+  const [a, b] = await Promise.all([book(s, { requestId: 'req-eng7-bbbbbbbb' }), book(s, { requestId: 'req-eng7-bbbbbbbb' })]);
+  assert.equal(a.data.trip.id, b.data.trip.id);
+  assert.equal(count(), 2);
+  // A new booking (a new id) is a new trip; no id at all keeps the old behaviour.
+  assert.notEqual((await book(s, { requestId: 'req-eng7-cccccccc' })).data.trip.id, first.data.trip.id);
+  assert.equal(count(), 3);
+  assert.equal((await book(s, { requestId: 'x' })).data.error.code, 'bad_request_id');
+  assert.equal((await book(s, { requestId: 'has spaces and is fine?' })).data.error.code, 'bad_request_id');
+  for (const t of app.db.all("SELECT id FROM trips WHERE shipper_id = ? AND status = 'searching'", s.me.id)) await s.call('POST', `/api/shipper/trips/${t.id}/cancel`);
+});
+
 test('ENG-6: marking invoices paid covers only the amount the team saw', async () => {
   const a = await admin();
   const s = await signUpShipper('01001116101');

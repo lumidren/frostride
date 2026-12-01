@@ -18,6 +18,13 @@ function toLocalInput(ms) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+// A random id for one booking. Sent again with a retry, it lets the server answer
+// with the trip it already made instead of booking a second truck. Built from
+// getRandomValues because randomUUID is missing on plain-http test servers.
+function newRequestId() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 function tomorrowAt7() {
   const d = new Date();
   d.setDate(d.getDate() + 1);
@@ -71,6 +78,8 @@ export function Book() {
   const { data: trips } = useQuery(() => api.trips(), [], { events: ['trip'] });
   const active = (trips ?? []).filter((t) => t.live || t.status === 'searching');
   const book = useAction((input) => api.bookLoad(input));
+  // Same booking, same id: a tap after a lost answer is a retry. Any change makes a new booking.
+  const requestId = useMemo(newRequestId, [key(pickup), key(dropoff), cargo, pallets, temp, when, laterAt, payment, notes]);
 
   const route = dropoff && pickup ? quote.data?.route : null;
   const points = useMemo(() => (route ? route.points : pickup ? [[pickup.lat, pickup.lng]] : [[30.05, 31.3]]), [route, pickup]);
@@ -89,6 +98,7 @@ export function Book() {
         notes: notes.trim() || null,
         // The server books only at the price on screen.
         expectedTotal: quote.data.price.total,
+        requestId,
       });
       if (!me.address) {
         await api.setAddress(pickup).catch(() => {});

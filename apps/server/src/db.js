@@ -230,6 +230,12 @@ export const MIGRATIONS = [
   `
   CREATE INDEX audit_log_actor ON audit_log (actor_id, action, at);
   `,
+  // 6: the shipper app sends a random id with each booking, so a booking sent
+  // again after a lost answer finds the first trip instead of making a second.
+  `
+  ALTER TABLE trips ADD COLUMN request_key TEXT;
+  CREATE UNIQUE INDEX trips_request ON trips (shipper_id, request_key) WHERE request_key IS NOT NULL;
+  `,
 ];
 
 export function openDatabase(dataDir, file = 'frostride.db') {

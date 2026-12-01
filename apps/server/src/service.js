@@ -371,7 +371,15 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
   }
 
   async function book(user, input) {
+    // A phone that lost the answer sends the same booking again with the same id:
+    // answer with the trip already made. Checked again after the route lookup,
+    // the one wait in here, so two copies sent at once also make one trip.
+    const requestKey = input?.requestId == null ? null : String(input.requestId);
+    if (requestKey !== null && !/^[A-Za-z0-9_-]{16,64}$/.test(requestKey)) throw bad('bad_request_id', 'Booking id not valid. Reload the app.');
+    const already = () => (requestKey ? db.one('SELECT * FROM trips WHERE shipper_id = ? AND request_key = ?', user.id, requestKey) : null);
+    if (already()) return view(already(), 'shipper');
     const q = await quote(input, user.id);
+    if (already()) return view(already(), 'shipper');
     // The route lookup can take a second; the team may have blocked the shipper meanwhile.
     if (getUser(user.id)?.disabled) throw new HttpError(403, 'disabled', 'This account is closed. Call Frostride support.');
     // The app sends the total it showed. If the price moved since (route or pricing changed), ask again.
@@ -406,8 +414,8 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
     db.run(
       `INSERT INTO trips (id, ref, shipper_id, status, pickup_label, pickup_detail, pickup_lat, pickup_lng, dropoff_label, dropoff_detail, dropoff_lat, dropoff_lng,
         cargo, pallets, temp, notes, route_json, distance_km, duration_min, price_base, price_extra, price_total, minimum_applied, driver_pay, payment_method,
-        scheduled, pickup_at, search_started_at, created_at, share_token)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        scheduled, pickup_at, search_started_at, created_at, share_token, request_key)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       id,
       newRef(),
       user.id,
@@ -438,6 +446,7 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
       status === 'searching' ? now : null,
       now,
       randomBytes(16).toString('base64url'),
+      requestKey,
     );
     const t = getTrip(id);
     tripChanged(t);
