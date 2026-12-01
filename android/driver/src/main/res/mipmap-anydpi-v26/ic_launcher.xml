@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The PWA's maskable icon: full-bleed blue with the snowflake well inside the safe zone. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/launcher_art" />
+    <foreground android:drawable="@android:color/transparent" />
+</adaptive-icon>

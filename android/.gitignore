@@ -1,0 +1,6 @@
+.gradle/
+.kotlin/
+build/
+local.properties
+# Built APKs are copied to the repository root on purpose; nothing in here is kept.
+*.apk

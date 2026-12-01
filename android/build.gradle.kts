@@ -1,0 +1,52 @@
+plugins {
+    id("com.android.application") version "8.7.0" apply false
+    id("org.jetbrains.kotlin.android") version "2.0.21" apply false
+}
+
+// The server both apps open, as an origin: https://your-domain, no path.
+// -PfrostrideUrl=... wins. Otherwise PUBLIC_URL from the repository's .env is used, the
+// address the production server runs on. There is no built-in default on purpose: an app
+// pointing at a domain Frostride does not own would hand that domain the drivers' sessions.
+fun publicUrlFromEnv(): String? {
+    val env = rootDir.resolve("../.env")
+    if (!env.isFile) return null
+    return env.readLines()
+        .map { it.trim() }
+        .firstOrNull { it.startsWith("PUBLIC_URL=") }
+        ?.substringAfter("=")?.trim()?.trim('"', '\'')
+        ?.takeIf { it.isNotEmpty() }
+}
+
+val frostrideUrl: String by extra(
+    run {
+        val url = ((findProperty("frostrideUrl") as String?)?.trim()?.takeIf { it.isNotEmpty() } ?: publicUrlFromEnv())
+            ?.trimEnd('/')
+            ?: throw GradleException(
+                "Which server should the apps open? Build with -PfrostrideUrl=https://your-domain, " +
+                    "or set PUBLIC_URL in the repository's .env.",
+            )
+        if (!Regex("^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?$").matches(url)) {
+            throw GradleException("frostrideUrl must be an origin like https://frostride.example or http://192.168.1.20:8787, not \"$url\".")
+        }
+        url
+    },
+)
+
+// Plain http is allowed only for a dev build, and only to that one address.
+val frostrideNetworkConfig: String by extra(
+    run {
+        val host = frostrideUrl.substringAfter("://").substringBefore(":")
+        val http = frostrideUrl.startsWith("http://")
+        buildString {
+            appendLine("""<?xml version="1.0" encoding="utf-8"?>""")
+            appendLine("<network-security-config>")
+            appendLine("""    <base-config cleartextTrafficPermitted="false" />""")
+            if (http) {
+                appendLine("""    <domain-config cleartextTrafficPermitted="true">""")
+                appendLine("""        <domain includeSubdomains="false">$host</domain>""")
+                appendLine("    </domain-config>")
+            }
+            appendLine("</network-security-config>")
+        }
+    },
+)
