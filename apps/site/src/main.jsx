@@ -1,12 +1,21 @@
 import { StrictMode } from 'react';
-import { createRoot } from 'react-dom/client';
+import { createRoot, hydrateRoot } from 'react-dom/client';
+import { CacheProvider } from '@emotion/react';
 import { FrostrideProvider } from '@frostride/ui';
 import { App } from './App.jsx';
+import { createEmotionCache } from './emotion.js';
 
-createRoot(document.getElementById('root')).render(
+const tree = (
   <StrictMode>
-    <FrostrideProvider>
-      <App />
-    </FrostrideProvider>
-  </StrictMode>,
+    <CacheProvider value={createEmotionCache()}>
+      <FrostrideProvider>
+        <App />
+      </FrostrideProvider>
+    </CacheProvider>
+  </StrictMode>
 );
+
+const root = document.getElementById('root');
+// The production build ships the page already rendered; take it over in place.
+if (root.hasChildNodes()) hydrateRoot(root, tree);
+else createRoot(root).render(tree);

@@ -1,4 +1,3 @@
-import { useEffect, useRef, useState } from 'react';
 import { Box, Button, Container, Link, Typography } from '@mui/material';
 import CallOutlined from '@mui/icons-material/CallOutlined';
 import MailOutlineRounded from '@mui/icons-material/MailOutlineRounded';
@@ -28,35 +27,14 @@ const CITIES = [
   ['Upper Egypt', 'Beni Suef, Minya, Assiut, Sohag, Luxor, Aswan'],
 ];
 
-/** Fades a section in once as it scrolls into view. */
+/** A subtle fade when the page opens. Pure CSS, so it works before JavaScript loads. */
 function FadeIn({ children, sx, ...rest }) {
-  const ref = useRef(null);
-  const [shown, setShown] = useState(false);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || typeof IntersectionObserver === 'undefined') {
-      setShown(true);
-      return undefined;
-    }
-    const io = new IntersectionObserver(
-      ([e]) => {
-        if (e.isIntersecting) {
-          setShown(true);
-          io.disconnect();
-        }
-      },
-      { rootMargin: '0px 0px -10% 0px' },
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
   return (
     <Box
-      ref={ref}
       sx={{
-        opacity: shown ? 1 : 0,
-        transition: 'opacity 600ms ease',
-        '@media (prefers-reduced-motion: reduce)': { opacity: 1, transition: 'none' },
+        '@keyframes frFade': { from: { opacity: 0 }, to: { opacity: 1 } },
+        animation: 'frFade 600ms ease both',
+        '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
         ...sx,
       }}
       {...rest}

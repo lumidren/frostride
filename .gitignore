@@ -6,3 +6,4 @@ dist/
 Thumbs.db
 npm-debug.log*
 .claude/settings.local.json
+dist-ssr/
