@@ -61,16 +61,16 @@ test('authenticator codes match the RFC 6238 test vector', () => {
   assert.equal(totpCode('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ', Math.floor(1111111109 / 30)), '081804');
 });
 
-test('passwords: new hashes use the stronger setting, old ones still verify and get upgraded', () => {
+test('passwords: new hashes use the stronger setting, old ones still verify and get upgraded', async () => {
   const h = hashPassword('correct horse battery');
   assert.match(h, /^scrypt\$16384\$8\$5\$/);
-  assert.equal(verifyPassword('correct horse battery', h), true);
-  assert.equal(verifyPassword('wrong', h), false);
+  assert.equal(await verifyPassword('correct horse battery', h), true);
+  assert.equal(await verifyPassword('wrong', h), false);
   assert.equal(needsRehash(h), false);
   // The first release stored scrypt$N$salt$hash with p=1.
   const old = 'scrypt$16384$c2FsdHNhbHRzYWx0c2FsdA==$' + 'A'.repeat(88);
   assert.equal(needsRehash(old), true);
-  assert.equal(verifyPassword('anything', old), false);
+  assert.equal(await verifyPassword('anything', old), false);
 });
 
 test('rate limits: long keys are hashed, and windows are per key', () => {

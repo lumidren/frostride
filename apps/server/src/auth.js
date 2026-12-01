@@ -2,7 +2,8 @@
 // authenticator code for the team. Sessions are random tokens in HttpOnly
 // cookies; only their hashes are stored.
 
-import { createHash, createHmac, randomBytes, randomInt, scryptSync, timingSafeEqual, randomUUID } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomInt, scrypt, scryptSync, timingSafeEqual, randomUUID } from 'node:crypto';
+import { promisify } from 'node:util';
 import { isValidPhone, normalizePhone } from '@frostride/data/format';
 import { HttpError, bad, cookie, ipKey, parseCookies } from './http.js';
 
@@ -40,11 +41,39 @@ function parseHash(stored) {
   return { N: Number(N), r: Number(r), p: Number(p), salt: Buffer.from(salt, 'base64'), hash: Buffer.from(hash, 'base64') };
 }
 
-export function verifyPassword(password, stored) {
+// Password checks run in Node's thread pool, at most two at a time, so a burst
+// of sign-in attempts never stops the server from answering everyone else.
+const scryptAsync = promisify(scrypt);
+const HASH_SLOTS = 2;
+const HASH_QUEUE = 50;
+let hashing = 0;
+const hashQueue = [];
+
+async function inHashSlot(fn) {
+  if (hashing >= HASH_SLOTS) {
+    if (hashQueue.length >= HASH_QUEUE) throw new HttpError(503, 'busy', 'Too many sign-ins right now. Try again in a minute.');
+    await new Promise((resolve) => hashQueue.push(resolve));
+  }
+  hashing++;
+  try {
+    return await fn();
+  } finally {
+    hashing--;
+    hashQueue.shift()?.();
+  }
+}
+
+export async function verifyPassword(password, stored) {
   const h = parseHash(stored);
   if (!h || !h.hash.length) return false;
-  const actual = scryptSync(password, h.salt, h.hash.length, { N: h.N, r: h.r, p: h.p, maxmem: 64 * 1024 * 1024 });
+  const actual = await inHashSlot(() => scryptAsync(password, h.salt, h.hash.length, { N: h.N, r: h.r, p: h.p, maxmem: 64 * 1024 * 1024 }));
   return timingSafeEqual(actual, h.hash);
+}
+
+async function hashPasswordAsync(password) {
+  const salt = randomBytes(16);
+  const hash = await inHashSlot(() => scryptAsync(password, salt, 64, { ...SCRYPT, maxmem: 64 * 1024 * 1024 }));
+  return `scrypt$${SCRYPT.N}$${SCRYPT.r}$${SCRYPT.p}$${salt.toString('base64')}$${hash.toString('base64')}`;
 }
 
 export function needsRehash(stored) {
@@ -208,7 +237,7 @@ export function createAuth({ db, config, sms, limiter, log = console }) {
     db.run('UPDATE users SET totp_last_step = ? WHERE id = ?', step, user.id);
   }
 
-  function adminLogin(emailInput, password, ip, code) {
+  async function adminLogin(emailInput, password, ip, code) {
     const email = String(emailInput ?? '').trim().toLowerCase().slice(0, 254);
     const pass = String(password ?? '').slice(0, 256);
     const ipk = ipKey(ip);
@@ -217,10 +246,10 @@ export function createAuth({ db, config, sms, limiter, log = console }) {
     limiter.check(`login:pair:${email}|${ipk}`, 5, 15 * 60_000);
     limiter.check(`login:email:${email}`, 30, HOUR);
     const user = db.one("SELECT * FROM users WHERE role = 'admin' AND email = ?", email);
-    const passwordOk = verifyPassword(pass, user?.password_hash ?? DUMMY_HASH);
+    const passwordOk = await verifyPassword(pass, user?.password_hash ?? DUMMY_HASH);
     if (!user || user.disabled || !passwordOk) throw new HttpError(401, 'bad_login', 'That email and password do not match.');
     checkTotp(user, code);
-    if (needsRehash(user.password_hash)) db.run('UPDATE users SET password_hash = ? WHERE id = ?', hashPassword(pass), user.id);
+    if (needsRehash(user.password_hash)) db.run('UPDATE users SET password_hash = ? WHERE id = ?', await hashPasswordAsync(pass), user.id);
     limiter.reset(`login:pair:${email}|${ipk}`);
     return user;
   }

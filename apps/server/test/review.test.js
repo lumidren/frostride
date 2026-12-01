@@ -7,6 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { monitorEventLoopDelay } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
 import { loadConfig } from '../src/config.js';
 import { openDatabase } from '../src/db.js';
@@ -132,6 +133,19 @@ async function onlineDriver(phone, plate, at) {
 }
 
 const book = (s, extra = {}) => s.call('POST', '/api/shipper/trips', { pickup: OBOUR, dropoff: TANTA, temp: 'chilled', cargo: 'dairy', pallets: 4, paymentMethod: 'cash', ...extra });
+
+// ---------------------------------------------------------------- security
+
+test('S1: checking admin passwords does not block other requests', async () => {
+  await admin();
+  const delay = monitorEventLoopDelay({ resolution: 5 });
+  delay.enable();
+  const answers = await Promise.all([1, 2, 3, 4].map(() => client()('POST', '/api/admin/signin', { email: 'review@example.com', password: 'wrong password' })));
+  delay.disable();
+  assert.ok(answers.every((r) => r.status === 401));
+  const worst = delay.max / 1e6;
+  assert.ok(worst < 80, `the server was blocked for ${worst.toFixed(0)} ms at a time`);
+});
 
 // ---------------------------------------------------------------- functionality
 

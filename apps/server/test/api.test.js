@@ -415,15 +415,15 @@ test('M1: a failed driver sign-up leaves no files behind, and a sign-up link cre
   for (const f of readdirSync(uploads)) assert.equal(readFileSync(path.join(uploads, f)).includes('GPSLatitude'), false);
 });
 
-test('M2: wrong admin passwords from one address do not lock the account elsewhere', () => {
+test('M2: wrong admin passwords from one address do not lock the account elsewhere', async () => {
   app.db.run(
     "INSERT OR IGNORE INTO users (id, role, email, name, password_hash, disabled, created_at) VALUES ('admin-2', 'admin', 'lead@example.com', 'Lead', ?, 0, ?)",
     hashPassword('another-long-password'),
     Date.now(),
   );
-  for (let i = 0; i < 5; i++) assert.throws(() => app.auth.adminLogin('lead@example.com', 'wrong', '192.0.2.50'), { code: 'bad_login' });
-  assert.throws(() => app.auth.adminLogin('lead@example.com', 'another-long-password', '192.0.2.50'), { code: 'rate_limited' });
-  assert.equal(app.auth.adminLogin('lead@example.com', 'another-long-password', '192.0.2.77').email, 'lead@example.com');
+  for (let i = 0; i < 5; i++) await assert.rejects(app.auth.adminLogin('lead@example.com', 'wrong', '192.0.2.50'), { code: 'bad_login' });
+  await assert.rejects(app.auth.adminLogin('lead@example.com', 'another-long-password', '192.0.2.50'), { code: 'rate_limited' });
+  assert.equal((await app.auth.adminLogin('lead@example.com', 'another-long-password', '192.0.2.77')).email, 'lead@example.com');
 });
 
 test('M2: the platform-wide sign-in text budget pauses codes instead of paying for abuse', async () => {

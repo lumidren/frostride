@@ -149,8 +149,8 @@ export function createApp({ config, log = console, geo: geoOverride, sms: smsOve
   router.get('/api/driver/earnings', (ctx) => service.earnings(need(ctx, 'driver')));
 
   // ------------------------------------------------------------ admin
-  router.post('/api/admin/signin', (ctx) => {
-    const user = auth.adminLogin(ctx.body.email, ctx.body.password, ctx.ip, ctx.body.code);
+  router.post('/api/admin/signin', async (ctx) => {
+    const user = await auth.adminLogin(ctx.body.email, ctx.body.password, ctx.ip, ctx.body.code);
     auth.startSession(ctx.res, user, 'admin', ctx.req);
     return { me: { id: user.id, email: user.email, name: user.name } };
   });
