@@ -15,7 +15,7 @@ Draft plan. A marketplace fails when shippers find no trucks or drivers find no 
 
 **Drivers first (week 0 and week 1).** Shippers will try once. If no truck accepts, they will not come back.
 
-1. Reefer truck owners the team already knows. Visit the truck stands at Obour Market in person and hand out the flyer (DRIVER-FLYER.md).
+1. Reefer truck owners the team already knows. Visit the truck stands at Obour Market in person and hand out the flyer (DRIVER-FLYER.md). Lead with what owners themselves asked for in 2025: a booking platform with the price shown up front instead of a broker's rate (Al Bawaba, June 2025). Many will want cash at first: cash trips give them that.
 2. The companies that build reefer boxes for trucks. Directory listings show hundreds in Cairo and Giza. Ask them to pass on the flyer to new owners.
 3. Approve drivers the same day they sign up. A driver waiting three days loses interest.
 
@@ -23,7 +23,7 @@ Draft plan. A marketplace fails when shippers find no trucks or drivers find no 
 
 **Shippers (from week 1).**
 
-1. Dairy, frozen food and poultry producers in 10th of Ramadan and Obour that ship to Alexandria. Call the logistics or operations manager, not sales.
+1. Mid-size dairy, frozen food and poultry producers in 10th of Ramadan and Obour that ship to Alexandria. Call the logistics, distribution or fleet manager, not sales. The biggest producers run their own fleets (Juhayna lists more than 1,000 vehicles), so offer them trucks for peaks and overflow rather than their daily runs.
 2. Produce traders at Obour Market who sell to Alexandria.
 3. Pharma and vaccine distributors later. The Egyptian Drug Authority's good storage and distribution practice expects temperatures to be monitored and recorded, so offer them only trucks with a sensor, not typed readings. Check the rules with them first.
 
@@ -57,4 +57,7 @@ At the end of the 30 days, the route works if all three hold:
 
 If shippers come back but loads expire, add drivers on that route before adding shippers. If loads find trucks but shippers do not come back, call them and ask why before spending on anything else.
 
-Only then add a second route (for example Cairo to the Delta, or Alexandria to Cairo for return loads, which also cuts empty trips back).
+Only then add a second route. Options:
+- Cairo to the Delta.
+- Alexandria to Cairo, for return loads, which also cuts empty trips back.
+- Farms and packhouses to Ain Sokhna port in the citrus season. Sokhna handles about 60% of Egypt's citrus exports (FreshPlaza, April 2026), and European buyers want temperature logs, so use trucks with sensors there.
