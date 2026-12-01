@@ -257,6 +257,20 @@ test('D10: an unreadable photo file gives 404 and the server keeps running', asy
   assert.equal((await fetch(`${base}/api/health`)).status, 200, 'still running');
 });
 
+test('D6: trip lists leave out route lines; one trip still has them', async () => {
+  const s = await signUpShipper('01001114701');
+  const { data } = await book(s);
+  const a = await admin();
+  for (const [who, list] of [['admin', (await a('GET', '/api/admin/trips')).data.trips], ['shipper', (await s.call('GET', '/api/shipper/trips')).data.trips]]) {
+    const item = list.find((t) => t.id === data.trip.id);
+    assert.ok(item, `${who} list has the trip`);
+    assert.equal(item.route, undefined, `${who} list carries no route`);
+    assert.equal(item.lines, undefined, `${who} list carries no lines`);
+  }
+  assert.ok((await a('GET', `/api/admin/trips/${data.trip.id}`)).data.trip.route.points.length > 1, 'the trip itself has its route');
+  await s.call('POST', `/api/shipper/trips/${data.trip.id}/cancel`);
+});
+
 test('D8: a text that fails to send does not count against the limits', async () => {
   const send = app.sms.send;
   app.sms.send = async () => {

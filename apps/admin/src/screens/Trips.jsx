@@ -38,7 +38,8 @@ export function Trips() {
   const list = all
     .filter((t) => group(t) === filter)
     .filter((t) => matches(search, t.ref, t.pickup.name, t.dropoff.name, t.shipper?.name, t.driver?.name, t.driver?.plate));
-  const selected = id ? (detail?.id === id ? detail : all.find((t) => t.id === id)) : null;
+  // The list has no route lines; the map waits for the trip's own data.
+  const selected = id && detail?.id === id ? detail : null;
   const live = all.filter((t) => t.live && t.position);
 
   return (

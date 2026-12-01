@@ -157,15 +157,19 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
     return { ...r, fresh };
   }
 
-  /** What one viewer may see of a trip. `role` is shipper, driver, admin or public. */
-  function view(t, role) {
+  /**
+   * What one viewer may see of a trip. `role` is shipper, driver, admin or public.
+   * `list` is for long lists: no route lines (a trip's own page has them), and
+   * closed trips skip the route maths and temperature look-ups.
+   */
+  function view(t, role, { list = false } = {}) {
     const now = Date.now();
     const T = TEMPS[t.temp];
-    const route = JSON.parse(t.route_json);
+    const live = isLive(t.status);
+    const route = list && !live ? [] : JSON.parse(t.route_json);
     const cum = cumulative(route);
     const routeKm = cum[cum.length - 1] || t.distance_km;
     const driver = getDriver(t.driver_id);
-    const live = isLive(t.status);
     const fresh = driver && live && driver.last_seen && now - driver.last_seen < POSITION_FRESH;
     const position = fresh ? { lat: driver.last_lat, lng: driver.last_lng, bearing: driver.last_heading ?? 0, at: driver.last_seen } : null;
 
@@ -195,7 +199,7 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
       }
     }
 
-    const temp = live || t.status === 'delivered' ? currentTemp(t) : null;
+    const temp = live || (!list && t.status === 'delivered') ? currentTemp(t) : null;
     const temperature = live && temp?.fresh ? temp.value : null;
     const out = {
       id: t.id,
@@ -222,7 +226,7 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
       temperatureSource: temperature != null ? temp.source : null,
       lastReading: temp ? { value: temp.value, at: temp.at, source: temp.source } : null,
       tempOk: temperature == null || (temperature >= T.min && temperature <= T.max),
-      tempSummary: t.status === 'on_road' || t.status === 'delivered' ? tempSummary(t) : null,
+      tempSummary: !list && (t.status === 'on_road' || t.status === 'delivered') ? tempSummary(t) : null,
       scheduled: Boolean(t.scheduled),
       pickupAt: t.pickup_at,
       createdAt: t.created_at,
@@ -252,6 +256,10 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
     });
     if (role === 'shipper' || role === 'admin') out.shareUrl = shareUrl(t);
     if (role === 'driver') out.price = { total: t.price_total };
+    if (list) {
+      delete out.route;
+      delete out.lines;
+    }
     return out;
   }
 
@@ -408,7 +416,7 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
   }
 
   function shipperTrips(user) {
-    return db.all('SELECT * FROM trips WHERE shipper_id = ? ORDER BY created_at DESC LIMIT 300', user.id).map((t) => view(t, 'shipper'));
+    return db.all('SELECT * FROM trips WHERE shipper_id = ? ORDER BY created_at DESC LIMIT 300', user.id).map((t) => view(t, 'shipper', { list: true }));
   }
 
   function tripFor(user, role, id) {
@@ -831,7 +839,7 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
   function weekSummary(driverId, from, to) {
     const trips = db
       .all("SELECT * FROM trips WHERE driver_id = ? AND status = 'delivered' AND delivered_at >= ? AND delivered_at < ? ORDER BY delivered_at DESC", driverId, from, to)
-      .map((t) => view(t, 'driver'));
+      .map((t) => view(t, 'driver', { list: true }));
     const pay = trips.reduce((s, t) => s + t.pay, 0);
     const cash = trips.filter((t) => t.cashCollected).reduce((s, t) => s + t.price.total, 0);
     const payout = db.one('SELECT amount, paid_at FROM payouts WHERE driver_id = ? AND week_start = ?', driverId, from);
@@ -889,7 +897,7 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
   // -------------------------------------------------------------- admin
 
   function adminTrips() {
-    return db.all('SELECT * FROM trips ORDER BY created_at DESC LIMIT 1000').map((t) => view(t, 'admin'));
+    return db.all('SELECT * FROM trips ORDER BY created_at DESC LIMIT 1000').map((t) => view(t, 'admin', { list: true }));
   }
 
   function adminTrip(id) {
