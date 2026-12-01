@@ -109,6 +109,10 @@ These are not code defects, but they decide how safe the live system is.
 | Sign-in text log | Phone numbers | Fraud limits | `sms_log` | 30 days |
 | Team actions | Team members | Accountability | `audit_log` | 365 days |
 | Address searches | Shippers | Faster search | `geo_cache` (no user link) | 30 days |
+| Signed-in devices: browser or phone model (user agent) | Everyone signed in | Showing and ending sessions | `sessions` | Until the session ends: 60 days for phones, 12 hours for the team |
+| IP address, user agent, page or API path, time | Every visitor | Security and fault finding | Caddy access log on the server | 30 days |
+| Server errors (no phone numbers, codes or addresses) | Everyone | Fault finding | systemd journal | Until the journal rotates; set `SystemMaxUse` and `MaxRetentionSec=30day` in `/etc/systemd/journald.conf` |
+| Everything above, as copies | Everyone | Recovery | Backups, off the server, encrypted | 14 to 30 days, then deleted |
 
 To do with the client before launch:
 
