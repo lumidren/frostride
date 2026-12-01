@@ -56,7 +56,7 @@ object Alerts {
                 )
                 enableVibration(true)
                 vibrationPattern = longArrayOf(0, 600, 400, 600, 400, 600)
-                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                lockscreenVisibility = Notification.VISIBILITY_PRIVATE
             },
         )
     }
@@ -93,7 +93,16 @@ object Alerts {
             .setFullScreenIntent(tap, true)
             .setAutoCancel(true)
             .setTimeoutAfter(left.coerceIn(5_000L, 60_000L))
-            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            // On the lock screen: no route or pay until the phone is unlocked or the request opened.
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setPublicVersion(
+                Notification.Builder(c, REQUESTS)
+                    .setSmallIcon(R.drawable.ic_notify)
+                    .setColor(BLUE)
+                    .setContentTitle("New load request")
+                    .setContentText("Open it to see the load and accept.")
+                    .build(),
+            )
             .build()
         n.flags = n.flags or Notification.FLAG_INSISTENT
         nm.notify(REQUEST_ID, n)

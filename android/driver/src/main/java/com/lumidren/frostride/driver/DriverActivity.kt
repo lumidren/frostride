@@ -3,6 +3,7 @@ package com.lumidren.frostride.driver
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.webkit.JavascriptInterface
@@ -52,15 +53,40 @@ class DriverActivity : ShellActivity() {
 
     override fun onStop() {
         super.onStop()
-        setShowWhenLocked(false)
-        setTurnScreenOn(false)
+        leaveLockScreen()
     }
 
-    /** Opened from a ringing request: show it over the lock screen. Only that notification can. */
+    /** True while the app shows over the lock screen for a ringing request. */
+    private var overLockScreen = false
+    private val endLockScreen = Runnable { leaveLockScreen() }
+
+    /**
+     * Opened from a ringing request: show it over the lock screen. Only that notification
+     * can, only the request screen works there, and only for a minute: the rest of the app
+     * (earnings, account, trips) needs the phone unlocked.
+     */
     private fun showOverLockScreen(intent: Intent?) {
         if (!Alerts.takeLockScreenToken(intent?.getStringExtra(Alerts.EXTRA_REQUEST))) return
+        overLockScreen = true
         setShowWhenLocked(true)
         setTurnScreenOn(true)
+        web.removeCallbacks(endLockScreen)
+        web.postDelayed(endLockScreen, 60_000)
+    }
+
+    override fun onRouteChanged(url: String) {
+        if (!overLockScreen) return
+        val route = Uri.parse(url).fragment.orEmpty()
+        if (route != "" && route != "/") leaveLockScreen()
+    }
+
+    /** Back behind the lock screen: what is open shows again once the phone is unlocked. */
+    private fun leaveLockScreen() {
+        web.removeCallbacks(endLockScreen)
+        if (!overLockScreen) return
+        overLockScreen = false
+        setShowWhenLocked(false)
+        setTurnScreenOn(false)
     }
 
     inner class DriverBridge : Bridge() {

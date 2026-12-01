@@ -123,6 +123,11 @@ abstract class ShellActivity : Activity() {
                 if (!pageFailed) offline.visibility = View.GONE
             }
 
+            // Called for screen changes inside the page too (#/earnings and the like).
+            override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
+                if (url != null) onRouteChanged(url)
+            }
+
             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
                 if (request.isForMainFrame) showOffline()
             }
@@ -322,6 +327,9 @@ abstract class ShellActivity : Activity() {
 
     /** For permissions a subclass asks for. */
     protected open fun onPermissionsAnswered(requestCode: Int) = Unit
+
+    /** The page moved to another screen (a new address or #route). */
+    protected open fun onRouteChanged(url: String) = Unit
 
     /** Hands a position to the page, as a `frostride:fix` event. Only to Frostride's own pages. */
     protected fun sendFix(l: Location) {
