@@ -34,7 +34,7 @@ function TempLine({ trip }) {
   return (
     <Box sx={{ px: 1.5, py: 1.25, borderRadius: '12px', bgcolor: ok ? colors.ice : colors.dangerSoft }}>
       <Typography variant="body2" sx={{ fontWeight: 600, color: ok ? colors.primaryDark : colors.danger }}>
-        {ok ? 'Temperature stayed in range' : `Out of range for about ${s.outMinutes} min`}
+        {ok ? 'Temperature stayed in range' : s.outMinutes < 1 ? 'Out of range for less than a minute' : `Out of range for about ${s.outMinutes} min`}
       </Typography>
       <Typography variant="body2" sx={{ color: 'text.secondary' }}>
         {s.readings} {s.readings === 1 ? 'reading' : 'readings'} between {formatTemp(s.min)} and {formatTemp(s.max)}. Allowed {formatRange(T.min, T.max)}.

@@ -95,7 +95,7 @@ export function TripDetail({ trip, onClose }) {
         {(s || trip.readings?.pickup != null) && (
           <Box sx={{ px: 1.5, py: 1.25, borderRadius: '12px', bgcolor: !s || s.inRange ? colors.ice : colors.dangerSoft }}>
             <Typography variant="body2" sx={{ fontWeight: 600, color: !s || s.inRange ? colors.primaryDark : colors.danger }}>
-              {!s || s.inRange ? 'Temperature in range' : `Out of range for about ${s.outMinutes} min`}
+              {!s || s.inRange ? 'Temperature in range' : s.outMinutes < 1 ? 'Out of range for less than a minute' : `Out of range for about ${s.outMinutes} min`}
             </Typography>
             <Typography variant="body2" sx={{ color: 'text.secondary' }}>
               {s ? `${s.readings} readings, ${formatTemp(s.min)} to ${formatTemp(s.max)}. ` : ''}
