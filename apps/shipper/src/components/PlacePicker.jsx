@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Box, Button, Dialog, IconButton, InputAdornment, List, ListItemButton, ListItemText, ListSubheader, TextField, Typography } from '@mui/material';
 import CloseRounded from '@mui/icons-material/CloseRounded';
 import SearchRounded from '@mui/icons-material/SearchRounded';
@@ -6,7 +6,7 @@ import MyLocationRounded from '@mui/icons-material/MyLocationRounded';
 import PlaceOutlined from '@mui/icons-material/PlaceOutlined';
 import ArrowBackRounded from '@mui/icons-material/ArrowBackRounded';
 import { useMapEvents } from 'react-leaflet';
-import { REGIONS, api } from '@frostride/data';
+import { REGIONS, api, matchPlaces } from '@frostride/data';
 import { useQuery } from '@frostride/data/react';
 import { Glass, colors } from '@frostride/ui';
 import { MapView } from '@frostride/ui/map';
@@ -101,37 +101,37 @@ function PinMode({ start, onBack, onPick }) {
 /** Full-screen picker: search, current location, a pin on the map, or a saved place. */
 export function PlacePicker({ open, title, near, onClose, onSelect }) {
   const [q, setQ] = useState('');
-  const [results, setResults] = useState(null);
+  const [found, setFound] = useState(null);
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState('');
   const [pin, setPin] = useState(null);
   const [locating, setLocating] = useState(false);
+  const run = useRef(0);
   const { data: suggestions } = useQuery(() => (open ? api.suggestions() : Promise.resolve(null)), [open], { live: false });
 
-  useEffect(() => {
-    const term = q.trim();
-    if (term.length < 3) {
-      setResults(null);
-      return undefined;
+  const term = q.trim();
+  // Map search results belong to the text they were searched for.
+  const results = found && found.term === term ? found.places : null;
+  const known = useMemo(() => matchPlaces(term, [...(suggestions?.recent ?? []), ...(suggestions?.popular ?? [])]), [term, suggestions]);
+
+  // OpenStreetMap's search does not allow search-as-you-type, so the map
+  // search runs on Enter or the search row only. Typing filters the places
+  // already on the phone.
+  async function search(e) {
+    e?.preventDefault();
+    if (term.length < 3 || results) return;
+    const n = ++run.current;
+    setSearching(true);
+    setError('');
+    try {
+      const places = await api.searchPlaces(term);
+      if (n === run.current) setFound({ term, places });
+    } catch (err) {
+      if (n === run.current) setError(err.message);
+    } finally {
+      if (n === run.current) setSearching(false);
     }
-    let alive = true;
-    const t = setTimeout(async () => {
-      setSearching(true);
-      setError('');
-      try {
-        const r = await api.searchPlaces(term);
-        if (alive) setResults(r);
-      } catch (err) {
-        if (alive) setError(err.message);
-      } finally {
-        if (alive) setSearching(false);
-      }
-    }, 600);
-    return () => {
-      alive = false;
-      clearTimeout(t);
-    };
-  }, [q]);
+  }
 
   const popular = useMemo(() => {
     const list = suggestions?.popular ?? [];
@@ -139,8 +139,10 @@ export function PlacePicker({ open, title, near, onClose, onSelect }) {
   }, [suggestions]);
 
   function reset() {
+    run.current++;
     setQ('');
-    setResults(null);
+    setFound(null);
+    setSearching(false);
     setError('');
     setPin(null);
   }
@@ -188,23 +190,29 @@ export function PlacePicker({ open, title, near, onClose, onSelect }) {
                 <CloseRounded />
               </IconButton>
             </Box>
-            <TextField
-              autoFocus
-              placeholder="Search address, area or company"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              size="small"
-              slotProps={{
-                input: {
-                  startAdornment: (
-                    <InputAdornment position="start">
-                      <SearchRounded fontSize="small" sx={{ color: 'text.secondary' }} />
-                    </InputAdornment>
-                  ),
-                },
-                htmlInput: { 'aria-label': 'Search places', type: 'search', maxLength: 120 },
-              }}
-            />
+            <Box component="form" role="search" onSubmit={search}>
+              <TextField
+                autoFocus
+                fullWidth
+                placeholder="Search address, area or company"
+                value={q}
+                onChange={(e) => {
+                  setQ(e.target.value);
+                  setError('');
+                }}
+                size="small"
+                slotProps={{
+                  input: {
+                    startAdornment: (
+                      <InputAdornment position="start">
+                        <SearchRounded fontSize="small" sx={{ color: 'text.secondary' }} />
+                      </InputAdornment>
+                    ),
+                  },
+                  htmlInput: { 'aria-label': 'Search places', type: 'search', enterKeyHint: 'search', maxLength: 120 },
+                }}
+              />
+            </Box>
             <Box sx={{ display: 'flex', gap: 1, mt: 1.5 }}>
               <Button size="small" variant="outlined" startIcon={<MyLocationRounded />} onClick={useMyLocation} disabled={locating}>
                 {locating ? 'Locating…' : 'My location'}
@@ -222,17 +230,32 @@ export function PlacePicker({ open, title, near, onClose, onSelect }) {
             )}
             {results ? (
               <>
-                {searching && <Typography sx={{ color: 'text.secondary', p: 2 }}>Searching…</Typography>}
-                {!searching && results.length === 0 && (
-                  <Typography sx={{ color: 'text.secondary', p: 2 }}>No match for “{q}”. Try another spelling, or choose the spot on the map.</Typography>
+                {results.length === 0 && (
+                  <Typography sx={{ color: 'text.secondary', p: 2 }}>No match for “{term}”. Try another spelling, or choose the spot on the map.</Typography>
                 )}
                 {results.map((p) => (
                   <Row key={`${p.lat},${p.lng}`} p={p} />
                 ))}
               </>
+            ) : term ? (
+              <>
+                {term.length < 3 ? (
+                  <Typography sx={{ color: 'text.secondary', p: 2 }}>Type 3 letters or more, then search.</Typography>
+                ) : (
+                  <ListItemButton onClick={search} disabled={searching} sx={{ py: 1, gap: 1.5 }}>
+                    <SearchRounded sx={{ color: colors.primaryDark }} />
+                    <ListItemText
+                      primary={searching ? 'Searching…' : `Search for “${term}”`}
+                      slotProps={{ primary: { sx: { fontWeight: 600, color: colors.primaryDark }, noWrap: true } }}
+                    />
+                  </ListItemButton>
+                )}
+                {known.map((p) => (
+                  <Row key={`k${p.lat},${p.lng}`} p={p} />
+                ))}
+              </>
             ) : (
               <>
-                {q.trim().length > 0 && q.trim().length < 3 && <Typography sx={{ color: 'text.secondary', p: 2 }}>Keep typing…</Typography>}
                 {suggestions?.recent?.length > 0 && (
                   <li>
                     <ul style={{ padding: 0 }}>

@@ -61,3 +61,25 @@ const byId = new Map(PLACES.map((p) => [p.id, p]));
 export function placeById(id) {
   return byId.get(id) ?? null;
 }
+
+/**
+ * Places from a list already on the phone (recent and popular) that hold every
+ * typed word. Used while typing, so the map search runs only on Enter:
+ * OpenStreetMap's Nominatim does not allow search-as-you-type.
+ */
+export function matchPlaces(text, places, limit = 8) {
+  const words = String(text ?? '').toLocaleLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  const seen = new Set();
+  const out = [];
+  for (const p of places ?? []) {
+    const key = `${p.lat},${p.lng}`;
+    if (seen.has(key)) continue;
+    const hay = `${p.name} ${p.detail ?? ''} ${p.area ?? ''} ${p.region ?? ''}`.toLocaleLowerCase();
+    if (!words.every((w) => hay.includes(w))) continue;
+    seen.add(key);
+    out.push(p);
+    if (out.length === limit) break;
+  }
+  return out;
+}

@@ -3,6 +3,20 @@ import assert from 'node:assert/strict';
 import { DEFAULT_PRICING, TEMPS, driverPay, priceFor, validatePricing } from '../src/pricing.js';
 import { formatEGP, formatTemp, isValidPhone, normalizePhone, normalizePlate } from '../src/format.js';
 import { cumulative, locateOnPath, restOfPath, simplifyPath, slicePath } from '../src/geo.js';
+import { matchPlaces } from '../src/places.js';
+
+test('typing filters the places already on the phone, with no map search', () => {
+  const places = [
+    { name: 'Nasr City', detail: 'Cairo', lat: 1, lng: 1 },
+    { name: 'Obour Market', detail: 'Obour City, Cairo', lat: 2, lng: 2 },
+    { name: 'Tanta', detail: 'Gharbia, Delta', lat: 3, lng: 3 },
+    { name: 'Nasr City', detail: 'Cairo', lat: 1, lng: 1 },
+  ];
+  assert.deepEqual(matchPlaces('nasr', places).map((p) => p.name), ['Nasr City']);
+  assert.deepEqual(matchPlaces('City  CAIRO', places).map((p) => p.name), ['Nasr City', 'Obour Market']);
+  assert.deepEqual(matchPlaces('  ', places), []);
+  assert.deepEqual(matchPlaces('aswan', places), []);
+});
 
 test('fares add the temperature extra and respect the minimum', () => {
   const p = priceFor(100, 'chilled', DEFAULT_PRICING);
