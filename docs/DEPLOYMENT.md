@@ -114,7 +114,7 @@ It clears today's counts for that number and writes an audit entry. They can ask
 - the public OpenStreetMap geocoder is used without `GEOCODER_EMAIL`,
 - `ADMIN_MFA` is set to anything but `required`.
 
-It also refuses to start outside production when `PUBLIC_URL` is an `https://` address, so a live server cannot run with development settings by mistake.
+In any mode it also refuses an `APP_SECRET` shorter than 32 characters, an `ADMIN_MFA` other than `required` or `optional`, an unknown `SMS_PROVIDER`, `SMS_PROVIDER=twilio` with incomplete credentials, and a database made by a newer release (see Updating). Outside production it refuses a `PUBLIC_URL` that is an `https://` address, so a live server cannot run with development settings by mistake.
 
 ## Updating
 
@@ -122,7 +122,7 @@ It also refuses to start outside production when `PUBLIC_URL` is an `https://` a
 cd /opt/frostride && sudo -u frostride git pull && sudo -u frostride npm ci && sudo -u frostride npm run build && sudo systemctl restart frostride
 ```
 
-Database migrations run by themselves at start. Take a backup first.
+Database migrations run by themselves at start. Take a backup first. A release does not run on a database that a newer release has upgraded: going back to the older code after an upgrade, the server refuses to start and says so. Then run the newer release again, or restore the backup taken before the upgrade ([RELEASING.md](RELEASING.md)).
 
 ## Backups
 
@@ -161,7 +161,7 @@ Restore, and test this once a month on a copy:
 ## Monitoring
 
 - Uptime check on `GET /api/health`.
-- `journalctl -u frostride` for errors (5xx are logged with stack traces; SMS and map failures are logged as warnings).
+- `journalctl -u frostride` for errors. Only unexpected faults are logged with a stack trace; expected refusals such as `sms_failed`, `geo_busy` or `busy` get one line. Each 5xx line starts with `[ref]`, the reference the answer carries in `X-Request-Id` and `error.ref`. After an unexpected fault the error message asks the user to give that Ref to Frostride, so `journalctl -u frostride | grep REF` finds what happened. Failed trip texts and map lookups are logged as warnings.
 - Watch disk space in `DATA_DIR` (photos grow with trips: roughly 100 KB per delivered trip).
 - `Sign-in texts paused for new numbers` in the log means the platform-wide SMS ceiling was reached. New numbers get no text until the hour or day rolls over. Look at Twilio's message log for unusual number ranges before raising `SMS_CODES_PER_HOUR`.
 - `Many sign-in texts to existing accounts` means someone may be guessing codes or running up the bill with known numbers. Those texts are never paused; each number is capped at 10 codes and 10 wrong tries a day.
