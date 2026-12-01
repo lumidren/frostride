@@ -6,35 +6,23 @@ Frostride is one Node.js server and four web apps. The server holds all data and
 
 ```mermaid
 flowchart LR
-  subgraph People
-    S[Shipper phone<br/>shipper app, PWA]
-    D[Driver phone<br/>driver app, PWA]
-    A[Frostride team<br/>admin panel]
-    R[Cargo receiver<br/>tracking link]
-    V[Visitors<br/>brand site]
-  end
-  SENSOR[Reefer temperature sensor<br/>optional]
+  C["People and devices<br/>shipper app, driver app with GPS,<br/>admin panel, tracking link,<br/>brand site, truck sensor"]
+  P["HTTPS proxy<br/>Caddy or load balancer"]
+  N["Frostride server<br/>Node.js: API, live events,<br/>dispatch, the four apps"]
+  DB[("SQLite database<br/>DATA_DIR")]
+  F[("Uploaded photos<br/>DATA_DIR/uploads")]
+  TW["Twilio<br/>SMS"]
+  NOM["Nominatim<br/>address search"]
+  OSRM["OSRM<br/>road routes"]
+  TILES["Map tile server"]
 
-  subgraph Host[Server or container]
-    P[Caddy / load balancer<br/>HTTPS]
-    N[Node.js server<br/>API, live events, static apps]
-    DB[(SQLite database<br/>DATA_DIR/frostride.db)]
-    F[(Uploaded photos<br/>DATA_DIR/uploads)]
-  end
-
-  TW[Twilio<br/>SMS]
-  NOM[Nominatim API<br/>address search]
-  OSRM[OSRM API<br/>road routes]
-  TILES[Map tile server]
-
-  S & D & A & R & V -->|HTTPS| P --> N
-  SENSOR -->|POST /api/telemetry| P
+  C -->|HTTPS| P --> N
   N --> DB
   N --> F
-  N -->|sign-in codes, trip texts| TW
-  N -->|search, reverse| NOM
-  N -->|routes, distance, time| OSRM
-  S & D & A & R -.->|map images| TILES
+  N -->|codes, trip texts| TW
+  N -->|search| NOM
+  N -->|routes, times| OSRM
+  C -.->|map images| TILES
 ```
 
 | Part | Path | What it does |

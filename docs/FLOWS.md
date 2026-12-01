@@ -4,24 +4,19 @@
 
 ```mermaid
 stateDiagram-v2
-  [*] --> scheduled: booked for later
-  [*] --> searching: booked for now
-  scheduled --> searching: 90 min before pickup
-  searching --> accepted: a driver accepts (first wins)
-  searching --> expired: nobody accepts in 10 min
-  accepted --> at_pickup: driver taps Arrived (within 3 km)
-  at_pickup --> on_road: Loaded, with photo and temperature
-  on_road --> delivered: Delivered, with photo, temperature and cash if any
-  accepted --> searching: driver drops the trip
-  at_pickup --> searching: driver drops the trip
-  scheduled --> cancelled: shipper or team
-  searching --> cancelled: shipper or team
-  accepted --> cancelled: shipper or team
-  at_pickup --> cancelled: shipper or team
-  on_road --> cancelled: team only
-  delivered --> [*]
-  cancelled --> [*]
-  expired --> [*]
+  state "Open trip" as Open {
+    [*] --> scheduled: booked for later
+    [*] --> searching: booked for now
+    scheduled --> searching: 90 min before pickup
+    searching --> accepted: first driver to accept
+    accepted --> at_pickup: Arrived, within 3 km
+    at_pickup --> on_road: Loaded, photo and temperature
+    accepted --> searching: driver drops it
+    at_pickup --> searching: driver drops it
+  }
+  on_road --> delivered: Delivered, photo, temperature, cash
+  searching --> expired: no driver in 10 min
+  Open --> cancelled: shipper until loaded, team any time
 ```
 
 ## Booking to delivery
