@@ -1,0 +1,252 @@
+// SQLite storage using Node's built-in driver. One file in DATA_DIR.
+
+import { DatabaseSync } from 'node:sqlite';
+import { mkdirSync } from 'node:fs';
+import path from 'node:path';
+
+const MIGRATIONS = [
+  `
+  CREATE TABLE users (
+    id TEXT PRIMARY KEY,
+    role TEXT NOT NULL CHECK (role IN ('shipper', 'driver', 'admin')),
+    phone TEXT,
+    email TEXT,
+    name TEXT NOT NULL,
+    password_hash TEXT,
+    disabled INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL
+  );
+  CREATE UNIQUE INDEX users_role_phone ON users (role, phone) WHERE phone IS NOT NULL;
+  CREATE UNIQUE INDEX users_email ON users (email) WHERE email IS NOT NULL;
+
+  CREATE TABLE shippers (
+    user_id TEXT PRIMARY KEY REFERENCES users (id),
+    address_label TEXT,
+    address_detail TEXT,
+    address_lat REAL,
+    address_lng REAL,
+    invoice_enabled INTEGER NOT NULL DEFAULT 0
+  );
+
+  CREATE TABLE drivers (
+    user_id TEXT PRIMARY KEY REFERENCES users (id),
+    plate TEXT NOT NULL UNIQUE,
+    capacity INTEGER NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('pending', 'approved', 'rejected', 'suspended')),
+    review_note TEXT,
+    reviewed_at INTEGER,
+    reviewed_by TEXT,
+    online INTEGER NOT NULL DEFAULT 0,
+    last_lat REAL,
+    last_lng REAL,
+    last_heading REAL,
+    last_speed REAL,
+    last_accuracy REAL,
+    last_seen INTEGER,
+    sensor_key_hash TEXT UNIQUE
+  );
+
+  CREATE TABLE files (
+    id TEXT PRIMARY KEY,
+    owner_id TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    mime TEXT NOT NULL,
+    size INTEGER NOT NULL,
+    path TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  );
+
+  CREATE TABLE driver_documents (
+    driver_id TEXT NOT NULL REFERENCES users (id),
+    kind TEXT NOT NULL,
+    file_id TEXT NOT NULL REFERENCES files (id),
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (driver_id, kind)
+  );
+
+  CREATE TABLE otp_codes (
+    role TEXT NOT NULL,
+    phone TEXT NOT NULL,
+    code_hash TEXT NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    expires_at INTEGER NOT NULL,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (role, phone)
+  );
+
+  CREATE TABLE sessions (
+    token_hash TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users (id),
+    role TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL,
+    last_used_at INTEGER NOT NULL,
+    user_agent TEXT
+  );
+  CREATE INDEX sessions_user ON sessions (user_id);
+
+  CREATE TABLE settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL,
+    updated_at INTEGER NOT NULL,
+    updated_by TEXT
+  );
+
+  CREATE TABLE trips (
+    id TEXT PRIMARY KEY,
+    ref TEXT NOT NULL UNIQUE,
+    shipper_id TEXT NOT NULL REFERENCES users (id),
+    driver_id TEXT REFERENCES users (id),
+    status TEXT NOT NULL,
+    pickup_label TEXT NOT NULL,
+    pickup_detail TEXT,
+    pickup_lat REAL NOT NULL,
+    pickup_lng REAL NOT NULL,
+    dropoff_label TEXT NOT NULL,
+    dropoff_detail TEXT,
+    dropoff_lat REAL NOT NULL,
+    dropoff_lng REAL NOT NULL,
+    cargo TEXT NOT NULL,
+    pallets INTEGER NOT NULL,
+    temp TEXT NOT NULL,
+    notes TEXT,
+    route_json TEXT NOT NULL,
+    distance_km REAL NOT NULL,
+    duration_min REAL NOT NULL,
+    approach_json TEXT,
+    price_base INTEGER NOT NULL,
+    price_extra INTEGER NOT NULL,
+    price_total INTEGER NOT NULL,
+    minimum_applied INTEGER NOT NULL DEFAULT 0,
+    driver_pay INTEGER NOT NULL,
+    payment_method TEXT NOT NULL CHECK (payment_method IN ('cash', 'invoice')),
+    scheduled INTEGER NOT NULL DEFAULT 0,
+    pickup_at INTEGER NOT NULL,
+    search_started_at INTEGER,
+    created_at INTEGER NOT NULL,
+    accepted_at INTEGER,
+    arrived_at INTEGER,
+    loaded_at INTEGER,
+    delivered_at INTEGER,
+    cancelled_at INTEGER,
+    cancelled_by TEXT,
+    expired_at INTEGER,
+    pickup_photo TEXT,
+    delivery_photo TEXT,
+    pickup_temp REAL,
+    delivery_temp REAL,
+    cash_collected INTEGER NOT NULL DEFAULT 0,
+    invoice_paid_at INTEGER,
+    share_token TEXT NOT NULL UNIQUE,
+    last_alert_at INTEGER
+  );
+  CREATE INDEX trips_shipper ON trips (shipper_id, created_at);
+  CREATE INDEX trips_driver ON trips (driver_id, created_at);
+  CREATE INDEX trips_status ON trips (status);
+
+  CREATE TABLE trip_offers (
+    trip_id TEXT NOT NULL REFERENCES trips (id),
+    driver_id TEXT NOT NULL REFERENCES users (id),
+    offered_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL,
+    response TEXT,
+    PRIMARY KEY (trip_id, driver_id)
+  );
+  CREATE INDEX trip_offers_driver ON trip_offers (driver_id, expires_at);
+
+  CREATE TABLE temp_readings (
+    trip_id TEXT NOT NULL REFERENCES trips (id),
+    at INTEGER NOT NULL,
+    value REAL NOT NULL,
+    source TEXT NOT NULL CHECK (source IN ('sensor', 'driver'))
+  );
+  CREATE INDEX temp_readings_trip ON temp_readings (trip_id, at);
+
+  CREATE TABLE trip_track (
+    trip_id TEXT NOT NULL REFERENCES trips (id),
+    at INTEGER NOT NULL,
+    lat REAL NOT NULL,
+    lng REAL NOT NULL
+  );
+  CREATE INDEX trip_track_trip ON trip_track (trip_id, at);
+
+  CREATE TABLE payouts (
+    driver_id TEXT NOT NULL REFERENCES users (id),
+    week_start INTEGER NOT NULL,
+    amount INTEGER NOT NULL,
+    paid_at INTEGER NOT NULL,
+    paid_by TEXT NOT NULL,
+    PRIMARY KEY (driver_id, week_start)
+  );
+
+  CREATE TABLE audit_log (
+    at INTEGER NOT NULL,
+    actor_id TEXT,
+    action TEXT NOT NULL,
+    target TEXT,
+    data TEXT
+  );
+
+  CREATE TABLE geo_cache (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  );
+  `,
+];
+
+export function openDatabase(dataDir, file = 'frostride.db') {
+  let location = ':memory:';
+  if (dataDir !== ':memory:') {
+    mkdirSync(dataDir, { recursive: true });
+    location = path.join(dataDir, file);
+  }
+  const db = new DatabaseSync(location);
+  db.exec('PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
+  if (location !== ':memory:') db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;');
+
+  db.exec('CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL)');
+  const row = db.prepare('SELECT version FROM schema_version').get();
+  let version = row ? row.version : 0;
+  if (!row) db.prepare('INSERT INTO schema_version (version) VALUES (0)').run();
+  for (; version < MIGRATIONS.length; version++) {
+    db.exec('BEGIN');
+    try {
+      db.exec(MIGRATIONS[version]);
+      db.prepare('UPDATE schema_version SET version = ?').run(version + 1);
+      db.exec('COMMIT');
+    } catch (err) {
+      db.exec('ROLLBACK');
+      throw err;
+    }
+  }
+
+  const cache = new Map();
+  const stmt = (sql) => {
+    let s = cache.get(sql);
+    if (!s) {
+      s = db.prepare(sql);
+      cache.set(sql, s);
+    }
+    return s;
+  };
+
+  return {
+    raw: db,
+    one: (sql, ...args) => stmt(sql).get(...args) ?? null,
+    all: (sql, ...args) => stmt(sql).all(...args),
+    run: (sql, ...args) => stmt(sql).run(...args),
+    tx(fn) {
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        const out = fn();
+        db.exec('COMMIT');
+        return out;
+      } catch (err) {
+        db.exec('ROLLBACK');
+        throw err;
+      }
+    },
+    close: () => db.close(),
+  };
+}

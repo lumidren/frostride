@@ -1,0 +1,23 @@
+{
+  "name": "@frostride/server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Frostride API, live updates and static hosting for every app.",
+  "main": "src/main.js",
+  "bin": {
+    "frostride-admin": "bin/create-admin.js"
+  },
+  "scripts": {
+    "dev": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env --watch-path=src --watch-path=../../packages/data/src src/main.js",
+    "start": "node --disable-warning=ExperimentalWarning src/main.js",
+    "admin:create": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env bin/create-admin.js",
+    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js"
+  },
+  "dependencies": {
+    "@frostride/data": "*"
+  },
+  "engines": {
+    "node": ">=22.13"
+  }
+}
