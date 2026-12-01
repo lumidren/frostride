@@ -1,0 +1,19 @@
+{
+  "name": "@frostride/data",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Demo data, live trip simulation and the fake API the Frostride apps call.",
+  "exports": {
+    ".": "./src/index.js",
+    "./react": "./src/react.js",
+    "./vite-relay": "./vite-relay.js"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "roads": "node scripts/fetch-roads.mjs"
+  },
+  "peerDependencies": {
+    "react": ">=19"
+  }
+}
