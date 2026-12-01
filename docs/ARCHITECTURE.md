@@ -69,11 +69,13 @@ Each signed-in app keeps one server-sent events stream open (`GET /api/<role>/ev
 | `drivers`, `shippers` | admins | Lists changed |
 | `pricing` | everyone | Prices changed |
 
-On a notice the app reloads what it shows through the normal, permission-checked API. A dropped stream reconnects by itself and triggers a full reload, and screens also poll slowly as a fallback.
+On a notice the app reloads what it shows through the normal, permission-checked API. Each screen listens only to the notices it needs (a trip list ignores truck movements) and reloads at most once a second, so a burst of notices costs one reload. Every action (accept, arrive, approve...) also reloads its own screen at once.
+
+The server sends a `ping` every 25 seconds. The app opens a new stream when the old one closes with an error, or when it has been silent for 70 seconds (a connection dropped quietly by a proxy or a mobile network), waiting 1, 2, 4... up to 30 seconds between tries. Each new stream triggers a full reload, so nothing missed while disconnected stays missing. Screens also poll slowly as a fallback.
 
 ## Location and temperature
 
-- **Truck position** comes from the driver's phone (`navigator.geolocation`), sent every 10 s or every 100 m while the driver is online or on a trip. Browsers only share location while the app is open on screen, so the driver app holds a screen wake lock. The last position is on the driver row; positions during a trip are kept in `trip_track`.
+- **Truck position** comes from the driver's phone (`navigator.geolocation`), sent every 10 s or every 100 m while the driver is online or on a trip. Browsers only share location while the app is open on screen, so the driver app holds a screen wake lock. The last position is on the driver row; positions during a trip are kept in `trip_track`. A position that implies more than 200 km/h since the last one (plus 5 km for a rough first fix) is refused, so a phone cannot jump to the drop-off. Arrived, Loaded and Delivered need the truck within 3 km and a position from the last 5 minutes.
 - **ETA** is the remaining distance along the road route at the route's average speed (OSRM), or along the drive-to-pickup route before loading.
 - **Temperature** comes from two sources: the driver types the cooling unit's reading at loading and at delivery (always), and an optional sensor posts readings with its own key. Only sensor readings are shown as live. Readings outside the range text the shipper (at most every 30 minutes per trip).
 
@@ -83,7 +85,9 @@ Every 3 seconds the server:
 
 1. Moves scheduled trips into search 90 minutes before pickup.
 2. Ends searches older than 10 minutes as *expired* and texts the shipper.
-3. For each searching trip with no open offer, offers it to the nearest 5 eligible drivers (approved, online with a position in the last 2 minutes, free, truck big enough, within 80 km, not declined). Each offer lasts 20 seconds.
+3. For each searching trip with no open offer, offers it to the nearest 5 eligible drivers (approved, online with a position in the last 2 minutes, free, truck big enough, within 80 km, has not answered this load, not offered it in the last minute). Each offer lasts 20 seconds.
+
+A load for now gives up after 10 minutes; a load booked for later keeps searching until its pickup time. When a driver drops a load, it is offered again, including to the drivers who saw it first.
 
 The first driver to accept wins: acceptance is a single conditional database update, so two drivers can never both get the trip. All these numbers are settings (see `.env.example`).
 
