@@ -503,7 +503,10 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
         tripChanged(t);
       }
       for (const t of db.all("SELECT * FROM trips WHERE status = 'searching'")) {
-        if (now - t.search_started_at > D.timeoutMin * MIN) {
+        // A load for now gives up after the timeout. A load booked for later keeps
+        // looking until its pickup time (or the timeout, if dropped close to it).
+        const giveUp = t.search_started_at + D.timeoutMin * MIN;
+        if (now > (t.scheduled ? Math.max(t.pickup_at, giveUp) : giveUp)) {
           db.run("UPDATE trips SET status = 'expired', expired_at = ? WHERE id = ? AND status = 'searching'", now, t.id);
           db.run("UPDATE trip_offers SET response = 'closed' WHERE trip_id = ? AND response IS NULL", t.id);
           tripChanged(t);

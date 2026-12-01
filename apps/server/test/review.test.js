@@ -226,6 +226,18 @@ test('F1: a booking is refused when the price shown is not the price charged', a
 
 // ---------------------------------------------------------------- system design
 
+test('D4: a load booked for later keeps looking for a truck until its pickup time', async () => {
+  const s = await signUpShipper('01001114601');
+  const { data } = await book(s, { pickupAt: Date.now() + 60 * 60_000 });
+  assert.equal(data.trip.status, 'searching', 'within 90 minutes of pickup it searches at once');
+  app.db.run('UPDATE trips SET search_started_at = ? WHERE id = ?', Date.now() - 15 * 60_000, data.trip.id);
+  app.service.dispatch();
+  assert.equal((await s.call('GET', `/api/shipper/trips/${data.trip.id}`)).data.trip.status, 'searching', 'still 45 minutes before pickup');
+  app.db.run('UPDATE trips SET pickup_at = ? WHERE id = ?', Date.now() - 60_000, data.trip.id);
+  app.service.dispatch();
+  assert.equal((await s.call('GET', `/api/shipper/trips/${data.trip.id}`)).data.trip.status, 'expired', 'expired once the pickup time passed');
+});
+
 test('D8: a text that fails to send does not count against the limits', async () => {
   const send = app.sms.send;
   app.sms.send = async () => {
