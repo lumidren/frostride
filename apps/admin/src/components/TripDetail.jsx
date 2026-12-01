@@ -1,7 +1,9 @@
-import { Box, Divider, IconButton, Typography } from '@mui/material';
+import { useState } from 'react';
+import { Alert, Box, Button, Divider, IconButton, Typography } from '@mui/material';
 import CloseRounded from '@mui/icons-material/CloseRounded';
-import { Glass, InfoRow, SectionLabel, StatusChip, TempReading, colors } from '@frostride/ui';
-import { cargoLabel, formatDayTime, formatEGP, formatPhone, formatRange, formatTemp } from '@frostride/data';
+import { ConfirmDialog, Glass, InfoRow, SectionLabel, StatusChip, TempReading, colors } from '@frostride/ui';
+import { api, cargoLabel, formatDate, formatDayTime, formatEGP, formatPhone, formatRange, formatTemp } from '@frostride/data';
+import { useAction } from '@frostride/data/react';
 
 export function tone(status) {
   if (status === 'accepted' || status === 'at_pickup' || status === 'on_road') return 'live';
@@ -25,10 +27,17 @@ function Step({ label, at }) {
 
 /** Everything about one trip, as a glass card over the map. */
 export function TripDetail({ trip, onClose }) {
+  const [asking, setAsking] = useState(false);
+  const cancel = useAction(() => api.cancelTrip(trip.id));
   const T = trip.tempPreset;
   const s = trip.tempSummary;
   const t = trip.times;
   const share = trip.price.total - trip.pay;
+  const open = ['scheduled', 'searching', 'accepted', 'at_pickup', 'on_road'].includes(trip.status);
+  const closedText = {
+    cancelled: `Cancelled ${formatDayTime(trip.cancelledAt)} by the ${trip.cancelledBy === 'admin' ? 'Frostride team' : 'shipper'}. No charge.`,
+    expired: `No driver took it. Search ended ${formatDayTime(trip.expiredAt)}.`,
+  }[trip.status];
 
   return (
     <Glass
@@ -53,13 +62,18 @@ export function TripDetail({ trip, onClose }) {
             {trip.pickup.name} to {trip.dropoff.name}
           </Typography>
           <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-            {trip.distanceKm} km · booked {formatDayTime(trip.createdAt)}
+            {Math.round(trip.distanceKm)} km · booked {formatDayTime(trip.createdAt)}
             {trip.scheduled ? ` · pickup ${formatDayTime(trip.pickupAt)}` : ''}
           </Typography>
+          {trip.notes && (
+            <Typography variant="body2" sx={{ mt: 0.5 }}>
+              Note: {trip.notes}
+            </Typography>
+          )}
         </Box>
 
-        {trip.status === 'cancelled' ? (
-          <Typography variant="body2">Cancelled {formatDayTime(trip.cancelledAt)}. The shipper was not charged.</Typography>
+        {closedText ? (
+          <Typography variant="body2">{closedText}</Typography>
         ) : (
           <Box>
             <SectionLabel>Progress</SectionLabel>
@@ -67,19 +81,26 @@ export function TripDetail({ trip, onClose }) {
             <Step label="At pickup" at={t.arrivedAt} />
             <Step label="Loaded, on the road" at={t.loadedAt} />
             <Step label="Delivered" at={t.deliveredAt} />
+            {trip.live && !trip.position && (
+              <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                No location from the driver's phone in the last 10 minutes.
+              </Typography>
+            )}
           </Box>
         )}
 
-        {trip.live && (
-          <TempReading value={formatTemp(trip.temperature)} rangeLabel={formatRange(T.min, T.max)} ok={trip.tempOk} label={trip.status === 'on_road' ? 'Cargo temperature' : 'Box temperature'} />
+        {trip.live && trip.temperature != null && (
+          <TempReading value={formatTemp(trip.temperature)} rangeLabel={formatRange(T.min, T.max)} ok={trip.tempOk} label="Sensor temperature" />
         )}
-        {!trip.live && s && (
-          <Box sx={{ px: 1.5, py: 1.25, borderRadius: '12px', bgcolor: s.inRange ? colors.ice : colors.dangerSoft }}>
-            <Typography variant="body2" sx={{ fontWeight: 600, color: s.inRange ? colors.primaryDark : colors.danger }}>
-              {s.inRange ? 'Temperature stayed in range' : `Out of range for ${s.outMinutes} min`}
+        {(s || trip.readings?.pickup != null) && (
+          <Box sx={{ px: 1.5, py: 1.25, borderRadius: '12px', bgcolor: !s || s.inRange ? colors.ice : colors.dangerSoft }}>
+            <Typography variant="body2" sx={{ fontWeight: 600, color: !s || s.inRange ? colors.primaryDark : colors.danger }}>
+              {!s || s.inRange ? 'Temperature in range' : `Out of range for about ${s.outMinutes} min`}
             </Typography>
             <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-              {formatTemp(s.min)} to {formatTemp(s.max)} on the road. Allowed {formatRange(T.min, T.max)}.
+              {s ? `${s.readings} readings, ${formatTemp(s.min)} to ${formatTemp(s.max)}. ` : ''}
+              Loading {formatTemp(trip.readings?.pickup)}
+              {trip.readings?.delivery != null ? `, delivery ${formatTemp(trip.readings.delivery)}` : ''}. Allowed {formatRange(T.min, T.max)}.
             </Typography>
           </Box>
         )}
@@ -104,6 +125,18 @@ export function TripDetail({ trip, onClose }) {
           <InfoRow label="Fare" value={formatEGP(trip.price.total)} strong />
           <InfoRow label="Driver pay" value={formatEGP(trip.pay)} />
           <InfoRow label="Frostride" value={formatEGP(share)} />
+          <InfoRow
+            label="Payment"
+            value={
+              trip.paymentMethod === 'cash'
+                ? trip.cashCollected
+                  ? 'Cash, collected by driver'
+                  : 'Cash on delivery'
+                : trip.invoicePaidAt
+                  ? `Invoice, paid ${formatDate(trip.invoicePaidAt)}`
+                  : 'Invoice, unpaid'
+            }
+          />
         </Box>
 
         {(trip.photos?.pickup || trip.photos?.delivery) && (
@@ -128,7 +161,30 @@ export function TripDetail({ trip, onClose }) {
             </Box>
           </Box>
         )}
+
+        {cancel.error && <Alert severity="error">{cancel.error.message}</Alert>}
+        {open && (
+          <Button variant="outlined" onClick={() => setAsking(true)} disabled={cancel.pending}>
+            Cancel this trip
+          </Button>
+        )}
       </Box>
+      <ConfirmDialog
+        open={asking}
+        title={`Cancel ${trip.ref}?`}
+        confirmLabel="Cancel trip"
+        cancelLabel="Keep it"
+        busy={cancel.pending}
+        onConfirm={() =>
+          cancel
+            .run()
+            .catch(() => {})
+            .finally(() => setAsking(false))
+        }
+        onClose={() => setAsking(false)}
+      >
+        The shipper gets a text and is not charged. {trip.status === 'on_road' ? 'The cargo is already on board: agree with the driver where it goes first.' : ''}
+      </ConfirmDialog>
     </Glass>
   );
 }

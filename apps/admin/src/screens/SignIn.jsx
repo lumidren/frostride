@@ -42,11 +42,6 @@ export function SignIn() {
         <Button type="submit" variant="contained" size="large" disabled={busy}>
           {busy ? 'Signing in…' : 'Sign in'}
         </Button>
-        {api.demo && (
-          <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-            Demo build: any email and a password of 6 or more characters work.
-          </Typography>
-        )}
       </Box>
     </Box>
   );

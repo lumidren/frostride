@@ -2,9 +2,9 @@ import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Box, ButtonBase, Typography } from '@mui/material';
 import { EmptyState, StatusChip, colors } from '@frostride/ui';
-import { FitBounds, MapView, TripLayers, TruckMarker } from '@frostride/ui/map';
+import { FitBounds, MapView, RouteLine, TripLayers, TruckMarker } from '@frostride/ui/map';
 import { PLACES, api, formatDayTime, formatEGP } from '@frostride/data';
-import { useNow, useQuery } from '@frostride/data/react';
+import { useQuery } from '@frostride/data/react';
 import { Header, matches } from '../components/Header.jsx';
 import { TripDetail, tone } from '../components/TripDetail.jsx';
 
@@ -18,14 +18,14 @@ function group(t) {
 
 function when(t) {
   if (t.status === 'scheduled') return t.pickupAt;
-  return t.times?.deliveredAt ?? t.cancelledAt ?? t.createdAt;
+  return t.times?.deliveredAt ?? t.cancelledAt ?? t.expiredAt ?? t.createdAt;
 }
 
 export function Trips() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const now = useNow(2000);
-  const { data: trips } = useQuery(() => api.trips(), [now]);
+  const { data: trips } = useQuery(() => api.trips(), [], { refreshMs: 30_000 });
+  const { data: detail } = useQuery(() => (id ? api.trip(id) : Promise.resolve(null)), [id], { refreshMs: 15_000 });
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('live');
 
@@ -38,7 +38,7 @@ export function Trips() {
   const list = all
     .filter((t) => group(t) === filter)
     .filter((t) => matches(search, t.ref, t.pickup.name, t.dropoff.name, t.shipper?.name, t.driver?.name, t.driver?.plate));
-  const selected = id ? all.find((t) => t.id === id) : null;
+  const selected = id ? (detail?.id === id ? detail : all.find((t) => t.id === id)) : null;
   const live = all.filter((t) => t.live && t.position);
 
   return (
@@ -111,6 +111,7 @@ export function Trips() {
                 onClick={() => navigate(`/trips/${t.id}`)}
               />
             ))}
+          {selected?.track?.length > 1 && <RouteLine points={selected.track} variant="approach" />}
           {selected ? (
             <TripLayers trip={selected} padding={{ top: 48, right: 470, bottom: 48, left: 48 }} />
           ) : (
