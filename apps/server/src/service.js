@@ -495,13 +495,16 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
            AND NOT EXISTS (SELECT 1 FROM trips x WHERE x.driver_id = u.id AND x.status IN ('accepted', 'at_pickup', 'on_road'))
            AND NOT EXISTS (SELECT 1 FROM trip_offers o WHERE o.trip_id = ? AND o.driver_id = u.id
                            AND (o.response IS NOT NULL OR o.expires_at > ? OR o.offered_at > ?))
-           AND NOT EXISTS (SELECT 1 FROM trip_offers o WHERE o.driver_id = u.id AND o.response IS NULL AND o.expires_at > ?)`,
+           AND NOT EXISTS (SELECT 1 FROM trip_offers o WHERE o.driver_id = u.id AND o.response IS NULL AND o.expires_at > ?)
+           -- Never the shipper's own number: one person must not book and carry the same load.
+           AND u.phone IS NOT (SELECT phone FROM users WHERE id = ?)`,
         now - 2 * MIN,
         t.pallets,
         t.id,
         now,
         now - 60_000,
         now,
+        t.shipper_id,
       )
       .map((d) => ({ ...d, km: haversineKm([d.last_lat, d.last_lng], [t.pickup_lat, t.pickup_lng]) }))
       .filter((d) => d.km <= D.radiusKm)

@@ -258,3 +258,21 @@ test('X2: one driver cannot hold every upload slot and stop other drivers loadin
     for (const drop of drops) drop();
   }
 });
+
+test('M5: a driver is never offered a load booked from their own phone number', async () => {
+  const s = await signUp('shipper', '01066663001');
+  // The same number as an approved, online driver (made directly: the number's
+  // 45-second code limit covers both apps).
+  const { createHash } = await import('node:crypto');
+  const now = Date.now();
+  app.db.run("INSERT INTO users (id, role, phone, name, created_at) VALUES ('m5-driver', 'driver', '01066663001', 'Same Person', ?)", now);
+  app.db.run("INSERT INTO drivers (user_id, plate, capacity, status, online, last_lat, last_lng, last_seen) VALUES ('m5-driver', 'PRE 3001', 24, 'approved', 1, ?, ?, ?)", OBOUR.lat, OBOUR.lng, now);
+  app.db.run("INSERT INTO sessions (token_hash, user_id, role, created_at, expires_at, last_used_at) VALUES (?, 'm5-driver', 'driver', ?, ?, ?)", createHash('sha256').update('m5-token').digest('hex'), now, now + 3_600_000, now);
+  const call = client();
+  const d = { call: (m, u, b, h = {}) => call(m, u, b, { cookie: 'fr_driver=m5-token', ...h }) };
+  const { data } = await book(s);
+  app.service.dispatch();
+  const offer = await d.call('GET', '/api/driver/offer');
+  assert.equal(offer.data.offer, null, 'the same person was offered their own load');
+  assert.equal((await d.call('POST', `/api/driver/trips/${data.trip.id}/accept`)).status, 404);
+});
