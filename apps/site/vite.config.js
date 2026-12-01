@@ -1,3 +1,3 @@
 import { appConfig } from '../../vite.shared.js';
 
-export default appConfig({ relay: false });
+export default appConfig();

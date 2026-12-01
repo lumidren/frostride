@@ -276,14 +276,19 @@ function Contact() {
               Contact
             </SectionTitle>
             <Box sx={{ display: 'grid', gap: 1.5 }}>
-              <Link href={`mailto:${CONTACT.email}`} sx={{ display: 'inline-flex', alignItems: 'center', gap: 1.25, fontSize: '1.125rem' }}>
-                <MailOutlineRounded aria-hidden />
-                {CONTACT.email}
-              </Link>
-              <Link href={CONTACT.phoneHref} sx={{ display: 'inline-flex', alignItems: 'center', gap: 1.25, fontSize: '1.125rem' }}>
-                <CallOutlined aria-hidden />
-                {CONTACT.phone}
-              </Link>
+              {CONTACT.email && (
+                <Link href={`mailto:${CONTACT.email}`} sx={{ display: 'inline-flex', alignItems: 'center', gap: 1.25, fontSize: '1.125rem' }}>
+                  <MailOutlineRounded aria-hidden />
+                  {CONTACT.email}
+                </Link>
+              )}
+              {CONTACT.phone && (
+                <Link href={CONTACT.phoneHref} sx={{ display: 'inline-flex', alignItems: 'center', gap: 1.25, fontSize: '1.125rem' }}>
+                  <CallOutlined aria-hidden />
+                  {CONTACT.phone}
+                </Link>
+              )}
+              {!CONTACT.email && !CONTACT.phone && <Typography sx={{ color: 'text.secondary' }}>Use the apps to book or to sign up as a driver.</Typography>}
             </Box>
           </Box>
           <Box sx={{ bgcolor: colors.ice, borderRadius: '24px', p: { xs: 3, md: 4 } }}>

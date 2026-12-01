@@ -151,7 +151,8 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
   function currentTemp(t) {
     const r = db.one('SELECT at, value, source FROM temp_readings WHERE trip_id = ? ORDER BY at DESC LIMIT 1', t.id);
     if (!r) return null;
-    const fresh = r.source === 'sensor' ? Date.now() - r.at < SENSOR_FRESH : true;
+    // Only a sensor gives a live reading; a driver's reading is shown as a past reading.
+    const fresh = r.source === 'sensor' && Date.now() - r.at < SENSOR_FRESH;
     return { ...r, fresh };
   }
 
@@ -593,7 +594,7 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
     const d = getDriver(user.id);
     const v = view(t, 'driver');
     const pickupKm = d?.last_lat != null ? Math.round(haversineKm([d.last_lat, d.last_lng], [t.pickup_lat, t.pickup_lng]) * 1.3) : null;
-    return { ...v, shipper: { name: v.shipper.name }, expiresAt: o.expires_at, pickupKm };
+    return { ...v, shipper: { name: v.shipper.name }, offeredAt: o.offered_at, expiresAt: o.expires_at, pickupKm };
   }
 
   async function accept(user, id) {
