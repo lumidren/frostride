@@ -126,11 +126,37 @@ Database migrations run by themselves at start. Take a backup first.
 
 ## Backups
 
+A backup holds everything: phone numbers, GPS tracks, licence photos, password hashes and the team's authenticator keys. Keep it encrypted anywhere but the server.
+
+Once, as root:
+
 ```bash
-sudo -u frostride npm run backup -- --to /var/backups/frostride
+install -d -o frostride -g frostride -m 700 /var/backups/frostride   # /var/backups belongs to root
+head -c 32 /dev/urandom | base64 > /root/frostride-backup.key && chmod 600 /root/frostride-backup.key
+# Keep a copy of this key somewhere safe and offline: without it no backup can be read.
 ```
 
-Copies the database consistently while running (`VACUUM INTO`) plus all uploaded photos. Run it nightly from cron, copy the result off the server (object storage), keep at least 14 days, and test a restore: stop the service, put `frostride.db` and `uploads/` back into `DATA_DIR`, start.
+Nightly, from root's crontab:
+
+```bash
+cd /opt/frostride && sudo -u frostride npm run backup -- --to /var/backups/frostride/today \
+  && tar -C /var/backups/frostride -cz today \
+     | gpg --batch --symmetric --cipher-algo AES256 --passphrase-file /root/frostride-backup.key \
+       -o /var/backups/frostride/frostride-$(date +%F).tar.gz.gpg \
+  && rm -rf /var/backups/frostride/today
+# Then copy the .gpg file off the server (object storage) and keep 14 to 30 days.
+```
+
+`npm run backup` copies the database consistently while running (`VACUUM INTO`) plus all uploaded photos.
+
+Restore, and test this once a month on a copy:
+
+1. `systemctl stop frostride`.
+2. Decrypt: `gpg --batch --decrypt --passphrase-file /root/frostride-backup.key frostride-DATE.tar.gz.gpg | tar -xz`.
+3. In `DATA_DIR`, delete `frostride.db-wal` and `frostride.db-shm` if they exist, or old changes are replayed onto the restored file. Then put back `frostride.db` and `uploads/`.
+4. `chown -R frostride: /var/lib/frostride && chmod 600 /var/lib/frostride/frostride.db`.
+5. Keep the same `APP_SECRET` as when the backup was made, or photo links and open sign-in codes stop working.
+6. `systemctl start frostride` and check `/api/health`, a trip and a photo.
 
 ## Monitoring
 
