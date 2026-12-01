@@ -36,7 +36,7 @@ npm install
 npm run dev
 ```
 
-That starts the server (port 8787) and the apps: shipper on http://localhost:5301, driver on 5302, admin on 5303, site on 5304. In development the sign-in codes are printed in the server output instead of being texted. Create a team account for the admin panel:
+That starts the server (port 8787) and the apps: shipper on http://localhost:5301, driver on 5302, admin on 5303, site on 5304. In development the sign-in codes are printed in the server output instead of being texted. Create a team account for the admin panel (it prints a password and a key for an authenticator app; add `--no-mfa` on your own computer to skip the app):
 
 ```bash
 npm run admin:create -- --email you@example.com --name "Your Name"
@@ -45,7 +45,7 @@ npm run admin:create -- --email you@example.com --name "Your Name"
 Tests:
 
 ```bash
-npm test      # shared rules plus end-to-end API tests (sign-in, booking, dispatch, every trip step, permissions)
+npm test      # shared rules, end-to-end API tests (sign-in, booking, dispatch, every trip step, permissions) and a test for every security finding
 ```
 
 ## Put it online
@@ -103,3 +103,5 @@ npm start               # behind HTTPS
 | [API](docs/API.md) | Every endpoint by app, with rules |
 | [Security](docs/SECURITY.md) | Controls, review findings and fixes, what remains |
 | [Deployment](docs/DEPLOYMENT.md) | Accounts, install, settings, backups, monitoring, limits |
+
+Every diagram is also in [`docs/figures`](docs/figures) as PNG and SVG, for slides and printed documents. After changing a diagram, run `npm run figures` and open http://localhost:5310.
