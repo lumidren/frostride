@@ -252,11 +252,15 @@ export function createAuth({ db, config, sms, limiter, log = console }) {
     limiter.check(`login:ip:${ipk}`, 10, 15 * 60_000);
     // Per email and address, so one attacker cannot lock a team member out from elsewhere.
     limiter.check(`login:pair:${email}|${ipk}`, 5, 15 * 60_000);
-    limiter.check(`login:email:${email}`, 30, HOUR);
     const user = db.one("SELECT * FROM users WHERE role = 'admin' AND email = ?", email);
     const passwordOk = await verifyPassword(pass, user?.password_hash ?? DUMMY_HASH);
     if (!user || user.disabled || !passwordOk) throw new HttpError(401, 'bad_login', 'That email and password do not match.');
+    // Authenticator guesses are limited per account, counted only after the right
+    // password. Team passwords are 120-bit random, so wrong passwords from strangers
+    // cannot be used to lock a team member out.
+    limiter.check(`login:mfa:${email}`, 10, HOUR);
     checkTotp(user, code);
+    limiter.reset(`login:mfa:${email}`);
     if (needsRehash(user.password_hash)) db.run('UPDATE users SET password_hash = ? WHERE id = ?', await hashPasswordAsync(pass), user.id);
     limiter.reset(`login:pair:${email}|${ipk}`);
     return user;

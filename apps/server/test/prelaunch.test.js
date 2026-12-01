@@ -170,3 +170,21 @@ test('O4: production refuses a plain http address and cookies without Secure', (
   assert.throws(() => loadConfig({ ...env, PUBLIC_URL: 'http://frostride.example' }), /https/);
   assert.throws(() => loadConfig({ ...env, SECURE_COOKIES: 'off' }), /Secure/);
 });
+
+test('A5: wrong passwords from strangers cannot lock a team member out', async () => {
+  const { hashPassword, newTotpSecret, totpCode, totpStep } = await import('../src/auth.js');
+  const secret = newTotpSecret();
+  app.db.run(
+    "INSERT INTO users (id, role, email, name, password_hash, totp_secret, disabled, created_at) VALUES ('a5-ops', 'admin', 'a5@example.com', 'Ops', ?, ?, 0, ?)",
+    hashPassword('the-real-long-password'),
+    secret,
+    Date.now(),
+  );
+  // 36 wrong passwords from 9 addresses, under each address's own limit.
+  for (let ip = 0; ip < 9; ip++) {
+    const c = client(`203.0.113.${100 + ip}`);
+    for (let i = 0; i < 4; i++) await c('POST', '/api/admin/signin', { email: 'a5@example.com', password: `guess-${ip}-${i}` });
+  }
+  const owner = await client('203.0.113.200')('POST', '/api/admin/signin', { email: 'a5@example.com', password: 'the-real-long-password', code: totpCode(secret, totpStep()) });
+  assert.equal(owner.status, 200, JSON.stringify(owner.data));
+});
