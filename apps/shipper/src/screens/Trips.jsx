@@ -43,7 +43,7 @@ export function TripRow({ trip, onClick }) {
 
 export function Trips() {
   const navigate = useNavigate();
-  const { data: trips } = useQuery(() => api.trips(), []);
+  const { data: trips } = useQuery(() => api.trips(), [], { events: ['trip'] });
   if (!trips) return <Page title="Trips" />;
 
   const now = trips.filter((t) => t.live || t.status === 'searching');

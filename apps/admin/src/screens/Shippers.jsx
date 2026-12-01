@@ -6,7 +6,7 @@ import { useAction, useQuery } from '@frostride/data/react';
 import { Header, matches } from '../components/Header.jsx';
 
 export function Shippers() {
-  const { data: shippers } = useQuery(() => api.shippers(), [], { refreshMs: 60_000 });
+  const { data: shippers } = useQuery(() => api.shippers(), [], { refreshMs: 60_000, events: ['shippers', 'trip'], liveGapMs: 3000 });
   const [search, setSearch] = useState('');
   const [settle, setSettle] = useState(null);
   const [blocking, setBlocking] = useState(null);

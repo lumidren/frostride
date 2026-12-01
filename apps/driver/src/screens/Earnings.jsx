@@ -4,7 +4,7 @@ import { api, formatDate, formatDay, formatDayTime, formatEGP } from '@frostride
 import { useQuery } from '@frostride/data/react';
 
 export function Earnings() {
-  const { data } = useQuery(() => api.earnings(), []);
+  const { data } = useQuery(() => api.earnings(), [], { events: ['trip', 'me'] });
   if (!data) return <Page title="Earnings" />;
   const { total, cashCollected, owed, paidAt, trips, weekStart } = data;
 

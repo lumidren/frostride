@@ -68,7 +68,7 @@ export function Book() {
   const key = (p) => (p ? `${p.lat},${p.lng}` : '');
   // keepData false: when the route changes, the old price disappears until the new one arrives.
   const quote = useQuery(() => (pickup && dropoff ? api.quote({ pickup, dropoff, temp }) : Promise.resolve(null)), [key(pickup), key(dropoff), temp], { live: false, keepData: false });
-  const { data: trips } = useQuery(() => api.trips(), []);
+  const { data: trips } = useQuery(() => api.trips(), [], { events: ['trip'] });
   const active = (trips ?? []).filter((t) => t.live || t.status === 'searching');
   const book = useAction((input) => api.bookLoad(input));
 

@@ -61,10 +61,19 @@ const call = (method, path, body, headers) => {
   return send(method, `/api/${app}${path}`, body, headers);
 };
 
+// The browser retries a dropped stream by itself, but gives up for good after an
+// error reply (a 502 while the server restarts, a 401). Then we open a new one,
+// waiting 1, 2, 4... up to 30 seconds between tries, until signed out.
+let wanted = false;
+let retryTimer = null;
+let retryWait = 1000;
+
 function connect() {
+  wanted = true;
   if (stream || typeof EventSource === 'undefined' || !app) return;
-  stream = new EventSource(`/api/${app}/events`);
-  stream.onmessage = (ev) => {
+  const es = new EventSource(`/api/${app}/events`);
+  stream = es;
+  es.onmessage = (ev) => {
     try {
       emit(JSON.parse(ev.data));
     } catch {
@@ -72,12 +81,60 @@ function connect() {
     }
   };
   // After a dropped connection, reload everything once it is back.
-  stream.onopen = () => emit({ type: 'refresh' });
+  es.onopen = () => {
+    retryWait = 1000;
+    emit({ type: 'refresh' });
+  };
+  es.onerror = () => {
+    if (es.readyState !== 2 || stream !== es) return; // still retrying by itself
+    stream = null;
+    if (!wanted || retryTimer) return;
+    retryTimer = setTimeout(() => {
+      retryTimer = null;
+      if (wanted) connect();
+    }, retryWait);
+    retryWait = Math.min(retryWait * 2, 30_000);
+  };
 }
 
 function disconnect() {
+  wanted = false;
+  clearTimeout(retryTimer);
+  retryTimer = null;
+  retryWait = 1000;
   stream?.close();
   stream = null;
+}
+
+/**
+ * Calls `reload` after live events, for screens. Only the event types in
+ * `types` count (all when null); 'refresh' (stream back, app visible again)
+ * always does. A burst of events gives one reload now and at most one more per
+ * `gapMs`, so a moving truck does not reload a screen dozens of times.
+ */
+function onLive(types, reload, { gapMs = 1000 } = {}) {
+  let timer = null;
+  let last = -Infinity;
+  const run = () => {
+    timer = null;
+    last = Date.now();
+    reload();
+  };
+  const stop = subscribeTo((e) => {
+    if (e.type === 'signed_out') return;
+    if (types && e.type !== 'refresh' && !types.includes(e.type)) return;
+    if (timer) return;
+    timer = setTimeout(run, Math.max(0, last + gapMs - Date.now()));
+  });
+  return () => {
+    clearTimeout(timer);
+    stop();
+  };
+}
+
+function subscribeTo(fn) {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
 }
 
 if (typeof document !== 'undefined') {
@@ -96,10 +153,8 @@ export const api = {
   connect,
   disconnect,
   /** Called on every live event. Returns an unsubscribe function. */
-  subscribe(fn) {
-    listeners.add(fn);
-    return () => listeners.delete(fn);
-  },
+  subscribe: subscribeTo,
+  onLive,
 
   // ---- sign in
   requestCode: (phone) => call('POST', '/code', { phone }),

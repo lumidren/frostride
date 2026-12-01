@@ -24,7 +24,7 @@ function when(t) {
 export function Trips() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { data: trips } = useQuery(() => api.trips(), [], { refreshMs: 30_000 });
+  const { data: trips } = useQuery(() => api.trips(), [], { refreshMs: 30_000, events: ['trip', 'location'], liveGapMs: 5000 });
   const { data: detail } = useQuery(() => (id ? api.trip(id) : Promise.resolve(null)), [id], { refreshMs: 15_000 });
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('live');

@@ -46,7 +46,7 @@ function Field({ label, value, onChange, unit, error, help }) {
 }
 
 export function Pricing() {
-  const { data: pricing } = useQuery(() => api.pricing(), []);
+  const { data: pricing } = useQuery(() => api.pricing(), [], { events: ['pricing'] });
   const [form, setForm] = useState(null);
   const [saved, setSaved] = useState(false);
   const save = useAction((p) => api.updatePricing(p));

@@ -9,8 +9,10 @@ import { api } from './api.js';
  * Keeps showing the last result while reloading, unless `keepData` is false:
  * then a change of `deps` clears it, so an answer for old inputs (a price for
  * the previous route) is never shown as if it were current.
+ * `events` lists the live event types that matter to this screen (all when
+ * left out); reloads are batched to at most one per `liveGapMs`.
  */
-export function useQuery(load, deps = [], { refreshMs = 0, live = true, keepData = true } = {}) {
+export function useQuery(load, deps = [], { refreshMs = 0, live = true, keepData = true, events = null, liveGapMs = 1000 } = {}) {
   const [state, setState] = useState({ data: undefined, error: null, loading: true });
   const [version, setVersion] = useState(0);
   const loadRef = useRef(load);
@@ -22,12 +24,11 @@ export function useQuery(load, deps = [], { refreshMs = 0, live = true, keepData
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
 
+  const eventKey = events ? events.join(',') : '';
   useEffect(() => {
     if (!live) return undefined;
-    return api.subscribe((e) => {
-      if (e.type !== 'signed_out') setVersion((v) => v + 1);
-    });
-  }, [live]);
+    return api.onLive(eventKey ? eventKey.split(',') : null, reload, { gapMs: liveGapMs });
+  }, [live, eventKey, liveGapMs, reload]);
 
   useEffect(() => {
     if (!refreshMs) return undefined;
@@ -101,7 +102,11 @@ export function createSession(app) {
     }, [refresh]);
 
     useEffect(() => {
-      if (!me) return undefined;
+      if (!me) {
+        // Signed out (or the session ended): no live stream, no reconnecting.
+        api.disconnect();
+        return undefined;
+      }
       api.connect();
       return api.subscribe((e) => {
         if (e.type === 'signed_out' || e.type === 'me') refresh();

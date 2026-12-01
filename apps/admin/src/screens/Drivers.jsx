@@ -202,7 +202,7 @@ function DriverDialog({ driverId, onClose, onDone }) {
 export function Drivers() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { data: drivers } = useQuery(() => api.drivers(), [], { refreshMs: 30_000 });
+  const { data: drivers } = useQuery(() => api.drivers(), [], { refreshMs: 30_000, events: ['drivers', 'trip'], liveGapMs: 3000 });
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState(null);
   const [toast, setToast] = useState('');
