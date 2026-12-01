@@ -1,6 +1,7 @@
 # Frostride: one container serving the API and all four apps.
 #   docker build -t frostride --build-arg VITE_CONTACT_EMAIL=hello@example.com .
-#   docker run -p 8787:8787 -v frostride-data:/data --env-file .env frostride
+#   docker run -p 127.0.0.1:8787:8787 -v frostride-data:/data --env-file .env frostride
+# Publish on 127.0.0.1 only and put HTTPS (Caddy) in front; never expose 8787 to the internet.
 
 FROM node:24-slim AS build
 WORKDIR /app

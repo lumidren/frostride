@@ -7,8 +7,18 @@ frostride.example {
 	reverse_proxy 127.0.0.1:8787 {
 		flush_interval -1
 	}
+	# Access log without secrets: signed photo links and tracking tokens are
+	# masked (Caddy already hides cookies and Authorization). Kept 30 days.
 	log {
-		output file /var/log/caddy/frostride.log
+		output file /var/log/caddy/frostride.log {
+			roll_keep_for 720h
+		}
+		format filter {
+			wrap json
+			fields {
+				request>uri regexp "(sig=)[^&]+|(/track/)[^/?]+" "${1}${2}REDACTED"
+			}
+		}
 	}
 }
 
