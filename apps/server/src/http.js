@@ -14,16 +14,25 @@ export class HttpError extends Error {
 
 export const bad = (code, message, extra) => new HttpError(400, code, message, extra);
 
+/** decodeURIComponent that answers 400 instead of throwing on bad input. */
+export function decode(s) {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    throw bad('bad_url', 'The address could not be read.');
+  }
+}
+
 export function createRouter() {
   const routes = [];
-  const add = (method, pattern, handler) => {
+  const add = (method, pattern, handler, opts = {}) => {
     const keys = [];
     const re = new RegExp(`^${pattern.replace(/:(\w+)/g, (_, k) => (keys.push(k), '([^/]+)'))}$`);
-    routes.push({ method, re, keys, handler });
+    routes.push({ method, re, keys, handler, opts });
   };
   return {
-    get: (p, h) => add('GET', p, h),
-    post: (p, h) => add('POST', p, h),
+    get: (p, h, o) => add('GET', p, h, o),
+    post: (p, h, o) => add('POST', p, h, o),
     match(method, pathname) {
       let pathMatched = false;
       for (const r of routes) {
@@ -32,19 +41,23 @@ export function createRouter() {
         pathMatched = true;
         if (r.method !== method) continue;
         const params = {};
-        r.keys.forEach((k, i) => (params[k] = decodeURIComponent(m[i + 1])));
-        return { handler: r.handler, params };
+        r.keys.forEach((k, i) => (params[k] = decode(m[i + 1])));
+        return { handler: r.handler, params, opts: r.opts };
       }
       return pathMatched ? { methodNotAllowed: true } : null;
     },
   };
 }
 
-export async function readJson(req, limit = 4 * 1024 * 1024) {
+export const SMALL_BODY = 64 * 1024;
+export const UPLOAD_BODY = 8 * 1024 * 1024;
+
+export async function readJson(req, limit = SMALL_BODY) {
   const hasBody = Number(req.headers['content-length'] || 0) > 0 || Boolean(req.headers['transfer-encoding']);
   if (!hasBody) return {};
   const type = req.headers['content-type'] || '';
   if (!type.startsWith('application/json')) throw new HttpError(415, 'json_only', 'Send JSON.');
+  if (Number(req.headers['content-length'] || 0) > limit) throw new HttpError(413, 'too_large', 'That upload is too large.');
   const chunks = [];
   let size = 0;
   for await (const chunk of req) {
@@ -67,7 +80,11 @@ export function parseCookies(header = '') {
   for (const part of header.split(';')) {
     const i = part.indexOf('=');
     if (i < 0) continue;
-    out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
+    try {
+      out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
+    } catch {
+      // A broken cookie is ignored, not an error.
+    }
   }
   return out;
 }
@@ -86,12 +103,38 @@ export function sendJson(res, status, body, headers = {}) {
   res.end(data);
 }
 
-export function clientIp(req, trustProxy) {
-  if (trustProxy) {
-    const fwd = req.headers['x-forwarded-for'];
-    if (fwd) return String(fwd).split(',')[0].trim();
-  }
-  return req.socket.remoteAddress || 'unknown';
+const PRIVATE_PEER = /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|::1$|f[cd][0-9a-f]{2}:|fe80:)/i;
+
+function plainIp(ip) {
+  return String(ip ?? '').trim().replace(/^::ffff:(?=\d+\.\d+\.\d+\.\d+$)/i, '');
+}
+
+/**
+ * The caller's address. X-Forwarded-For is used only when `trustedHops` proxies
+ * are configured AND the connection itself comes from a private address (the
+ * proxy). Each proxy appends the address it saw, so the client is the entry
+ * `trustedHops` places from the right; anything a client wrote further left is ignored.
+ */
+export function clientIp(req, trustedHops) {
+  const peer = plainIp(req.socket.remoteAddress) || 'unknown';
+  if (!trustedHops || !PRIVATE_PEER.test(peer)) return peer;
+  const fwd = String(req.headers['x-forwarded-for'] ?? '')
+    .split(',')
+    .map(plainIp)
+    .filter(Boolean);
+  const ip = fwd[fwd.length - trustedHops];
+  return ip && /^[0-9a-f:.]{2,45}$/i.test(ip) ? ip : peer;
+}
+
+/** Rate-limit key for an address: IPv4 as is, IPv6 grouped by its /64 network. */
+export function ipKey(ip) {
+  const s = plainIp(ip);
+  if (!s.includes(':')) return s.slice(0, 45);
+  const [head, tail = ''] = s.split('::');
+  const h = head ? head.split(':') : [];
+  const t = tail ? tail.split(':') : [];
+  const full = s.includes('::') ? [...h, ...Array(Math.max(0, 8 - h.length - t.length)).fill('0'), ...t] : h;
+  return `${full.slice(0, 4).map((x) => x.toLowerCase().replace(/^0+(?=.)/, '')).join(':')}::/64`;
 }
 
 export function securityHeaders(res, { imgHosts, https }) {
@@ -148,7 +191,12 @@ export function serveStatic(req, res, pathname, mounts) {
     res.end();
     return true;
   }
-  let rel = decodeURIComponent(pathname.slice(mount.prefix.length));
+  let rel;
+  try {
+    rel = decodeURIComponent(pathname.slice(mount.prefix.length));
+  } catch {
+    return false;
+  }
   if (!rel || rel.endsWith('/')) rel += 'index.html';
   const file = path.resolve(mount.dir, rel);
   if (!file.startsWith(path.resolve(mount.dir) + path.sep)) return false;
