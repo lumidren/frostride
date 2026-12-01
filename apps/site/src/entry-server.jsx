@@ -7,6 +7,10 @@ import { FrostrideProvider } from '@frostride/ui';
 import { App } from './App.jsx';
 import { createEmotionCache } from './emotion.js';
 
+// For the search data and the share tags that prerender.mjs adds to the page.
+export { QUESTIONS } from './content.js';
+export { COMPANY, CONTACT } from './config.js';
+
 export function render() {
   const cache = createEmotionCache();
   const { extractCriticalToChunks, constructStyleTagsFromChunks } = createEmotionServer(cache);
