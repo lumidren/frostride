@@ -15,7 +15,9 @@ function serviceWorker(extra = []) {
     name: 'frostride-service-worker',
     apply: 'build',
     generateBundle(_, bundle) {
-      const files = ['./', ...extra, ...Object.keys(bundle).filter((f) => !f.endsWith('.map'))];
+      // Fonts for other scripts load on demand; only the Latin ones are kept offline.
+      const keep = (f) => !f.endsWith('.map') && (!f.endsWith('.woff2') || /-latin-(ext-)?wght/.test(f));
+      const files = ['./', ...extra, ...Object.keys(bundle).filter(keep)];
       const version = createHash('sha256').update(files.join('|')).digest('hex').slice(0, 10);
       const source = `// Generated at build time.
 const CACHE = 'frostride-${version}';
