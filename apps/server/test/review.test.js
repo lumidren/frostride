@@ -321,6 +321,29 @@ test('D6: trip lists leave out route lines; one trip still has them', async () =
   await s.call('POST', `/api/shipper/trips/${data.trip.id}/cancel`);
 });
 
+test('D11: accepting does not wait for the approach route, which arrives afterwards', async () => {
+  const s = await signUpShipper('01001114901');
+  const d = await onlineDriver('01005554901', 'RVW 4901', { lat: 30.2, lng: 31.45 });
+  const { data } = await book(s);
+  app.service.dispatch();
+  const route = fakeGeo.route;
+  fakeGeo.route = async (a, b) => {
+    await new Promise((r) => setTimeout(r, 2000));
+    return route(a, b);
+  };
+  try {
+    const t0 = performance.now();
+    const r = await d.call('POST', `/api/driver/trips/${data.trip.id}/accept`);
+    assert.equal(r.status, 200);
+    assert.ok(performance.now() - t0 < 500, `accept took ${Math.round(performance.now() - t0)} ms`);
+    await new Promise((r) => setTimeout(r, 2300));
+    assert.ok(app.db.one('SELECT approach_json FROM trips WHERE id = ?', data.trip.id).approach_json, 'the route was saved when it came');
+  } finally {
+    fakeGeo.route = route;
+    await (await admin())('POST', `/api/admin/trips/${data.trip.id}/cancel`);
+  }
+});
+
 test('D8: a text that fails to send does not count against the limits', async () => {
   const send = app.sms.send;
   app.sms.send = async () => {

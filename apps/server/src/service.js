@@ -707,16 +707,16 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
     tripChanged(t);
     const shipper = getUser(t.shipper_id);
     text(shipper?.phone, `Frostride: ${d.name} (${d.plate}) is on the way to ${t.pickup_label}. Follow the truck: ${shareUrl(t)}`);
-    // Road route from the truck to the pickup, for the map and the ETA.
+    // Road route from the truck to the pickup, for the map and the ETA. The driver
+    // does not wait for it; it is saved when it comes, if the trip is still theirs.
     if (d.last_lat != null) {
-      try {
-        const approach = await geo.route({ lat: d.last_lat, lng: d.last_lng }, { lat: t.pickup_lat, lng: t.pickup_lng });
-        db.run('UPDATE trips SET approach_json = ? WHERE id = ?', JSON.stringify(approach), id);
-        t = getTrip(id);
-        tripChanged(t);
-      } catch (err) {
-        log.warn?.(`approach route failed: ${err.message}`);
-      }
+      geo
+        .route({ lat: d.last_lat, lng: d.last_lng }, { lat: t.pickup_lat, lng: t.pickup_lng })
+        .then((approach) => {
+          const r = db.run("UPDATE trips SET approach_json = ? WHERE id = ? AND driver_id = ? AND status = 'accepted'", JSON.stringify(approach), id, user.id);
+          if (r.changes) tripChanged(getTrip(id));
+        })
+        .catch((err) => log.warn?.(`approach route failed: ${err.message}`));
     }
     return view(t, 'driver');
   }
@@ -826,9 +826,10 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
     if (!['accepted', 'at_pickup'].includes(t.status)) throw bad('too_late', 'The cargo is on board. Call Frostride if you cannot finish.');
     const now = Date.now();
     db.run(
-      "UPDATE trips SET status = 'searching', driver_id = NULL, accepted_at = NULL, arrived_at = NULL, approach_json = NULL, search_started_at = ? WHERE id = ?",
+      "UPDATE trips SET status = 'searching', driver_id = NULL, accepted_at = NULL, arrived_at = NULL, approach_json = NULL, search_started_at = ? WHERE id = ? AND driver_id = ? AND status IN ('accepted', 'at_pickup')",
       now,
       id,
+      user.id,
     );
     db.run("UPDATE trip_offers SET response = 'abandoned' WHERE trip_id = ? AND driver_id = ?", id, user.id);
     // Offers closed only because this driver accepted first: those drivers may see the load again.
