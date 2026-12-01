@@ -6,7 +6,7 @@
   "description": "Frostride API, live updates and static hosting for every app.",
   "main": "src/main.js",
   "scripts": {
-    "dev": "node --disable-warning=ExperimentalWarning --env-file-if-exists=../../.env --watch-path=src --watch-path=../../packages/data/src src/main.js",
+    "dev": "node --disable-warning=ExperimentalWarning --env-file-if-exists=../../.env --watch src/main.js",
     "start": "node --disable-warning=ExperimentalWarning --env-file-if-exists=../../.env src/main.js",
     "admin:create": "node --disable-warning=ExperimentalWarning --env-file-if-exists=../../.env bin/create-admin.js",
     "backup": "node --disable-warning=ExperimentalWarning --env-file-if-exists=../../.env bin/backup.js",
