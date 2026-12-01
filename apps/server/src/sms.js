@@ -27,8 +27,9 @@ export function createSms(config, log = console) {
           signal: AbortSignal.timeout(10_000),
         });
         if (!res.ok) {
-          const text = await res.text().catch(() => '');
-          throw new Error(`Twilio ${res.status}: ${text.slice(0, 200)}`);
+          // Only Twilio's error code: its message can contain the phone number.
+          const body = await res.json().catch(() => ({}));
+          throw new Error(`Twilio ${res.status}${body.code ? ` error ${body.code}` : ''}`);
         }
       },
     };

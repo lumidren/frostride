@@ -283,7 +283,8 @@ export function createApp({ config, log = console, geo: geoOverride, sms: smsOve
       throw new HttpError(404, 'not_found', 'Not found.');
     } catch (err) {
       const status = err instanceof HttpError ? err.status : 500;
-      if (status >= 500) log.error?.(`${req.method} ${url.pathname} failed: ${err.stack ?? err}`);
+      // Expected refusals (sms_paused, geo_busy...) get one line; real faults get the stack.
+      if (status >= 500) log.error?.(err instanceof HttpError ? `${req.method} ${url.pathname} answered ${status} ${err.code}` : `${req.method} ${url.pathname} failed: ${err.stack ?? err}`);
       if (res.headersSent) return res.end();
       const body = { error: { code: err.code ?? 'server_error', message: status >= 500 && !(err instanceof HttpError) ? 'Something went wrong on our side. Try again.' : err.message } };
       if (err.fields) body.error.fields = err.fields;

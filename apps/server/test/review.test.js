@@ -210,6 +210,19 @@ test('S5: impossible location jumps are refused, and Loaded needs the truck at t
   await (await admin())('POST', `/api/admin/trips/${data.trip.id}/cancel`);
 });
 
+test('S10: expected 503 answers log one line, not a stack trace', async () => {
+  const saved = app.config.sms.codesPerHour;
+  app.config.sms.codesPerHour = 0;
+  logs.length = 0;
+  try {
+    assert.equal((await client()('POST', '/api/shipper/code', { phone: '01001114100' })).status, 503);
+  } finally {
+    app.config.sms.codesPerHour = saved;
+  }
+  assert.ok(logs.some((l) => /sms_paused/.test(l)), 'the refusal is logged');
+  assert.equal(logs.filter((l) => /\n\s+at /.test(l)).length, 0, 'without a stack trace');
+});
+
 test('S11: payouts and paid invoices check who they are for, and a week is settled once', async () => {
   const a = await admin();
   const lastWeek = Date.UTC(2026, 10, 20, 22); // Saturday 21 Nov 2026, 00:00 Cairo
