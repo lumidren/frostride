@@ -83,6 +83,11 @@ export function normalizePlate(input) {
   return m ? `${m[1]} ${m[2]}` : null;
 }
 
+/** How long a trip's cargo was out of its temperature range, for receipts and the admin panel. */
+export function outOfRangeLabel(minutes) {
+  return minutes < 1 ? 'Out of range for less than a minute' : `Out of range for about ${minutes} min`;
+}
+
 /** Where a trip's temperature readings came from, for receipts and the admin panel. */
 export function readingSourceLabel(source) {
   if (source === 'sensor') return "From the truck's sensor.";

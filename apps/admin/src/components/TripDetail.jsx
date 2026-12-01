@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Alert, Box, Button, Divider, IconButton, Typography } from '@mui/material';
 import CloseRounded from '@mui/icons-material/CloseRounded';
 import { ConfirmDialog, Glass, InfoRow, SectionLabel, StatusChip, TempReading, colors } from '@frostride/ui';
-import { api, cargoLabel, formatDate, formatDayTime, formatEGP, formatPhone, formatRange, formatTemp, readingSourceLabel } from '@frostride/data';
+import { api, cargoLabel, formatDate, formatDayTime, formatEGP, formatPhone, formatRange, formatTemp, outOfRangeLabel, readingSourceLabel } from '@frostride/data';
 import { useAction } from '@frostride/data/react';
 
 export function tone(status) {
@@ -102,7 +102,7 @@ export function TripDetail({ trip, onClose }) {
         {(s || trip.readings?.pickup != null) && (
           <Box sx={{ px: 1.5, py: 1.25, borderRadius: '12px', bgcolor: !s || s.inRange ? colors.ice : colors.dangerSoft }}>
             <Typography variant="body2" sx={{ fontWeight: 600, color: !s || s.inRange ? colors.primaryDark : colors.danger }}>
-              {!s || s.inRange ? 'Temperature in range' : s.outMinutes < 1 ? 'Out of range for less than a minute' : `Out of range for about ${s.outMinutes} min`}
+              {!s || s.inRange ? 'Temperature in range' : outOfRangeLabel(s.outMinutes)}
             </Typography>
             <Typography variant="body2" sx={{ color: 'text.secondary' }}>
               {s ? `${s.readings} readings, ${formatTemp(s.min)} to ${formatTemp(s.max)}. ` : ''}

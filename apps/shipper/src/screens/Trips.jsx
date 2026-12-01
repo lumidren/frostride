@@ -1,20 +1,15 @@
 import { useNavigate } from 'react-router-dom';
 import { Box, ButtonBase, Typography } from '@mui/material';
 import { EmptyState, LiveDot, Page, SectionLabel, colors } from '@frostride/ui';
-import { api, formatDayTime, formatEGP } from '@frostride/data';
+import { api, formatDayTime, formatEGP, tripTime } from '@frostride/data';
 import { useQuery } from '@frostride/data/react';
-
-function when(t) {
-  if (t.status === 'scheduled') return t.pickupAt;
-  return t.times?.deliveredAt ?? t.cancelledAt ?? t.expiredAt ?? t.createdAt;
-}
 
 function details(t) {
   const load = `${t.tempPreset.label} · ${t.pallets} ${t.pallets === 1 ? 'pallet' : 'pallets'}`;
-  if (t.status === 'cancelled') return `${formatDayTime(when(t))} · Cancelled`;
-  if (t.status === 'expired') return `${formatDayTime(when(t))} · No truck found`;
+  if (t.status === 'cancelled') return `${formatDayTime(tripTime(t))} · Cancelled`;
+  if (t.status === 'expired') return `${formatDayTime(tripTime(t))} · No truck found`;
   if (t.live || t.status === 'searching') return `${t.statusLabel} · ${load}`;
-  return `${formatDayTime(when(t))} · ${load}`;
+  return `${formatDayTime(tripTime(t))} · ${load}`;
 }
 
 const closedUnpaid = (t) => t.status === 'cancelled' || t.status === 'expired';

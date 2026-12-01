@@ -22,6 +22,12 @@ export const LIVE_STATUSES = ['accepted', 'at_pickup', 'on_road'];
 export const OPEN_STATUSES = ['scheduled', 'searching', 'accepted', 'at_pickup', 'on_road'];
 export const DONE_STATUSES = ['delivered', 'cancelled', 'expired'];
 
+/** The time a trip list shows: the pickup time if scheduled, else when it ended, else when it was booked. */
+export function tripTime(t) {
+  if (t.status === 'scheduled') return t.pickupAt;
+  return t.times?.deliveredAt ?? t.cancelledAt ?? t.expiredAt ?? t.createdAt;
+}
+
 export function isLive(status) {
   return LIVE_STATUSES.includes(status);
 }

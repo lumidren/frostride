@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULT_PRICING, TEMPS, TEMP_IDS, driverPay, priceFor, validatePricing } from '../src/pricing.js';
-import { formatDate, formatDay, formatEGP, formatTemp, formatTime, isValidPhone, normalizePhone, normalizePlate } from '../src/format.js';
+import { formatDate, formatDay, formatEGP, formatTemp, formatTime, isValidPhone, normalizePhone, normalizePlate, outOfRangeLabel } from '../src/format.js';
+import { tripTime } from '../src/status.js';
 import { cumulative, locateOnPath, restOfPath, simplifyPath, slicePath } from '../src/geo.js';
 import { matchPlaces } from '../src/places.js';
 
@@ -56,6 +57,17 @@ test('ENG-11: times and days are shown in Cairo time, whatever the device clock 
   assert.equal(formatDay(justAfterMidnight, Date.UTC(2026, 0, 16, 8)), 'Today');
   assert.equal(formatDay(justAfterMidnight, Date.UTC(2026, 0, 17, 8)), 'Yesterday');
   assert.equal(formatDay(Date.UTC(2026, 9, 23, 22, 30), Date.UTC(2026, 10, 1, 8)), 'Sat 24 Oct', 'a pay week start');
+});
+
+test('the time a trip list shows, and the out-of-range line', () => {
+  const base = { createdAt: 1, pickupAt: 2, cancelledAt: null, expiredAt: null, times: {} };
+  assert.equal(tripTime({ ...base, status: 'scheduled' }), 2, 'a scheduled trip shows its pickup time');
+  assert.equal(tripTime({ ...base, status: 'delivered', times: { deliveredAt: 5 } }), 5);
+  assert.equal(tripTime({ ...base, status: 'cancelled', cancelledAt: 4 }), 4);
+  assert.equal(tripTime({ ...base, status: 'expired', expiredAt: 3 }), 3);
+  assert.equal(tripTime({ ...base, status: 'searching' }), 1);
+  assert.equal(outOfRangeLabel(0), 'Out of range for less than a minute');
+  assert.equal(outOfRangeLabel(12), 'Out of range for about 12 min');
 });
 
 test('driver pay uses the configured share', () => {

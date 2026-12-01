@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { Box, ButtonBase, Typography } from '@mui/material';
 import { EmptyState, StatusChip, colors } from '@frostride/ui';
 import { FitBounds, MapView, RouteLine, TripLayers, TruckMarker } from '@frostride/ui/map';
-import { PLACES, api, formatDayTime, formatEGP } from '@frostride/data';
+import { PLACES, api, formatDayTime, formatEGP, tripTime } from '@frostride/data';
 import { useQuery } from '@frostride/data/react';
 import { Header, matches } from '../components/Header.jsx';
 import { TripDetail, silentFor, tone } from '../components/TripDetail.jsx';
@@ -14,11 +14,6 @@ function group(t) {
   if (t.live || t.status === 'searching') return 'live';
   if (t.status === 'scheduled') return 'upcoming';
   return 'past';
-}
-
-function when(t) {
-  if (t.status === 'scheduled') return t.pickupAt;
-  return t.times?.deliveredAt ?? t.cancelledAt ?? t.expiredAt ?? t.createdAt;
 }
 
 export function Trips() {
@@ -90,7 +85,7 @@ export function Trips() {
                 </Box>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mt: 0.25 }}>
                   <Typography variant="body2" sx={{ color: 'text.secondary', flex: 1, minWidth: 0 }} noWrap>
-                    {t.shipper?.name} · {t.driver ? `${t.driver.name}, ${t.driver.plate}` : 'No driver yet'} · {formatDayTime(when(t))}
+                    {t.shipper?.name} · {t.driver ? `${t.driver.name}, ${t.driver.plate}` : 'No driver yet'} · {formatDayTime(tripTime(t))}
                   </Typography>
                   <Typography variant="body2" sx={{ fontWeight: 600, whiteSpace: 'nowrap' }}>
                     {formatEGP(t.price.total)}
