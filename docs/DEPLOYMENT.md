@@ -9,8 +9,8 @@ One server runs everything: the API and the four apps at `/` (site), `/shipper/`
 | A domain, for example `frostride.com` | Address of the site and apps | `PUBLIC_URL` |
 | A server (any Linux VPS with 1 vCPU, 1 GB RAM to start) or a container host with a persistent volume | Runs Frostride | `DATA_DIR` |
 | Twilio (or another SMS provider added to `apps/server/src/sms.js`) with an Egypt-capable sender | Sign-in codes and trip texts. Without it nobody can sign in. | `TWILIO_*` |
-| Optional: a map tile provider (MapTiler, Stadia, Mapbox…) | The public OpenStreetMap tiles are for light use only | `VITE_TILE_URL`, `VITE_TILE_ATTRIBUTION`, `CSP_IMG_HOSTS` |
-| Optional: own or paid Nominatim and OSRM | Public servers have strict limits (1 search per second, no heavy use) | `GEOCODER_URL`, `ROUTER_URL` |
+| Routing on OpenStreetMap: your own OSRM (see Maps below) | **Needed before launch.** The public OSRM server is for non-commercial use only | `ROUTER_URL` |
+| A contact email for OpenStreetMap's address search (Nominatim) | Their policy asks for it; light use is allowed | `GEOCODER_EMAIL` |
 
 ## Option A: Linux server with Caddy (recommended to start)
 
@@ -54,6 +54,29 @@ docker exec -it frostride node apps/server/bin/create-admin.js --email ops@your-
 
 Put HTTPS in front (Caddy, a load balancer, or the host's TLS) and never publish port 8787 to the internet. Set `TRUST_PROXY` to the number of proxies that add `X-Forwarded-For` (1 for Caddy alone).
 
+## Maps (OpenStreetMap)
+
+Frostride uses OpenStreetMap for everything: map tiles, address search (Nominatim) and road routes (OSRM). Each public OpenStreetMap service has its own rules:
+
+| Service | Public server | What its policy allows | What Frostride does |
+| --- | --- | --- | --- |
+| Road routes | router.project-osrm.org | "Reasonable, non-commercial use" only, 1 request a second, no guarantee | **Run your own OSRM** before launch (below). The server warns at start if production still uses the public one. |
+| Address search | nominatim.openstreetmap.org | Light use, 1 request a second, a contact address, results cached, no search-as-you-type | Spaces calls 1.1 s apart, caches results, sends `GEOCODER_EMAIL`. Search-as-you-type must change to search-on-Enter (see docs/REVIEW.md, D3). Run your own Nominatim when volume grows. |
+| Map tiles | tile.openstreetmap.org | Light use, a real Referer, the "© OpenStreetMap" credit visible, no offline caching; access can be withdrawn | Shows the credit on every map, never caches tiles. For heavy use, run your own tile server or use an OpenStreetMap-based tile host (`VITE_TILE_URL`). |
+
+**Your own OSRM with the Egypt map.** OSRM is open source and runs on OpenStreetMap data. Preparing the Egypt map needs a few GB of memory for a while, more than the 1 GB server has. Prepare it once on a larger machine (or a temporarily larger server) and copy the `egypt-latest.osrm*` files over. Serving routes afterwards needs much less.
+
+```bash
+mkdir -p /opt/osrm && cd /opt/osrm
+wget https://download.geofabrik.de/africa/egypt-latest.osm.pbf
+docker run -t -v "$PWD:/data" ghcr.io/project-osrm/osrm-backend osrm-extract -p /opt/car.lua /data/egypt-latest.osm.pbf
+docker run -t -v "$PWD:/data" ghcr.io/project-osrm/osrm-backend osrm-partition /data/egypt-latest.osrm
+docker run -t -v "$PWD:/data" ghcr.io/project-osrm/osrm-backend osrm-customize /data/egypt-latest.osrm
+docker run -d --name osrm --restart unless-stopped -p 127.0.0.1:5000:5000 -v "$PWD:/data" ghcr.io/project-osrm/osrm-backend osrm-routed --algorithm mld /data/egypt-latest.osrm
+```
+
+Then set `ROUTER_URL=http://127.0.0.1:5000` and restart Frostride. Refresh the map data every few months the same way.
+
 ## Team accounts
 
 - `npm run admin:create -- --email … --name …` creates an account or resets one. It prints a new password and a new authenticator key once; hand both over in person or through a password manager.
@@ -65,7 +88,8 @@ Put HTTPS in front (Caddy, a load balancer, or the host's TLS) and never publish
 - `APP_SECRET` is missing or shorter than 32 characters,
 - `PUBLIC_URL` is missing,
 - `SMS_PROVIDER` is not `twilio` or its credentials are incomplete,
-- the public OpenStreetMap geocoder is used without `GEOCODER_EMAIL`.
+- the public OpenStreetMap geocoder is used without `GEOCODER_EMAIL`,
+- `ADMIN_MFA` is set to anything but `required`.
 
 It also refuses to start outside production when `PUBLIC_URL` is an `https://` address, so a live server cannot run with development settings by mistake.
 
