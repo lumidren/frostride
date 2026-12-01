@@ -210,6 +210,19 @@ test('S5: impossible location jumps are refused, and Loaded needs the truck at t
   await (await admin())('POST', `/api/admin/trips/${data.trip.id}/cancel`);
 });
 
+test('F6: going online somewhere new does not make the first position look like a jump', async () => {
+  const d = await onlineDriver('01005555401', 'RVW 5401', { lat: 30.0626, lng: 31.346 });
+  // Two hours later, 25 km away, the driver opens the app and goes online again.
+  app.db.run('UPDATE drivers SET last_seen = ? WHERE user_id = ?', Date.now() - 2 * 3_600_000, d.me.id);
+  await d.call('POST', '/api/driver/online', { online: false });
+  await d.call('POST', '/api/driver/online', { online: true });
+  const seen = app.db.one('SELECT last_seen FROM drivers WHERE user_id = ?', d.me.id).last_seen;
+  assert.ok(Date.now() - seen > 3_600_000, 'going online is not a position: the old one stays old');
+  const r = await d.call('POST', '/api/driver/location', { lat: OBOUR.lat, lng: OBOUR.lng });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  await d.call('POST', '/api/driver/online', { online: false });
+});
+
 test('S10: expected 503 answers log one line, not a stack trace', async () => {
   const saved = app.config.sms.codesPerHour;
   app.config.sms.codesPerHour = 0;

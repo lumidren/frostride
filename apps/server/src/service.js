@@ -633,7 +633,10 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
 
   function setOnline(user, online) {
     if (online) requireApproved(user);
-    db.run('UPDATE drivers SET online = ?, last_seen = CASE WHEN ? THEN ? ELSE last_seen END WHERE user_id = ?', online ? 1 : 0, online ? 1 : 0, Date.now(), user.id);
+    // last_seen is the time of the last GPS position, so going online leaves it
+    // alone. Dispatch waits for a real position, and the speed check measures
+    // from the last one.
+    db.run('UPDATE drivers SET online = ? WHERE user_id = ?', online ? 1 : 0, user.id);
     if (!online) db.run("UPDATE trip_offers SET response = 'declined' WHERE driver_id = ? AND response IS NULL", user.id);
     hub.toRole('admin', { type: 'drivers' });
     if (online) dispatchSoon();
