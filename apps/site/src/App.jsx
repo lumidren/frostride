@@ -3,20 +3,21 @@ import CallOutlined from '@mui/icons-material/CallOutlined';
 import MailOutlineRounded from '@mui/icons-material/MailOutlineRounded';
 import CheckRounded from '@mui/icons-material/CheckRounded';
 import { Glass, LiveDot, Logo, colors, glassBar } from '@frostride/ui';
-import { CONTACT, DRIVER_URL, SHIPPER_URL } from './config.js';
+import { ANDROID, COMPANY, CONTACT, DRIVER_URL, SHIPPER_URL } from './config.js';
+import { QUESTIONS } from './content.js';
 import { MAP } from './heroMap.js';
 
 const NAV = [
   ['How it works', '#how'],
   ['Shippers and drivers', '#who'],
-  ['Cities', '#cities'],
+  ['Questions', '#questions'],
   ['Contact', '#contact'],
 ];
 
 const STEPS = [
   ['Post your load', 'Pickup, drop-off, pallets and temperature. You see the price in EGP before you book.'],
-  ['A nearby truck accepts', 'A checked reefer truck close to your pickup takes the load, usually within minutes.'],
-  ['Follow it to the door', 'Watch the truck on the map and the cargo temperature until delivery, then get the receipt.'],
+  ['A nearby truck accepts', 'Checked reefer trucks near your pickup get the load on their phone. When one accepts, you see the driver, the plate and the truck on its way.'],
+  ['Follow it to the door', 'Watch the truck on the map until delivery. The cargo temperature is recorded at loading and delivery, and live from trucks with a sensor. It is all on your receipt.'],
 ];
 
 const CITIES = [
@@ -124,7 +125,7 @@ function Hero() {
             Refrigerated trucks, on demand.
           </Typography>
           <Typography sx={{ fontSize: { xs: '1.125rem', md: '1.25rem' }, color: 'text.secondary', maxWidth: 480, mb: 4 }}>
-            Book a reefer truck in minutes and see your cargo's temperature until it is delivered.
+            For businesses moving chilled and frozen cargo in Egypt. See the price first, follow the truck, and get the temperature on the receipt.
           </Typography>
           <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
             <Button href={SHIPPER_URL} variant="contained" size="large">
@@ -134,6 +135,9 @@ function Hero() {
               Drive with us
             </Button>
           </Box>
+          <Typography variant="body2" sx={{ color: 'text.secondary', mt: 2, maxWidth: 480 }}>
+            Own a reefer truck? Get loads near you and see the pay before you accept.
+          </Typography>
         </FadeIn>
         <FadeIn>
           <HeroMap />
@@ -217,9 +221,10 @@ function ForWho() {
               cta="Book a truck"
               variant="contained"
               points={[
-                'Frozen, chilled or cool, from one pallet to a full truck.',
-                'A clear price in EGP before you book.',
-                'Live temperature and a receipt with every delivery.',
+                'Frozen (−18°C), chilled (2 to 8°C) or cool (12 to 18°C), from one pallet to 24.',
+                'The price in EGP before you book. You pay that price.',
+                'A temperature record and a receipt with photos for every delivery.',
+                'Pay the driver in cash, or by invoice once your company is set up.',
               ]}
             />
             <Column
@@ -228,9 +233,10 @@ function ForWho() {
               cta="Drive with us"
               variant="outlined"
               points={[
-                'Loads near you, with your pay shown up front.',
-                'Go online when it suits you. Accept or decline in 20 seconds.',
-                'Paid every Saturday for the week’s trips.',
+                'Loads near you, with your pay shown before you accept.',
+                'Go online when it suits you. Each load gives you 20 seconds to accept or pass.',
+                'The Android app rings for a new load, even with the screen off.',
+                'Your week runs Saturday to Friday. On cash trips you keep the cash and settle Frostride’s share.',
               ]}
             />
           </Box>
@@ -245,7 +251,7 @@ function Cities() {
     <Box component="section" id="cities" aria-labelledby="cities-title" sx={{ py: { xs: 8, md: 12 }, bgcolor: colors.surface, scrollMarginTop: 64 }}>
       <Container maxWidth="lg">
         <FadeIn>
-          <SectionTitle id="cities-title" sub="Pickups and drop-offs across five regions.">
+          <SectionTitle id="cities-title" sub="Book between any two places in Egypt you can reach by road. Common pickups and drop-offs:">
             Cities
           </SectionTitle>
           <Box component="ul" sx={{ listStyle: 'none', p: 0, m: 0, display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', md: 'repeat(5, 1fr)' }, gap: 2 }}>
@@ -266,9 +272,33 @@ function Cities() {
   );
 }
 
+function Questions() {
+  return (
+    <Box component="section" id="questions" aria-labelledby="questions-title" sx={{ py: { xs: 8, md: 12 }, scrollMarginTop: 64 }}>
+      <Container maxWidth="lg">
+        <FadeIn>
+          <SectionTitle id="questions-title">Questions</SectionTitle>
+          <Box component="dl" sx={{ m: 0, display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, columnGap: 6, rowGap: { xs: 3, md: 4 } }}>
+            {QUESTIONS.map(([q, a]) => (
+              <Box key={q}>
+                <Typography component="dt" sx={{ fontWeight: 650, fontSize: '1.0625rem', mb: 0.75 }}>
+                  {q}
+                </Typography>
+                <Typography component="dd" sx={{ m: 0, color: 'text.secondary' }}>
+                  {a}
+                </Typography>
+              </Box>
+            ))}
+          </Box>
+        </FadeIn>
+      </Container>
+    </Box>
+  );
+}
+
 function Contact() {
   return (
-    <Box component="section" id="contact" aria-labelledby="contact-title" sx={{ py: { xs: 8, md: 12 }, scrollMarginTop: 64 }}>
+    <Box component="section" id="contact" aria-labelledby="contact-title" sx={{ py: { xs: 8, md: 12 }, bgcolor: colors.surface, scrollMarginTop: 64 }}>
       <Container maxWidth="lg">
         <FadeIn sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: { xs: 4, md: 6 } }}>
           <Box>
@@ -288,22 +318,25 @@ function Contact() {
                   {CONTACT.phone}
                 </Link>
               )}
-              {!CONTACT.email && !CONTACT.phone && <Typography sx={{ color: 'text.secondary' }}>Use the apps to book or to sign up as a driver.</Typography>}
+              {!CONTACT.email && !CONTACT.phone && <Typography sx={{ color: 'text.secondary' }}>Book or sign up as a driver in the apps.</Typography>}
             </Box>
           </Box>
-          <Box sx={{ bgcolor: colors.ice, borderRadius: '24px', p: { xs: 3, md: 4 } }}>
+          <Box sx={{ bgcolor: 'background.paper', border: `1px solid ${colors.line}`, borderRadius: '24px', p: { xs: 3, md: 4 } }}>
             <Typography component="h3" sx={{ fontSize: '1.5rem', fontWeight: 700, mb: 1 }}>
               Get the app
             </Typography>
+            <Typography sx={{ color: 'text.secondary', mb: 1.5 }}>
+              Shippers: open the app in your phone&apos;s browser and add it to your home screen.
+            </Typography>
             <Typography sx={{ color: 'text.secondary', mb: 3 }}>
-              Open it on your phone, then choose Add to Home Screen in your browser. No store download needed.
+              Drivers: use the Android app, so new loads ring even when the screen is off and the shipper can follow your truck.
             </Typography>
             <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
-              <Button href={SHIPPER_URL} variant="contained" size="large">
+              <Button href={ANDROID.shipper || SHIPPER_URL} variant="contained" size="large">
                 Shipper app
               </Button>
-              <Button href={DRIVER_URL} variant="outlined" size="large" sx={{ bgcolor: 'background.paper' }}>
-                Driver app
+              <Button href={ANDROID.driver || DRIVER_URL} variant="outlined" size="large">
+                {ANDROID.driver ? 'Driver app for Android' : 'Driver app'}
               </Button>
             </Box>
           </Box>
@@ -318,9 +351,16 @@ function Footer() {
     <Box component="footer" sx={{ borderTop: `1px solid ${colors.line}`, py: 4 }}>
       <Container maxWidth="lg" sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, flexWrap: 'wrap' }}>
         <Logo size={24} />
-        <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-          © {new Date().getFullYear()} Frostride. Refrigerated trucks on demand in Egypt.
-        </Typography>
+        <Box sx={{ textAlign: { sm: 'right' } }}>
+          <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+            © {new Date().getFullYear()} {COMPANY.name || 'Frostride'}. Refrigerated trucks on demand in Egypt.
+          </Typography>
+          {(COMPANY.address || COMPANY.registration) && (
+            <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.5 }}>
+              {[COMPANY.address, COMPANY.registration && `Commercial register ${COMPANY.registration}`].filter(Boolean).join(' · ')}
+            </Typography>
+          )}
+        </Box>
       </Container>
     </Box>
   );
@@ -335,6 +375,7 @@ export function App() {
         <HowItWorks />
         <ForWho />
         <Cities />
+        <Questions />
         <Contact />
       </Box>
       <Footer />

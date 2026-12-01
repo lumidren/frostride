@@ -1,17 +1,37 @@
-// Links and contact details, set at build time:
-//   VITE_CONTACT_EMAIL, VITE_CONTACT_PHONE   shown in the Contact section (hidden when not set)
-//   VITE_SHIPPER_URL, VITE_DRIVER_URL       where the buttons go (default: /shipper/ and /driver/ on this site)
+// Links, contact and company details, set at build time (in the repository's .env
+// or as Docker build arguments). Anything not set is left off the page: the site
+// never shows a placeholder.
+//   VITE_SITE_URL                            the site's public address (https://…); also PUBLIC_URL works
+//   VITE_CONTACT_EMAIL, VITE_CONTACT_PHONE   shown in Contact and in the search data
+//   VITE_COMPANY_NAME                        the registered company name, in the footer
+//   VITE_COMPANY_ADDRESS                     the company address, in the footer and the search data
+//   VITE_COMPANY_REGISTRATION                commercial register number, in the footer
+//   VITE_ANDROID_DRIVER_URL                  where drivers get the Android app (Google Play link)
+//   VITE_ANDROID_SHIPPER_URL                 where shippers get the Android app (Google Play link)
+//   VITE_SHIPPER_URL, VITE_DRIVER_URL        where the buttons go (default: /shipper/ and /driver/ on this site)
 
 const env = import.meta.env;
 const dev = env.DEV;
+const value = (v) => (v || '').trim();
 
 export const SHIPPER_URL = env.VITE_SHIPPER_URL || (dev ? 'http://localhost:5301/' : '/shipper/');
 export const DRIVER_URL = env.VITE_DRIVER_URL || (dev ? 'http://localhost:5302/' : '/driver/');
 
-const phone = (env.VITE_CONTACT_PHONE || '').trim();
+const phone = value(env.VITE_CONTACT_PHONE);
 
 export const CONTACT = {
-  email: (env.VITE_CONTACT_EMAIL || '').trim(),
+  email: value(env.VITE_CONTACT_EMAIL),
   phone,
   phoneHref: phone ? `tel:${phone.replace(/[^\d+]/g, '')}` : '',
+};
+
+export const COMPANY = {
+  name: value(env.VITE_COMPANY_NAME),
+  address: value(env.VITE_COMPANY_ADDRESS),
+  registration: value(env.VITE_COMPANY_REGISTRATION),
+};
+
+export const ANDROID = {
+  driver: value(env.VITE_ANDROID_DRIVER_URL),
+  shipper: value(env.VITE_ANDROID_SHIPPER_URL),
 };
