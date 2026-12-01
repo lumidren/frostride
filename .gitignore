@@ -10,3 +10,7 @@ dist-ssr/
 /data/
 /.env
 .env.local
+
+# Signing keys never go in git (android/README.md, "Release key").
+*.jks
+*.keystore

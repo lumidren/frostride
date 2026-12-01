@@ -72,7 +72,7 @@ Android only installs an update signed with the same key as the app already on t
 Make it once, on a trusted computer, before the first APK goes to a real driver:
 
 1. `keytool -genkeypair -v -keystore frostride-release.jks -alias frostride -keyalg RSA -keysize 4096 -validity 10000` (keytool comes with the JDK: `~/.jdks/jbr-21.0.11/bin/keytool`). Use a long random password.
-2. Keep `frostride-release.jks` and its password in two safe places (a password manager and an offline copy). Never commit it: `*.jks` is not ignored by git, so keep it outside the repository.
+2. Keep `frostride-release.jks` and its password in two safe places (a password manager and an offline copy). Never commit it: git ignores `*.jks` and `*.keystore`, but keep it outside the repository anyway.
 3. Build with it:
 
    ```sh
