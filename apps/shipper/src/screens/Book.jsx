@@ -4,7 +4,7 @@ import { Alert, Box, Button, ButtonBase, MenuItem, TextField, Typography } from 
 import ChevronRightRounded from '@mui/icons-material/ChevronRightRounded';
 import { BottomSheet, ChoiceChips, CountStepper, Glass, LiveDot, TAB_BAR_HEIGHT, colors } from '@frostride/ui';
 import { FitBounds, MapView, PlaceMarker, RouteLine } from '@frostride/ui/map';
-import { CARGO_TYPES, MAX_PALLETS, TEMPS, TEMP_IDS, api, formatDuration, formatEGP, placeById } from '@frostride/data';
+import { CARGO_TYPES, MAX_PALLETS, TEMPS, TEMP_IDS, api, formatDuration, formatEGP } from '@frostride/data';
 import { useAction, useQuery } from '@frostride/data/react';
 import { useSession } from '../session.jsx';
 import { PlacePicker } from '../components/PlacePicker.jsx';
@@ -51,53 +51,65 @@ function ActiveTripBanner({ active }) {
 }
 
 export function Book() {
-  const { me } = useSession();
+  const { me, refresh } = useSession();
   const navigate = useNavigate();
-  const [pickupId, setPickupId] = useState(() => (placeById(me.placeId) ? me.placeId : 'nasr'));
-  const [dropoffId, setDropoffId] = useState(null);
-  const [cargo, setCargo] = useState(me.cargo ?? 'dairy');
+  const [pickup, setPickup] = useState(() => me.address ?? null);
+  const [dropoff, setDropoff] = useState(null);
+  const [cargo, setCargo] = useState('dairy');
   const [pallets, setPallets] = useState(6);
-  const [temp, setTemp] = useState(me.temp ?? 'chilled');
+  const [temp, setTemp] = useState('chilled');
   const [when, setWhen] = useState('now');
   const [laterAt, setLaterAt] = useState(() => toLocalInput(tomorrowAt7()));
+  const [payment, setPayment] = useState(me.invoiceEnabled ? 'invoice' : 'cash');
+  const [notes, setNotes] = useState('');
   const [picking, setPicking] = useState(null);
   const [sheetH, setSheetH] = useState(420);
 
-  const { data: quote } = useQuery(() => api.quote({ pickupId, dropoffId, temp }), [pickupId, dropoffId, temp]);
-  const { data: trips } = useQuery(() => api.trips({ shipperId: me.id }), [me.id]);
+  const key = (p) => (p ? `${p.lat},${p.lng}` : '');
+  const quote = useQuery(() => (pickup && dropoff ? api.quote({ pickup, dropoff, temp }) : Promise.resolve(null)), [key(pickup), key(dropoff), temp], { live: false });
+  const { data: trips } = useQuery(() => api.trips(), []);
   const active = (trips ?? []).filter((t) => t.live || t.status === 'searching');
   const book = useAction((input) => api.bookLoad(input));
 
-  const pickup = placeById(pickupId);
-  const dropoff = placeById(dropoffId);
-  const route = dropoff ? quote?.route : null;
-  const points = useMemo(() => (route ? route.points : pickup ? [[pickup.lat, pickup.lng]] : []), [route, pickup]);
+  const route = dropoff && pickup ? quote.data?.route : null;
+  const points = useMemo(() => (route ? route.points : pickup ? [[pickup.lat, pickup.lng]] : [[30.05, 31.3]]), [route, pickup]);
   const minLater = toLocalInput(Date.now() + 35 * 60_000);
 
   async function confirm() {
     try {
       const trip = await book.run({
-        shipperId: me.id,
-        pickupId,
-        dropoffId,
+        pickup,
+        dropoff,
         cargo,
         pallets,
         temp,
         pickupAt: when === 'later' ? new Date(laterAt).getTime() : null,
+        paymentMethod: payment,
+        notes: notes.trim() || null,
       });
+      if (!me.address) {
+        await api.setAddress(pickup).catch(() => {});
+        refresh();
+      }
       navigate(`/trip/${trip.id}`);
     } catch {
-      // error shown below the button
+      // shown below the button
     }
   }
 
+  const ready = pickup && dropoff;
   return (
     <Box sx={{ position: 'absolute', inset: 0 }}>
       <MapView label="Map of your route">
         {route && <RouteLine points={route.points} />}
         {pickup && <PlaceMarker position={[pickup.lat, pickup.lng]} kind="pickup" title={`Pickup: ${pickup.name}`} />}
         {dropoff && <PlaceMarker position={[dropoff.lat, dropoff.lng]} kind="dropoff" title={`Drop-off: ${dropoff.name}`} />}
-        <FitBounds points={points} fitKey={`${pickupId}|${dropoffId}|${route ? route.km : 0}|${Math.round(sheetH / 60)}|${active.length > 0}`} padding={{ top: active.length ? 104 : 44, bottom: sheetH + 16, left: 36, right: 36 }} maxZoom={dropoff ? 13 : 11} />
+        <FitBounds
+          points={points}
+          fitKey={`${key(pickup)}|${key(dropoff)}|${route ? route.points.length : 0}|${Math.round(sheetH / 60)}|${active.length > 0}`}
+          padding={{ top: active.length ? 104 : 44, bottom: sheetH + 16, left: 36, right: 36 }}
+          maxZoom={dropoff ? 13 : 11}
+        />
       </MapView>
 
       <ActiveTripBanner active={active} />
@@ -109,16 +121,16 @@ export function Book() {
         onHeight={setSheetH}
         peek={
           <Typography sx={{ fontWeight: 600, pb: 0.5 }}>
-            {dropoff ? `${pickup.name} to ${dropoff.name}` : 'Book a truck'}
+            {ready ? `${pickup.name} to ${dropoff.name}` : 'Book a truck'}
           </Typography>
         }
       >
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
           <RouteFields pickup={pickup} dropoff={dropoff} onPickup={() => setPicking('pickup')} onDropoff={() => setPicking('dropoff')} />
 
-          {!dropoff ? (
+          {!ready ? (
             <Typography variant="body2" sx={{ color: 'text.secondary', px: 0.5, pb: 0.5 }}>
-              Choose where the load goes to see the price.
+              {pickup ? 'Choose where the load goes to see the price.' : 'Choose where the truck picks up the load.'}
             </Typography>
           ) : (
             <>
@@ -158,20 +170,42 @@ export function Book() {
                 )}
               </Box>
 
-              {quote && (
-                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, pt: 1.5, borderTop: `1px solid ${colors.line}` }}>
+              <ChoiceChips
+                label="Payment"
+                value={payment}
+                onChange={setPayment}
+                options={[{ value: 'cash', label: 'Cash to driver' }, ...(me.invoiceEnabled ? [{ value: 'invoice', label: 'Company invoice' }] : [])]}
+              />
+
+              <TextField
+                label="Note for the driver (optional)"
+                placeholder="Gate number, contact at pickup…"
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                size="small"
+                slotProps={{ htmlInput: { maxLength: 300 } }}
+              />
+
+              <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, pt: 1.5, borderTop: `1px solid ${colors.line}`, minHeight: 48 }}>
+                {quote.data ? (
+                  <>
+                    <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                      {Math.round(quote.data.distanceKm)} km · about {formatDuration(quote.data.minutes)}
+                    </Typography>
+                    <Typography aria-label={`Price ${formatEGP(quote.data.price.total)}`} sx={{ fontSize: '1.5rem', fontWeight: 700, letterSpacing: '-0.02em', whiteSpace: 'nowrap' }}>
+                      {formatEGP(quote.data.price.total)}
+                    </Typography>
+                  </>
+                ) : (
                   <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                    {quote.distanceKm} km · about {formatDuration(quote.minutes)}
+                    {quote.error ? quote.error.message : 'Working out the route and price…'}
                   </Typography>
-                  <Typography aria-label={`Price ${formatEGP(quote.price.total)}`} sx={{ fontSize: '1.5rem', fontWeight: 700, letterSpacing: '-0.02em', whiteSpace: 'nowrap' }}>
-                    {formatEGP(quote.price.total)}
-                  </Typography>
-                </Box>
-              )}
+                )}
+              </Box>
 
               {book.error && <Alert severity="error">{book.error.message}</Alert>}
 
-              <Button variant="contained" size="large" onClick={confirm} disabled={book.pending || !quote}>
+              <Button variant="contained" size="large" onClick={confirm} disabled={book.pending || !quote.data || quote.loading}>
                 {book.pending ? 'Booking…' : when === 'later' ? 'Schedule truck' : 'Book truck'}
               </Button>
             </>
@@ -182,11 +216,11 @@ export function Book() {
       <PlacePicker
         open={picking != null}
         title={picking === 'pickup' ? 'Pickup' : 'Drop-off'}
-        exclude={picking === 'pickup' ? dropoffId : pickupId}
+        near={picking === 'pickup' ? pickup : dropoff ?? pickup}
         onClose={() => setPicking(null)}
-        onSelect={(id) => {
-          if (picking === 'pickup') setPickupId(id);
-          else setDropoffId(id);
+        onSelect={(p) => {
+          if (picking === 'pickup') setPickup(p);
+          else setDropoff(p);
           setPicking(null);
         }}
       />

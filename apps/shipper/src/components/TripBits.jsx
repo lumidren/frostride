@@ -46,7 +46,7 @@ export function LoadSummary({ trip }) {
         {trip.pickup.name} to {trip.dropoff.name}
       </Typography>
       <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-        {trip.tempPreset.label} {trip.tempPreset.range} · {trip.pallets} {trip.pallets === 1 ? 'pallet' : 'pallets'} · {cargoLabel(trip.cargo)} · {trip.distanceKm} km
+        {trip.tempPreset.label} {trip.tempPreset.range} · {trip.pallets} {trip.pallets === 1 ? 'pallet' : 'pallets'} · {cargoLabel(trip.cargo)} · {Math.round(trip.distanceKm)} km
       </Typography>
     </Box>
   );

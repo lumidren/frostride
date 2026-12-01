@@ -1,18 +1,168 @@
-import { useMemo, useState } from 'react';
-import { Box, Dialog, IconButton, InputAdornment, List, ListItemButton, ListItemText, ListSubheader, TextField, Typography } from '@mui/material';
+import { useEffect, useMemo, useState } from 'react';
+import { Alert, Box, Button, Dialog, IconButton, InputAdornment, List, ListItemButton, ListItemText, ListSubheader, TextField, Typography } from '@mui/material';
 import CloseRounded from '@mui/icons-material/CloseRounded';
 import SearchRounded from '@mui/icons-material/SearchRounded';
-import { PLACES, REGIONS } from '@frostride/data';
-import { colors } from '@frostride/ui';
+import MyLocationRounded from '@mui/icons-material/MyLocationRounded';
+import PlaceOutlined from '@mui/icons-material/PlaceOutlined';
+import ArrowBackRounded from '@mui/icons-material/ArrowBackRounded';
+import { useMapEvents } from 'react-leaflet';
+import { REGIONS, api } from '@frostride/data';
+import { useQuery } from '@frostride/data/react';
+import { Glass, colors } from '@frostride/ui';
+import { MapView } from '@frostride/ui/map';
 
-/** Full-screen list of places to pick a pickup or drop-off from. */
-export function PlacePicker({ open, title, exclude, onClose, onSelect }) {
+const CAIRO = { lat: 30.05, lng: 31.3 };
+
+function CenterWatcher({ onMove }) {
+  const map = useMapEvents({
+    moveend: () => {
+      const c = map.getCenter();
+      onMove({ lat: Math.round(c.lat * 1e6) / 1e6, lng: Math.round(c.lng * 1e6) / 1e6 });
+    },
+  });
+  return null;
+}
+
+function currentPosition() {
+  return new Promise((resolve, reject) => {
+    if (!navigator.geolocation) return reject(new Error('This phone cannot share its location.'));
+    navigator.geolocation.getCurrentPosition(
+      (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude }),
+      () => reject(new Error('Location is off. Allow it in your browser settings, or search instead.')),
+      { enableHighAccuracy: true, timeout: 12_000, maximumAge: 60_000 },
+    );
+  });
+}
+
+/** Choose a spot on the map: the pin stays in the middle while the map moves. */
+function PinMode({ start, onBack, onPick }) {
+  const [center, setCenter] = useState(start);
+  const [place, setPlace] = useState(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    setPlace(null);
+    setError('');
+    const t = setTimeout(async () => {
+      setBusy(true);
+      try {
+        const p = await api.reversePlace(center.lat, center.lng);
+        if (alive) setPlace(p);
+      } catch (err) {
+        if (alive) setError(err.message);
+      } finally {
+        if (alive) setBusy(false);
+      }
+    }, 700);
+    return () => {
+      alive = false;
+      clearTimeout(t);
+    };
+  }, [center.lat, center.lng]);
+
+  return (
+    <Box sx={{ position: 'relative', flex: 1 }}>
+      <MapView center={[start.lat, start.lng]} zoom={16} label="Move the map to place the pin">
+        <CenterWatcher onMove={setCenter} />
+      </MapView>
+      <Box aria-hidden sx={{ position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%, -100%)', zIndex: 10, pointerEvents: 'none' }}>
+        <PlaceOutlined sx={{ fontSize: 44, color: colors.primaryDark, filter: 'drop-shadow(0 2px 4px rgba(11,31,51,.3))' }} />
+      </Box>
+      <Glass sx={{ position: 'absolute', top: 12, left: 12, zIndex: 11 }} radius={999}>
+        <IconButton aria-label="Back to search" onClick={onBack}>
+          <ArrowBackRounded />
+        </IconButton>
+      </Glass>
+      <Glass radius={20} sx={{ position: 'absolute', left: 8, right: 8, bottom: 'calc(env(safe-area-inset-bottom, 0px) + 8px)', zIndex: 11, p: 2, display: 'grid', gap: 1.5 }}>
+        <Box sx={{ minHeight: 44 }} aria-live="polite">
+          {place ? (
+            <>
+              <Typography sx={{ fontWeight: 600 }}>{place.name}</Typography>
+              <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                {place.detail || 'Pinned spot'}
+              </Typography>
+            </>
+          ) : (
+            <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+              {error || (busy ? 'Finding the address…' : 'Move the map so the pin sits on the gate or loading bay.')}
+            </Typography>
+          )}
+        </Box>
+        <Button variant="contained" size="large" disabled={!place} onClick={() => onPick(place)}>
+          Use this spot
+        </Button>
+      </Glass>
+    </Box>
+  );
+}
+
+/** Full-screen picker: search, current location, a pin on the map, or a saved place. */
+export function PlacePicker({ open, title, near, onClose, onSelect }) {
   const [q, setQ] = useState('');
-  const groups = useMemo(() => {
-    const term = q.trim().toLowerCase();
-    const hits = PLACES.filter((p) => !term || `${p.name} ${p.area} ${p.region}`.toLowerCase().includes(term));
-    return REGIONS.map((r) => ({ region: r, places: hits.filter((p) => p.region === r) })).filter((g) => g.places.length);
+  const [results, setResults] = useState(null);
+  const [searching, setSearching] = useState(false);
+  const [error, setError] = useState('');
+  const [pin, setPin] = useState(null);
+  const [locating, setLocating] = useState(false);
+  const { data: suggestions } = useQuery(() => (open ? api.suggestions() : Promise.resolve(null)), [open], { live: false });
+
+  useEffect(() => {
+    const term = q.trim();
+    if (term.length < 3) {
+      setResults(null);
+      return undefined;
+    }
+    let alive = true;
+    const t = setTimeout(async () => {
+      setSearching(true);
+      setError('');
+      try {
+        const r = await api.searchPlaces(term);
+        if (alive) setResults(r);
+      } catch (err) {
+        if (alive) setError(err.message);
+      } finally {
+        if (alive) setSearching(false);
+      }
+    }, 600);
+    return () => {
+      alive = false;
+      clearTimeout(t);
+    };
   }, [q]);
+
+  const popular = useMemo(() => {
+    const list = suggestions?.popular ?? [];
+    return REGIONS.map((r) => ({ region: r, places: list.filter((p) => p.region === r) })).filter((g) => g.places.length);
+  }, [suggestions]);
+
+  function reset() {
+    setQ('');
+    setResults(null);
+    setError('');
+    setPin(null);
+  }
+
+  async function useMyLocation() {
+    setLocating(true);
+    setError('');
+    try {
+      const pos = await currentPosition();
+      onSelect(await api.reversePlace(pos.lat, pos.lng));
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLocating(false);
+    }
+  }
+
+  const Row = ({ p }) => (
+    <ListItemButton onClick={() => onSelect(p)} sx={{ py: 1 }}>
+      <ListItemText primary={p.name} secondary={p.detail || null} slotProps={{ primary: { sx: { fontWeight: 600 } } }} />
+    </ListItemButton>
+  );
 
   return (
     <Dialog
@@ -21,54 +171,93 @@ export function PlacePicker({ open, title, exclude, onClose, onSelect }) {
       fullScreen
       aria-labelledby="place-picker-title"
       slotProps={{
-        paper: { sx: { borderRadius: 0, maxWidth: 480, mx: 'auto', bgcolor: 'rgba(255,255,255,0.94)' } },
-        transition: { onExited: () => setQ('') },
+        paper: { sx: { borderRadius: 0, maxWidth: 480, mx: 'auto', bgcolor: '#FFFFFF', backdropFilter: 'none', boxShadow: 'none', border: 'none', display: 'flex', flexDirection: 'column' } },
+        transition: { onExited: reset },
       }}
     >
-      <Box sx={{ pt: 'env(safe-area-inset-top, 0px)', px: 2, pb: 1, borderBottom: `1px solid ${colors.line}` }}>
-        <Box sx={{ height: 56, display: 'flex', alignItems: 'center', gap: 1 }}>
-          <Typography id="place-picker-title" component="h2" variant="h3" sx={{ flex: 1 }}>
-            {title}
-          </Typography>
-          <IconButton aria-label="Close" onClick={onClose} edge="end">
-            <CloseRounded />
-          </IconButton>
-        </Box>
-        <TextField
-          autoFocus
-          placeholder="Search city or area"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          size="small"
-          slotProps={{
-            input: {
-              startAdornment: (
-                <InputAdornment position="start">
-                  <SearchRounded fontSize="small" sx={{ color: 'text.secondary' }} />
-                </InputAdornment>
-              ),
-            },
-            htmlInput: { 'aria-label': 'Search places', type: 'search' },
-          }}
-        />
-      </Box>
-      <List sx={{ overflowY: 'auto', px: 1, pb: 4 }} subheader={<li />}>
-        {groups.length === 0 && (
-          <Typography sx={{ color: 'text.secondary', p: 2 }}>No place matches “{q}”. Frostride covers Cairo, Alexandria, the Delta, the Canal and Upper Egypt.</Typography>
-        )}
-        {groups.map((g) => (
-          <li key={g.region}>
-            <ul style={{ padding: 0 }}>
-              <ListSubheader sx={{ bgcolor: 'transparent', color: 'text.secondary', fontWeight: 600, lineHeight: '36px', position: 'static' }}>{g.region}</ListSubheader>
-              {g.places.map((p) => (
-                <ListItemButton key={p.id} disabled={p.id === exclude} onClick={() => onSelect(p.id)} sx={{ py: 1 }}>
-                  <ListItemText primary={p.name} secondary={p.area === p.name ? p.region : p.area} slotProps={{ primary: { sx: { fontWeight: 600 } } }} />
-                </ListItemButton>
-              ))}
-            </ul>
-          </li>
-        ))}
-      </List>
+      {pin ? (
+        <PinMode start={pin} onBack={() => setPin(null)} onPick={onSelect} />
+      ) : (
+        <>
+          <Box sx={{ pt: 'env(safe-area-inset-top, 0px)', px: 2, pb: 1.5, borderBottom: `1px solid ${colors.line}` }}>
+            <Box sx={{ height: 56, display: 'flex', alignItems: 'center', gap: 1 }}>
+              <Typography id="place-picker-title" component="h2" variant="h3" sx={{ flex: 1 }}>
+                {title}
+              </Typography>
+              <IconButton aria-label="Close" onClick={onClose} edge="end">
+                <CloseRounded />
+              </IconButton>
+            </Box>
+            <TextField
+              autoFocus
+              placeholder="Search address, area or company"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              size="small"
+              slotProps={{
+                input: {
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <SearchRounded fontSize="small" sx={{ color: 'text.secondary' }} />
+                    </InputAdornment>
+                  ),
+                },
+                htmlInput: { 'aria-label': 'Search places', type: 'search', maxLength: 120 },
+              }}
+            />
+            <Box sx={{ display: 'flex', gap: 1, mt: 1.5 }}>
+              <Button size="small" variant="outlined" startIcon={<MyLocationRounded />} onClick={useMyLocation} disabled={locating}>
+                {locating ? 'Locating…' : 'My location'}
+              </Button>
+              <Button size="small" variant="outlined" startIcon={<PlaceOutlined />} onClick={() => setPin(near ?? CAIRO)}>
+                Choose on map
+              </Button>
+            </Box>
+          </Box>
+          <List sx={{ overflowY: 'auto', px: 1, pb: 4, flex: 1 }} subheader={<li />}>
+            {error && (
+              <Alert severity="error" sx={{ m: 1 }}>
+                {error}
+              </Alert>
+            )}
+            {results ? (
+              <>
+                {searching && <Typography sx={{ color: 'text.secondary', p: 2 }}>Searching…</Typography>}
+                {!searching && results.length === 0 && (
+                  <Typography sx={{ color: 'text.secondary', p: 2 }}>No match for “{q}”. Try another spelling, or choose the spot on the map.</Typography>
+                )}
+                {results.map((p) => (
+                  <Row key={`${p.lat},${p.lng}`} p={p} />
+                ))}
+              </>
+            ) : (
+              <>
+                {q.trim().length > 0 && q.trim().length < 3 && <Typography sx={{ color: 'text.secondary', p: 2 }}>Keep typing…</Typography>}
+                {suggestions?.recent?.length > 0 && (
+                  <li>
+                    <ul style={{ padding: 0 }}>
+                      <ListSubheader sx={{ bgcolor: 'transparent', color: 'text.secondary', fontWeight: 600, lineHeight: '36px', position: 'static' }}>Recent</ListSubheader>
+                      {suggestions.recent.map((p) => (
+                        <Row key={`r${p.lat},${p.lng}`} p={p} />
+                      ))}
+                    </ul>
+                  </li>
+                )}
+                {popular.map((g) => (
+                  <li key={g.region}>
+                    <ul style={{ padding: 0 }}>
+                      <ListSubheader sx={{ bgcolor: 'transparent', color: 'text.secondary', fontWeight: 600, lineHeight: '36px', position: 'static' }}>{g.region}</ListSubheader>
+                      {g.places.map((p) => (
+                        <Row key={`${p.lat},${p.lng}`} p={p} />
+                      ))}
+                    </ul>
+                  </li>
+                ))}
+              </>
+            )}
+          </List>
+        </>
+      )}
     </Dialog>
   );
 }

@@ -6,22 +6,23 @@ import { useSession } from '../session.jsx';
 
 export function SignIn() {
   const { refresh } = useSession();
-  const [newPhone, setNewPhone] = useState(null);
+  const [signupToken, setSignupToken] = useState(null);
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  if (newPhone) {
+  if (signupToken) {
     async function create(e) {
       e.preventDefault();
       setBusy(true);
       setError('');
       try {
-        await api.signUpShipper({ phone: newPhone, name });
+        await api.signUpShipper({ signupToken, name });
         refresh();
       } catch (err) {
         setError(err.message);
         setBusy(false);
+        if (err.code === 'signup_expired') setSignupToken(null);
       }
     }
     return (
@@ -33,7 +34,7 @@ export function SignIn() {
           </Typography>
           <Typography sx={{ color: 'text.secondary' }}>This name shows on bookings and receipts.</Typography>
         </Box>
-        <TextField label="Company name" value={name} onChange={(e) => setName(e.target.value)} autoFocus slotProps={{ htmlInput: { autoComplete: 'organization', maxLength: 60 } }} />
+        <TextField label="Company name" value={name} onChange={(e) => setName(e.target.value)} autoFocus slotProps={{ htmlInput: { autoComplete: 'organization', maxLength: 80 } }} />
         {error && <Alert severity="error">{error}</Alert>}
         <Button type="submit" variant="contained" size="large" disabled={busy || name.trim().length < 2}>
           {busy ? 'Please wait…' : 'Create account'}
@@ -47,18 +48,10 @@ export function SignIn() {
       requestCode={(phone) => api.requestCode(phone)}
       formatPhone={formatPhone}
       verify={async (phone, code) => {
-        const res = await api.verifyCode('shipper', phone, code);
-        if (res.isNew) setNewPhone(phone);
+        const res = await api.verifyCode(phone, code);
+        if (res.isNew) setSignupToken(res.signupToken);
         else refresh();
       }}
-      hint={
-        api.demo
-          ? (step) =>
-              step === 'phone'
-                ? 'Demo build: use 0100 555 0101 for a company with trips, or any other number to start fresh.'
-                : 'Demo build: any 4 digits work.'
-          : undefined
-      }
     />
   );
 }

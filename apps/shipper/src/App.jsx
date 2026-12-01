@@ -1,5 +1,5 @@
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { Box, CircularProgress } from '@mui/material';
+import { Alert, Box, Button, CircularProgress } from '@mui/material';
 import MapOutlined from '@mui/icons-material/MapOutlined';
 import ReceiptLongOutlined from '@mui/icons-material/ReceiptLongOutlined';
 import PersonOutlineRounded from '@mui/icons-material/PersonOutlineRounded';
@@ -11,6 +11,7 @@ import { LiveTrip } from './screens/LiveTrip.jsx';
 import { Trips } from './screens/Trips.jsx';
 import { TripDetails } from './screens/TripDetails.jsx';
 import { Account } from './screens/Account.jsx';
+import { Track } from './screens/Track.jsx';
 
 const TABS = [
   { value: '/', label: 'Book', icon: <MapOutlined /> },
@@ -25,7 +26,7 @@ function tabFor(pathname) {
 }
 
 function Shell() {
-  const { me, loading } = useSession();
+  const { me, loading, error, refresh } = useSession();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -34,6 +35,19 @@ function Shell() {
       <MobileShell>
         <Box sx={{ display: 'grid', placeItems: 'center', height: '100%' }}>
           <CircularProgress aria-label="Loading" />
+        </Box>
+      </MobileShell>
+    );
+  }
+
+  if (error && me === undefined) {
+    return (
+      <MobileShell>
+        <Box sx={{ p: 3, display: 'grid', gap: 2 }}>
+          <Alert severity="error">{error.message}</Alert>
+          <Button variant="contained" onClick={refresh}>
+            Try again
+          </Button>
         </Box>
       </MobileShell>
     );
@@ -62,6 +76,17 @@ function Shell() {
 }
 
 export function App() {
+  const location = useLocation();
+  // Tracking links work without signing in.
+  if (location.pathname.startsWith('/t/')) {
+    return (
+      <MobileShell>
+        <Routes>
+          <Route path="/t/:token" element={<Track />} />
+        </Routes>
+      </MobileShell>
+    );
+  }
   return (
     <SessionProvider>
       <Shell />

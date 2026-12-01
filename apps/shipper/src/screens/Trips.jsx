@@ -3,19 +3,21 @@ import { Box, ButtonBase, Typography } from '@mui/material';
 import { EmptyState, LiveDot, Page, SectionLabel, colors } from '@frostride/ui';
 import { api, formatDayTime, formatEGP } from '@frostride/data';
 import { useQuery } from '@frostride/data/react';
-import { useSession } from '../session.jsx';
 
 function when(t) {
   if (t.status === 'scheduled') return t.pickupAt;
-  return t.times?.deliveredAt ?? t.cancelledAt ?? t.createdAt;
+  return t.times?.deliveredAt ?? t.cancelledAt ?? t.expiredAt ?? t.createdAt;
 }
 
 function details(t) {
   const load = `${t.tempPreset.label} · ${t.pallets} ${t.pallets === 1 ? 'pallet' : 'pallets'}`;
   if (t.status === 'cancelled') return `${formatDayTime(when(t))} · Cancelled`;
+  if (t.status === 'expired') return `${formatDayTime(when(t))} · No truck found`;
   if (t.live || t.status === 'searching') return `${t.statusLabel} · ${load}`;
   return `${formatDayTime(when(t))} · ${load}`;
 }
+
+const closedUnpaid = (t) => t.status === 'cancelled' || t.status === 'expired';
 
 export function TripRow({ trip, onClick }) {
   const active = trip.live || trip.status === 'searching';
@@ -25,7 +27,7 @@ export function TripRow({ trip, onClick }) {
         <Typography sx={{ fontWeight: 600, minWidth: 0 }} noWrap>
           {trip.pickup.name} to {trip.dropoff.name}
         </Typography>
-        <Typography sx={{ fontWeight: 600, whiteSpace: 'nowrap', color: trip.status === 'cancelled' ? 'text.secondary' : 'text.primary', textDecoration: trip.status === 'cancelled' ? 'line-through' : 'none' }}>
+        <Typography sx={{ fontWeight: 600, whiteSpace: 'nowrap', color: closedUnpaid(trip) ? 'text.secondary' : 'text.primary', textDecoration: closedUnpaid(trip) ? 'line-through' : 'none' }}>
           {formatEGP(trip.price.total)}
         </Typography>
       </Box>
@@ -40,15 +42,14 @@ export function TripRow({ trip, onClick }) {
 }
 
 export function Trips() {
-  const { me } = useSession();
   const navigate = useNavigate();
-  const { data: trips } = useQuery(() => api.trips({ shipperId: me.id }), [me.id]);
+  const { data: trips } = useQuery(() => api.trips(), []);
   if (!trips) return <Page title="Trips" />;
 
   const now = trips.filter((t) => t.live || t.status === 'searching');
   const upcoming = trips.filter((t) => t.status === 'scheduled');
-  const past = trips.filter((t) => t.status === 'delivered' || t.status === 'cancelled');
-  const open = (t) => navigate(t.status === 'delivered' || t.status === 'cancelled' ? `/trips/${t.id}` : `/trip/${t.id}`);
+  const past = trips.filter((t) => ['delivered', 'cancelled', 'expired'].includes(t.status));
+  const open = (t) => navigate(t.status === 'delivered' || t.status === 'cancelled' || t.status === 'expired' ? `/trips/${t.id}` : `/trip/${t.id}`);
 
   return (
     <Page title="Trips">
