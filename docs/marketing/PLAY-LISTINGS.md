@@ -66,7 +66,7 @@ Questions: `[client to fill: phone and email]`
 
 **Short description**
 - EN: `Loads for your reefer truck near you. See the pay before you accept.` (68)
-- AR: `نقلات لعربيتك التلاجة قريبة منك. اعرف هتاخد كام قبل ما توافق.` (61)
+- AR: `نقلات لعربيتك الثلاجة قريبة منك. اعرف هتاخد كام قبل ما توافق.` (61)
 
 **Full description (EN)**
 

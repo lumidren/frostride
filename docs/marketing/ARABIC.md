@@ -14,16 +14,24 @@ The brand name in Arabic letters is the client's choice: `[client to fill: فر�
 
 ## What people search for
 
-These are the words Egyptians use for this, in listings and directories: عربية تبريد، عربية تلاجة، تريلا تلاجة، نقل مبرد، شحن مبرد، نقل مجمدات. In English: refrigerated truck Cairo, reefer truck Egypt, cold chain transport Egypt. Search volumes were not measured (no keyword tool without signing up). `[client to fill: check in Google Search Console after launch]`
+From Google's suggestions in Egypt on 2 December 2026. These show how people phrase it, not how many search; check volumes in Google Search Console after launch.
+
+- **The everyday words:** عربية ثلاجة and عربيات ثلاجة, written with ث though people say تلاجة. Most often with للايجار (for hire) and a size: جامبو، ربع نقل، نص نقل، دبابة.
+- **Formal:** شاحنة مبردة, mostly with للبيع (for sale). News and officials say شاحنات مبردة and النقل المبرد, and call the fare النولون.
+- **Mostly Saudi suggestions:** نقل مبرد and شحن مبرد.
+- **No suggestions:** تريلا تلاجة, نقل بضائع مبردة.
+- **English:** cold chain logistics in Egypt, refrigerated truck Cairo, reefer truck Egypt.
+
+So the Arabic page's title and first lines should say عربية ثلاجة and عربيات ثلاجة, with للايجار and the truck sizes in the text.
 
 ## Site: first screen
 
 Written the way an Egyptian business would say it, not translated word for word.
 
-- **Headline:** عربيات تبريد وقت ما تحتاجها.
+- **Headline:** عربيات ثلاجة وقت ما تحتاجها.
 - **Under it:** لشركات الأغذية والأدوية اللي بتنقل بضاعة مبردة أو مجمدة في مصر. اعرف السعر قبل ما تحجز، تابع العربية على الخريطة، ودرجة الحرارة مكتوبة في الإيصال.
 - **Buttons:** احجز عربية · اشتغل معانا
-- **Line for drivers:** عندك عربية تلاجة؟ نقلات قريبة منك، وتعرف هتاخد كام قبل ما توافق.
+- **Line for drivers:** عندك عربية ثلاجة؟ نقلات قريبة منك، وتعرف هتاخد كام قبل ما توافق.
 
 ## Site: how it works
 
@@ -57,7 +65,8 @@ Keep the code first in the sign-in text, so it shows in the phone's notification
 
 ## Words to use and to avoid
 
-- Say **عربية تبريد** or **عربية تلاجة**, not شاحنة مبردة (that reads like a translation).
+- Say **عربية ثلاجة** (written with ث, the way people search) or **عربية تبريد**. Keep شاحنة مبردة for formal papers; on the site and in messages it reads like a translation.
+- Say **السعر** or **الأجرة** to shippers; drivers and brokers also say **النولون**. Never promise "no commission": Frostride keeps a share. Say what is true instead: the pay is shown before you accept, with no haggling.
 - Say **نقلة** for a trip with a driver, **شحنة** for the cargo, **بالتة** for a pallet, **نمرة** for a plate.
 - Say **كاش**, not نقدًا, in the apps and messages.
 - Avoid formal MSA in the apps (يرجى، الرجاء). Short, polite Egyptian: من فضلك، لو سمحت.

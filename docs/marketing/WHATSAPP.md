@@ -16,7 +16,7 @@ Five messages, Egyptian Arabic first, English under each. Send them one to one f
 
 ## 3. Driver invite
 
-> أهلاً يا [الاسم]، معاك [اسمك] من فروست رايد. عندنا نقلات تبريد في [المدينة] لعربيات التلاجة. النقلة بترن على موبايلك، وبتعرف الأجرة قبل ما توافق، ومفيش اشتراك. محتاج رخصة القيادة ورخصة العربية وموبايل أندرويد. نزّل التطبيق من هنا: [اللينك]، ولو عندك أي سؤال كلمني على الرقم ده.
+> أهلاً يا [الاسم]، معاك [اسمك] من فروست رايد. عندنا نقلات تبريد في [المدينة] لعربيات الثلاجة. النقلة بترن على موبايلك، وبتعرف الأجرة قبل ما توافق، ومفيش اشتراك. محتاج رخصة القيادة ورخصة العربية وموبايل أندرويد. نزّل التطبيق من هنا: [اللينك]، ولو عندك أي سؤال كلمني على الرقم ده.
 
 > Hi [name], this is [your name] from Frostride. We have refrigerated loads in [city] for reefer trucks. Requests ring on your phone, you see the pay before you accept, and there is nothing to pay to join. You need your driving licence, the truck licence and an Android phone. Get the app here: [link], and call me on this number with any question.
 
@@ -28,7 +28,7 @@ Five messages, Egyptian Arabic first, English under each. Send them one to one f
 
 ## 5. Referral
 
-> أستاذ [الاسم]، سعيدين إن النقلات ماشية معاك كويس. لو تعرف حد في شركة تانية بيدوّر على عربيات تبريد، أو صاحب عربية تلاجة عايز نقلات، ابعت لي رقمه بعد ما تستأذنه، وأنا أكلمه بنفسي.
+> أستاذ [الاسم]، سعيدين إن النقلات ماشية معاك كويس. لو تعرف حد في شركة تانية بيدوّر على عربيات تبريد، أو صاحب عربية ثلاجة عايز نقلات، ابعت لي رقمه بعد ما تستأذنه، وأنا أكلمه بنفسي.
 
 > Mr/Ms [name], glad the trips are going well. If you know someone at another company looking for reefer trucks, or a reefer truck owner looking for loads, send me their number once they've said it's fine, and I'll call them myself.
 
