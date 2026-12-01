@@ -83,6 +83,8 @@ test('rate limits: long keys are hashed, and windows are per key', () => {
 
 test('settings: production needs real secrets, a live https address needs production mode', () => {
   assert.throws(() => loadConfig({ NODE_ENV: 'production' }), /APP_SECRET/);
+  const prod = { NODE_ENV: 'production', APP_SECRET: 's'.repeat(40), PUBLIC_URL: 'https://f.example', SMS_PROVIDER: 'twilio', TWILIO_ACCOUNT_SID: 'AC1', TWILIO_AUTH_TOKEN: 't', TWILIO_FROM: '+1', GEOCODER_EMAIL: 'a@b.c', DATA_DIR: ':memory:' };
+  assert.throws(() => loadConfig({ ...prod, ADMIN_MFA: 'optional' }), /ADMIN_MFA/, 'REVIEW S8: no switching the authenticator off in production');
   assert.throws(() => loadConfig({ NODE_ENV: 'development', PUBLIC_URL: 'https://frostride.example', DATA_DIR: ':memory:' }), /NODE_ENV/);
   const dir = mkdtempSync(path.join(tmpdir(), 'frostride-cfg-'));
   try {

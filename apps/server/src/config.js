@@ -108,5 +108,6 @@ export function loadConfig(env = process.env) {
     throw new Error('GEOCODER_EMAIL is required when using the public OpenStreetMap geocoder (their usage policy asks for a contact address).');
   }
   if (!['required', 'optional'].includes(config.adminMfa)) throw new Error('ADMIN_MFA must be "required" or "optional".');
+  if (production && config.adminMfa !== 'required') throw new Error('ADMIN_MFA cannot be switched off in production: team accounts need an authenticator app.');
   return config;
 }
