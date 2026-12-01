@@ -9,7 +9,7 @@ erDiagram
   users ||--o| shippers : "is a"
   users ||--o| drivers : "is a"
   users ||--o{ sessions : "signs in with"
-  drivers ||--|{ driver_documents : uploads
+  users ||--o{ driver_documents : "uploads (drivers)"
   driver_documents }o--|| files : "stored as"
   users ||--o{ trips : "books (shipper)"
   users ||--o{ trips : "drives (driver)"
@@ -17,9 +17,9 @@ erDiagram
   users ||--o{ trip_offers : receives
   trips ||--o{ temp_readings : records
   trips ||--o{ trip_track : records
-  trips }o--o| files : "pickup and delivery photos"
+  trips }o..o| files : "photos (by id, no foreign key)"
   users ||--o{ payouts : "is settled in"
-  users ||--o{ audit_log : "acts in"
+  users ||..o{ audit_log : "acts in (by id, no foreign key)"
 
   users {
     text id PK
@@ -140,7 +140,7 @@ erDiagram
   }
   sms_log {
     int at
-    text kind "code"
+    text kind "code or code:new"
     text phone
   }
 ```
@@ -164,7 +164,12 @@ erDiagram
 | `payouts` | Settled driver weeks | Amount is earnings minus cash the driver kept. |
 | `audit_log` | Team actions and driver drops | Approvals, rejections, suspensions, sensor keys, payouts, invoice changes, pricing, cancellations. |
 | `geo_cache` | Address and route lookups | 7 to 30 days; keeps the map services' load and cost down. |
-| `sms_log` | When each sign-in code was texted, and to which number | Enforces the per-number and platform-wide text limits across restarts. Kept 30 days. |
+| `sms_log` | When each sign-in code was texted, and to which number | Written only after the text was sent. `code` = a number with an account, `code:new` = a new number; only new numbers count toward the platform-wide limit, every number toward its own daily cap. Kept 30 days. |
+| `schema_version` | The number of the last migration run | Migrations run in order at start, each in a transaction. |
+
+## Indexes
+
+Besides the primary keys and unique columns: trips by shipper and by driver (each with creation time, and each with status), by status, and by creation time; offers by driver; readings and track points by trip; sessions by token hash; texts by time and by phone; and the time columns the clean-up deletes by.
 
 ## Trip status values
 
