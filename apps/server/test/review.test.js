@@ -496,6 +496,30 @@ test('ENG-8: a warm empty truck on its way to pickup sends no alert and does not
   assert.equal(alerts(), 1, 'the first warm reading with cargo on board alerts at once');
 });
 
+test('ENG-8: after a driver drops a trip, the next truck starts with no old reading or alert timer', async () => {
+  const a = await admin();
+  const s = await signUpShipper('01001116401');
+  const first = await onlineDriver('01005556401', 'ENG 6401', { lat: OBOUR.lat, lng: OBOUR.lng });
+  const { data: key } = await a('POST', `/api/admin/drivers/${first.me.id}/sensor-key`);
+  const { data } = await book(s);
+  app.service.dispatch();
+  assert.equal((await first.call('POST', `/api/driver/trips/${data.trip.id}/accept`)).status, 200);
+  await fetch(`${base}/api/telemetry`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${key.key}` }, body: JSON.stringify({ temperature: 3 }) });
+  app.db.run('UPDATE trips SET last_alert_at = ? WHERE id = ?', Date.now(), data.trip.id);
+  assert.equal((await s.call('GET', `/api/shipper/trips/${data.trip.id}`)).data.trip.temperature, 3);
+  assert.equal((await first.call('POST', `/api/driver/trips/${data.trip.id}/abandon`)).status, 200);
+  assert.equal(app.db.one('SELECT last_alert_at FROM trips WHERE id = ?', data.trip.id).last_alert_at, null);
+  const second = await onlineDriver('01005556402', 'ENG 6402', { lat: OBOUR.lat, lng: OBOUR.lng });
+  // Earlier tests leave drivers online and loads open: make this the only match.
+  app.db.run('UPDATE drivers SET online = 0 WHERE user_id <> ?', second.me.id);
+  app.db.run("UPDATE trips SET status = 'cancelled', cancelled_at = ?, cancelled_by = 'admin' WHERE status = 'searching' AND id <> ?", Date.now(), data.trip.id);
+  app.db.run("UPDATE trip_offers SET response = 'closed' WHERE response IS NULL");
+  app.service.dispatch();
+  assert.equal((await second.call('POST', `/api/driver/trips/${data.trip.id}/accept`)).status, 200);
+  assert.equal((await s.call('GET', `/api/shipper/trips/${data.trip.id}`)).data.trip.temperature, null, "the first truck's reading is not shown as this truck's");
+  await s.call('POST', `/api/shipper/trips/${data.trip.id}/cancel`);
+});
+
 test('ENG-6: marking invoices paid covers only the amount the team saw', async () => {
   const a = await admin();
   const s = await signUpShipper('01001116101');

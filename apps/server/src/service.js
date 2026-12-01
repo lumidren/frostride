@@ -173,7 +173,9 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
   }
 
   function currentTemp(t) {
-    const r = db.one('SELECT at, value, source FROM temp_readings WHERE trip_id = ? ORDER BY at DESC LIMIT 1', t.id);
+    // Only this truck's readings: a trip dropped by another driver may hold theirs.
+    if (t.accepted_at == null) return null;
+    const r = db.one('SELECT at, value, source FROM temp_readings WHERE trip_id = ? AND at >= ? ORDER BY at DESC LIMIT 1', t.id, t.accepted_at);
     if (!r) return null;
     // Only a sensor gives a live reading; a driver's reading is shown as a past reading.
     const fresh = r.source === 'sensor' && Date.now() - r.at < SENSOR_FRESH;
@@ -909,7 +911,7 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
     if (!['accepted', 'at_pickup'].includes(t.status)) throw bad('too_late', 'The cargo is on board. Call Frostride if you cannot finish.');
     const now = Date.now();
     db.run(
-      "UPDATE trips SET status = 'searching', driver_id = NULL, accepted_at = NULL, arrived_at = NULL, approach_json = NULL, search_started_at = ? WHERE id = ? AND driver_id = ? AND status IN ('accepted', 'at_pickup')",
+      "UPDATE trips SET status = 'searching', driver_id = NULL, accepted_at = NULL, arrived_at = NULL, approach_json = NULL, last_alert_at = NULL, search_started_at = ? WHERE id = ? AND driver_id = ? AND status IN ('accepted', 'at_pickup')",
       now,
       id,
       user.id,
