@@ -51,7 +51,9 @@ export function FitBounds({ points, fitKey, padding = {}, maxZoom = 13 }) {
       paddingTopLeft: [left, top],
       paddingBottomRight: [right, safeBottom],
       maxZoom,
-      animate: true,
+      // Background pages get no animation frames, so an animated move would
+      // never finish. Jump straight there instead.
+      animate: typeof document === 'undefined' || document.visibilityState === 'visible',
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map, fitKey]);
@@ -101,6 +103,38 @@ function truckHtml(bearing) {
 <rect x="15" y="4" width="14" height="10" rx="3.5" fill="${colors.primary}" stroke="${colors.primaryDark}" stroke-width="1.5"/>
 <rect x="17" y="18" width="10" height="16" rx="2" fill="${colors.ice}"/>
 </svg></div>`;
+}
+
+/**
+ * Everything a trip needs on the map: route, drive to the pickup, pickup and
+ * drop-off pins and the truck. Fits the view when the trip moves to a new step.
+ * `trip` is a trip view from the API (status, lines, route, approach, position).
+ */
+export function TripLayers({ trip, padding, fit = true, showTruck = true }) {
+  const { status, lines, route, approach, position } = trip;
+  const live = status === 'accepted' || status === 'at_pickup' || status === 'on_road';
+  const fitPoints = useMemo(() => {
+    if (status === 'accepted') return approach.points;
+    if (status === 'at_pickup') return approach.points.slice(-6).concat(route.points.slice(0, 6));
+    if (status === 'on_road' && lines.remaining) return lines.remaining;
+    return route.points;
+    // Refit only when the step changes, not on every position update.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status, trip.id]);
+
+  return (
+    <>
+      {lines.done && <RouteLine points={lines.done} variant="done" />}
+      <RouteLine points={lines.remaining} />
+      {lines.approach && <RouteLine points={lines.approach} variant="approach" />}
+      <PlaceMarker position={route.points[0]} kind="pickup" title={`Pickup: ${trip.pickup.name}`} />
+      <PlaceMarker position={route.points.at(-1)} kind="dropoff" title={`Drop-off: ${trip.dropoff.name}`} />
+      {showTruck && live && position && (
+        <TruckMarker position={[position.lat, position.lng]} bearing={position.bearing} title={trip.driver ? `${trip.driver.name}, ${trip.driver.plate}` : 'Truck'} />
+      )}
+      {fit && <FitBounds points={fitPoints} fitKey={`${trip.id}|${status}|${Math.round((padding?.bottom ?? 0) / 60)}`} padding={padding} maxZoom={14} />}
+    </>
+  );
 }
 
 /** The truck seen from above, turned to face where it is going. */

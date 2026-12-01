@@ -1,10 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Alert, Box, Button, Divider, IconButton, LinearProgress, Typography } from '@mui/material';
 import ArrowBackRounded from '@mui/icons-material/ArrowBackRounded';
 import { BottomSheet, ConfirmDialog, EmptyState, Glass, InfoRow, Page, StatusSteps, TAB_BAR_HEIGHT, TempReading } from '@frostride/ui';
-import { FitBounds, MapView, PlaceMarker, RouteLine, TruckMarker } from '@frostride/ui/map';
-import { STEPS, api, formatDayTime, formatDuration, formatEGP, formatRange, formatTemp, formatTime, restOfPath, slicePath } from '@frostride/data';
+import { MapView, TripLayers } from '@frostride/ui/map';
+import { STEPS, api, formatDayTime, formatDuration, formatEGP, formatRange, formatTemp, formatTime } from '@frostride/data';
 import { useAction, useNow, useQuery } from '@frostride/data/react';
 import { DriverRow, LoadSummary } from '../components/TripBits.jsx';
 
@@ -22,32 +22,9 @@ function etaText(trip) {
 }
 
 function MapLayers({ trip, sheetH }) {
-  const { route, approach, status, legKm, leg, position } = trip;
-  const onRoad = status === 'on_road';
-  const fit = useMemo(() => {
-    if (status === 'accepted') return approach.points;
-    if (status === 'at_pickup') return approach.points.slice(-6).concat(route.points.slice(0, 6));
-    if (onRoad && position) return [[position.lat, position.lng], ...route.points.filter((_, i) => route.cum[i] >= legKm)];
-    return route.points;
-    // Refit only when the step changes, not on every position update.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status, trip.id]);
-
   return (
     <MapView label="Live map of your trip">
-      {onRoad ? (
-        <>
-          <RouteLine points={slicePath(route.points, route.cum, legKm)} variant="done" />
-          <RouteLine points={restOfPath(route.points, route.cum, legKm)} />
-        </>
-      ) : (
-        <RouteLine points={route.points} />
-      )}
-      {status === 'accepted' && leg === 'approach' && <RouteLine points={restOfPath(approach.points, approach.cum, legKm)} variant="approach" />}
-      <PlaceMarker position={route.points[0]} kind="pickup" title={`Pickup: ${trip.pickup.name}`} />
-      <PlaceMarker position={route.points.at(-1)} kind="dropoff" title={`Drop-off: ${trip.dropoff.name}`} />
-      {position && trip.live && <TruckMarker position={[position.lat, position.lng]} bearing={position.bearing} title={trip.driver ? `${trip.driver.name}, ${trip.driver.plate}` : 'Truck'} />}
-      <FitBounds points={fit} fitKey={`${trip.id}|${status}|${Math.round(sheetH / 60)}`} padding={{ top: 90, bottom: sheetH + 24, left: 40, right: 40 }} maxZoom={14} />
+      <TripLayers trip={trip} padding={{ top: 90, bottom: sheetH + 24, left: 40, right: 40 }} />
     </MapView>
   );
 }

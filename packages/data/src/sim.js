@@ -2,7 +2,7 @@
 // what the cargo temperature reads. Everything is a pure function of the trip
 // and the current time, so every open tab shows the same thing.
 
-import { pointAlong } from './geo.js';
+import { pointAlong, restOfPath, slicePath } from './geo.js';
 import { approachPath, routeBetween } from './routes.js';
 import { TEMPS } from './pricing.js';
 
@@ -174,9 +174,18 @@ export function liveState(trip, now) {
     leg = 'road';
   }
 
+  // Line pieces for the map: what is driven, what is left, and the drive to the pickup.
+  const lines = { done: null, remaining: route.points, approach: null };
+  if (status === 'accepted') lines.approach = restOfPath(approach.points, approach.cum, legKm);
+  if (status === 'on_road') {
+    lines.done = slicePath(route.points, route.cum, legKm);
+    lines.remaining = restOfPath(route.points, route.cum, legKm);
+  }
+
   const T = TEMPS[trip.temp];
   const temperature = isLive(status) ? tempAt(trip, now) : null;
   return {
+    lines,
     status,
     times: t,
     route,
