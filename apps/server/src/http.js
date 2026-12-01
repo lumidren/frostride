@@ -216,6 +216,13 @@ export function serveStatic(req, res, pathname, mounts) {
     'Last-Modified': stat.mtime.toUTCString(),
   });
   if (req.method === 'HEAD') res.end();
-  else createReadStream(file).pipe(res);
+  else sendFile(file, res);
   return true;
+}
+
+/** Streams a file whose headers were already written. A read error ends the reply instead of the process. */
+export function sendFile(file, res) {
+  const stream = createReadStream(file);
+  stream.on('error', () => res.destroy());
+  stream.pipe(res);
 }

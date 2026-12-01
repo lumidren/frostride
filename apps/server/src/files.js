@@ -6,7 +6,7 @@
 import { createReadStream, mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { randomUUID, timingSafeEqual } from 'node:crypto';
 import path from 'node:path';
-import { bad, HttpError } from './http.js';
+import { bad, HttpError, sendFile } from './http.js';
 
 const MAX_BYTES = 3 * 1024 * 1024;
 const LINK_TTL = 2 * 3_600_000;
@@ -104,13 +104,14 @@ export function createFiles({ db, config, hmac }) {
     } catch {
       throw new HttpError(404, 'not_found', 'File not found.');
     }
+    if (!stat.isFile()) throw new HttpError(404, 'not_found', 'File not found.');
     res.writeHead(200, {
       'Content-Type': row.mime,
       'Content-Length': stat.size,
       'Cache-Control': 'private, max-age=3600',
       'Content-Disposition': 'inline',
     });
-    createReadStream(file).pipe(res);
+    sendFile(file, res);
   }
 
   return { check, store, saveImage, discard, link, serve };

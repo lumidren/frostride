@@ -248,6 +248,15 @@ test('D9: the busiest queries use indexes', () => {
   assert.match(shipper, /trips_shipper_status/, `shipper totals: ${shipper}`);
 });
 
+test('D10: an unreadable photo file gives 404 and the server keeps running', async () => {
+  mkdirSync(path.join(dir, 'uploads', 'not-a-photo.jpg'));
+  app.db.run("INSERT INTO files (id, owner_id, kind, mime, size, path, created_at) VALUES ('broken-file', 'x', 'trip:pickup', 'image/jpeg', 10, 'not-a-photo.jpg', ?)", Date.now());
+  const exp = Date.now() + 60_000;
+  const res = await fetch(`${base}/api/files/broken-file?exp=${exp}&sig=${app.auth.hmac(`file|broken-file|${exp}`)}`);
+  assert.equal(res.status, 404);
+  assert.equal((await fetch(`${base}/api/health`)).status, 200, 'still running');
+});
+
 test('D8: a text that fails to send does not count against the limits', async () => {
   const send = app.sms.send;
   app.sms.send = async () => {
