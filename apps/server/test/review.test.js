@@ -238,6 +238,16 @@ test('D4: a load booked for later keeps looking for a truck until its pickup tim
   assert.equal((await s.call('GET', `/api/shipper/trips/${data.trip.id}`)).data.trip.status, 'expired', 'expired once the pickup time passed');
 });
 
+test('D9: the busiest queries use indexes', () => {
+  const plan = (sql) => app.db.raw.prepare(`EXPLAIN QUERY PLAN ${sql}`).all().map((r) => r.detail).join(' | ');
+  const list = plan('SELECT * FROM trips ORDER BY created_at DESC LIMIT 1000');
+  assert.doesNotMatch(list, /TEMP B-TREE/, `admin trip list sorts in memory: ${list}`);
+  const busy = plan("SELECT * FROM trips WHERE driver_id = 'x' AND status IN ('accepted', 'at_pickup', 'on_road')");
+  assert.match(busy, /trips_driver_status/, `busy-driver check: ${busy}`);
+  const shipper = plan("SELECT COUNT(*) FROM trips WHERE shipper_id = 'x' AND status = 'delivered'");
+  assert.match(shipper, /trips_shipper_status/, `shipper totals: ${shipper}`);
+});
+
 test('D8: a text that fails to send does not count against the limits', async () => {
   const send = app.sms.send;
   app.sms.send = async () => {

@@ -211,6 +211,13 @@ const MIGRATIONS = [
   CREATE INDEX audit_log_at ON audit_log (at);
   CREATE INDEX geo_cache_created ON geo_cache (created_at);
   `,
+  // 3: indexes for the busiest queries: the admin trip list, the "is this driver
+  // busy" check run on every location ping and in dispatch, and shipper totals.
+  `
+  CREATE INDEX trips_created ON trips (created_at);
+  CREATE INDEX trips_driver_status ON trips (driver_id, status);
+  CREATE INDEX trips_shipper_status ON trips (shipper_id, status);
+  `,
 ];
 
 export function openDatabase(dataDir, file = 'frostride.db') {
