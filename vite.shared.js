@@ -1,7 +1,11 @@
 // Vite settings shared by every app in the repo.
 
 import { createHash } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
+
+// One .env at the repo root for everything. Only VITE_* values reach the browser.
+const envDir = fileURLToPath(new URL('.', import.meta.url));
 
 const SHARED = ['react', 'react-dom', '@mui/material', '@emotion/react', '@emotion/styled', 'leaflet', 'react-leaflet'];
 
@@ -61,6 +65,7 @@ const proxy = { '/api': { target: API, changeOrigin: false } };
 export function appConfig({ pwa = false, pwaFiles = [] } = {}) {
   return {
     base: './',
+    envDir,
     plugins: [react(), pwa && serviceWorker(pwaFiles)].filter(Boolean),
     server: { proxy },
     preview: { proxy },

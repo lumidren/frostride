@@ -1,0 +1,29 @@
+# systemd unit for a VPS install. Copy to /etc/systemd/system/frostride.service,
+# then: systemctl daemon-reload && systemctl enable --now frostride
+[Unit]
+Description=Frostride server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=frostride
+Group=frostride
+WorkingDirectory=/opt/frostride
+EnvironmentFile=/opt/frostride/.env
+ExecStart=/usr/bin/node --disable-warning=ExperimentalWarning apps/server/src/main.js
+Restart=always
+RestartSec=3
+# Hardening
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/frostride
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target

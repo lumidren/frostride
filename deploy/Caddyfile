@@ -1,0 +1,17 @@
+# Caddy in front of Frostride: automatic HTTPS certificates, compression, and
+# live updates (server-sent events) passed through without buffering.
+# Replace frostride.example with the real domain.
+
+frostride.example {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:8787 {
+		flush_interval -1
+	}
+	log {
+		output file /var/log/caddy/frostride.log
+	}
+}
+
+www.frostride.example {
+	redir https://frostride.example{uri} permanent
+}
