@@ -9,7 +9,14 @@ class FakeEventSource {
   constructor(url) {
     this.url = url;
     this.readyState = 0;
+    this.listeners = {};
     streams.push(this);
+  }
+  addEventListener(type, fn) {
+    (this.listeners[type] ??= []).push(fn);
+  }
+  fire(type) {
+    for (const fn of this.listeners[type] ?? []) fn({ data: '{}' });
   }
   close() {
     this.readyState = 2;
@@ -58,6 +65,19 @@ test('D5: a stream that is only reconnecting by itself is left alone, and signin
   api.disconnect();
   mock.timers.tick(60_000);
   assert.equal(streams.length, 1, 'no reconnect after sign-out');
+});
+
+test('D5: a stream that goes silent without an error is replaced; one with heartbeats is kept', () => {
+  api.setApp('shipper');
+  api.connect();
+  for (let i = 0; i < 4; i++) {
+    mock.timers.tick(25_000);
+    streams[0].fire('ping'); // the server's heartbeat every 25 s
+  }
+  assert.equal(streams.length, 1, 'heartbeats keep it');
+  mock.timers.tick(90_000); // no heartbeat: the connection died quietly (proxy, mobile network)
+  assert.equal(streams.length, 2, 'a silent stream is replaced');
+  assert.equal(streams[0].readyState, 2, 'the old one is closed');
 });
 
 test('D7: a screen reloads once for a burst of events, and only for its own kinds', () => {

@@ -8,10 +8,12 @@ const MAX_STREAMS_PER_USER = 5;
 export function createHub({ alive = () => true } = {}) {
   const clients = new Set();
 
+  // A named 'ping' event, not a comment: browsers hide comments from the page,
+  // and the apps use the ping to notice a connection that died quietly.
   const ping = setInterval(() => {
     for (const c of clients) {
       if (!alive(c.session)) end(c);
-      else c.res.write(': ping\n\n');
+      else c.res.write('event: ping\ndata: {}\n\n');
     }
   }, 25_000);
   ping.unref();

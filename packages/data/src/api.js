@@ -64,16 +64,43 @@ const call = (method, path, body, headers) => {
 // The browser retries a dropped stream by itself, but gives up for good after an
 // error reply (a 502 while the server restarts, a 401). Then we open a new one,
 // waiting 1, 2, 4... up to 30 seconds between tries, until signed out.
+// A connection can also die without any error (a proxy or a mobile network
+// dropping it quietly). The server sends a 'ping' event every 25 seconds; a
+// stream that has been silent for 70 seconds is replaced.
 let wanted = false;
 let retryTimer = null;
 let retryWait = 1000;
+let watchTimer = null;
+let lastBeat = 0;
+const SILENT_MS = 70_000;
+
+function watch(es) {
+  clearTimeout(watchTimer);
+  watchTimer = setTimeout(() => {
+    watchTimer = null;
+    if (stream !== es) return;
+    if (Date.now() - lastBeat > SILENT_MS) {
+      es.close();
+      stream = null;
+      if (wanted) connect();
+    } else {
+      watch(es);
+    }
+  }, 15_000);
+}
 
 function connect() {
   wanted = true;
   if (stream || typeof EventSource === 'undefined' || !app) return;
   const es = new EventSource(`/api/${app}/events`);
   stream = es;
+  lastBeat = Date.now();
+  const beat = () => {
+    lastBeat = Date.now();
+  };
+  es.addEventListener?.('ping', beat);
   es.onmessage = (ev) => {
+    beat();
     try {
       emit(JSON.parse(ev.data));
     } catch {
@@ -82,9 +109,11 @@ function connect() {
   };
   // After a dropped connection, reload everything once it is back.
   es.onopen = () => {
+    beat();
     retryWait = 1000;
     emit({ type: 'refresh' });
   };
+  watch(es);
   es.onerror = () => {
     if (es.readyState !== 2 || stream !== es) return; // still retrying by itself
     stream = null;
@@ -100,7 +129,9 @@ function connect() {
 function disconnect() {
   wanted = false;
   clearTimeout(retryTimer);
+  clearTimeout(watchTimer);
   retryTimer = null;
+  watchTimer = null;
   retryWait = 1000;
   stream?.close();
   stream = null;
