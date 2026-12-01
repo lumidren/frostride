@@ -189,13 +189,14 @@ export function createAuth({ db, config, sms, limiter, log = console }) {
       now + CODE_TTL,
       now,
     );
-    db.run('INSERT INTO sms_log (at, kind, phone) VALUES (?, ?, ?)', now, known ? 'code' : 'code:new', phone);
     try {
       await sms.send(phone, `${code} is your Frostride code. It expires in 5 minutes.`);
     } catch (err) {
       db.run('DELETE FROM otp_codes WHERE role = ? AND phone = ?', role, phone);
       throw new HttpError(502, 'sms_failed', 'We could not send the text. Check the number and try again.', { cause: err });
     }
+    // Counted only once the text went out, so an SMS outage does not use up anyone's limit.
+    db.run('INSERT INTO sms_log (at, kind, phone) VALUES (?, ?, ?)', now, known ? 'code' : 'code:new', phone);
     return { phone };
   }
 

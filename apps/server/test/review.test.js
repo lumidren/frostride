@@ -197,6 +197,21 @@ test('F1: a booking is refused when the price shown is not the price charged', a
 
 // ---------------------------------------------------------------- system design
 
+test('D8: a text that fails to send does not count against the limits', async () => {
+  const send = app.sms.send;
+  app.sms.send = async () => {
+    throw new Error('Twilio is down');
+  };
+  try {
+    const phones = ['01005554801', '01005554802', '01005554803'];
+    for (const phone of phones) assert.equal((await client()('POST', '/api/driver/code', { phone })).data.error.code, 'sms_failed');
+    const counted = app.db.one(`SELECT COUNT(*) AS n FROM sms_log WHERE phone IN (${phones.map(() => '?').join(',')})`, ...phones).n;
+    assert.equal(counted, 0);
+  } finally {
+    app.sms.send = send;
+  }
+});
+
 test('D1: the backup command works with production settings', () => {
   const data = mkdtempSync(path.join(tmpdir(), 'frostride-bk-data-'));
   const out = mkdtempSync(path.join(tmpdir(), 'frostride-bk-out-'));
