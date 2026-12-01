@@ -218,6 +218,13 @@ const MIGRATIONS = [
   CREATE INDEX trips_driver_status ON trips (driver_id, status);
   CREATE INDEX trips_shipper_status ON trips (shipper_id, status);
   `,
+  // 4: an anchor point per driver, up to 10 minutes old, so the speed check
+  // cannot be beaten by many small jumps.
+  `
+  ALTER TABLE drivers ADD COLUMN anchor_lat REAL;
+  ALTER TABLE drivers ADD COLUMN anchor_lng REAL;
+  ALTER TABLE drivers ADD COLUMN anchor_at INTEGER;
+  `,
 ];
 
 export function openDatabase(dataDir, file = 'frostride.db') {

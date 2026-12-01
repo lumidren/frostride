@@ -653,22 +653,32 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
     const speed = num(input?.speed, 0, 80);
     const accuracy = num(input?.accuracy, 0, 100_000);
     const now = Date.now();
-    // A truck cannot cover more than 200 km/h, plus 5 km for a rough first GPS fix.
-    // Without this, a phone could report the drop-off from anywhere and pass the 3 km check.
-    const prev = db.one('SELECT last_lat, last_lng, last_seen FROM drivers WHERE user_id = ?', user.id);
-    if (prev?.last_lat != null && prev.last_seen && now - prev.last_seen < 6 * HOUR) {
-      const km = haversineKm([prev.last_lat, prev.last_lng], [lat, lng]);
-      if (km > MAX_KMH * ((now - prev.last_seen) / HOUR) + 5) {
-        throw bad('bad_jump', 'Your location jumped too far to be right. Check that GPS is on and try again.');
-      }
+    // A truck cannot cover more than 200 km/h, plus 5 km for GPS noise. Without this,
+    // a phone could report the drop-off from anywhere and pass the 3 km check. The
+    // speed is checked against the last point and against an anchor up to 10 minutes
+    // old, where the 5 km counts once, so many small jumps cannot add up.
+    const prev = db.one('SELECT last_lat, last_lng, last_seen, anchor_lat, anchor_lng, anchor_at FROM drivers WHERE user_id = ?', user.id);
+    const tooFast = (fromLat, fromLng, at) =>
+      fromLat != null && at && now - at < 6 * HOUR && haversineKm([fromLat, fromLng], [lat, lng]) > MAX_KMH * ((now - at) / HOUR) + 5;
+    if (tooFast(prev?.last_lat, prev?.last_lng, prev?.last_seen) || tooFast(prev?.anchor_lat, prev?.anchor_lng, prev?.anchor_at)) {
+      throw bad('bad_jump', 'Your location jumped too far to be right. Check that GPS is on and try again.');
     }
+    const newAnchor = !prev?.anchor_at || now - prev.anchor_at >= 10 * MIN;
     db.run(
-      'UPDATE drivers SET last_lat = ?, last_lng = ?, last_heading = COALESCE(?, last_heading), last_speed = ?, last_accuracy = ?, last_seen = ? WHERE user_id = ?',
+      `UPDATE drivers SET last_lat = ?, last_lng = ?, last_heading = COALESCE(?, last_heading), last_speed = ?, last_accuracy = ?, last_seen = ?,
+         anchor_lat = CASE WHEN ? THEN ? ELSE anchor_lat END, anchor_lng = CASE WHEN ? THEN ? ELSE anchor_lng END, anchor_at = CASE WHEN ? THEN ? ELSE anchor_at END
+       WHERE user_id = ?`,
       lat,
       lng,
       heading,
       speed,
       accuracy,
+      now,
+      newAnchor ? 1 : 0,
+      lat,
+      newAnchor ? 1 : 0,
+      lng,
+      newAnchor ? 1 : 0,
       now,
       user.id,
     );

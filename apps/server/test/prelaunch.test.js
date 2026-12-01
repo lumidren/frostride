@@ -1,0 +1,152 @@
+// Tests for the findings in docs/SECURITY-PRELAUNCH.md. Each one failed on the
+// code before its fix. Finding ids (A1, X1...) match the report.
+
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { haversineKm } from '@frostride/data/geo';
+import { loadConfig } from '../src/config.js';
+import { createApp } from '../src/app.js';
+
+const fakeGeo = {
+  async route(a, b) {
+    const points = Array.from({ length: 11 }, (_, i) => [a.lat + ((b.lat - a.lat) * i) / 10, a.lng + ((b.lng - a.lng) * i) / 10]);
+    const km = Math.round(haversineKm([a.lat, a.lng], [b.lat, b.lng]) * 1.25 * 10) / 10;
+    return { points, km, minutes: Math.round(km) };
+  },
+  async search() {
+    return [];
+  },
+  async reverse(lat, lng) {
+    return { name: 'Pinned spot', detail: '', lat, lng };
+  },
+};
+
+let app;
+let base;
+let dir;
+const logs = [];
+const log = { info: (m) => logs.push(String(m)), warn: (m) => logs.push(String(m)), error: (m) => logs.push(String(m)), log: (m) => logs.push(String(m)) };
+
+before(async () => {
+  dir = mkdtempSync(path.join(tmpdir(), 'frostride-prelaunch-'));
+  const config = loadConfig({ NODE_ENV: 'test', DATA_DIR: dir, APP_SECRET: 'q'.repeat(40), SMS_PROVIDER: 'console', PUBLIC_URL: 'http://localhost:9999', TRUST_PROXY: '1' });
+  app = createApp({ config, log, geo: fakeGeo });
+  await new Promise((r) => app.server.listen(0, '127.0.0.1', r));
+  base = `http://127.0.0.1:${app.server.address().port}`;
+});
+
+after(() => {
+  app.close();
+  rmSync(dir, { recursive: true, force: true });
+});
+
+let nextIp = 1;
+function client(ip = `198.51.100.${nextIp++}`) {
+  const jar = new Map();
+  return async (method, url, body, headers = {}) => {
+    const res = await fetch(base + url, {
+      method,
+      headers: { ...(body ? { 'content-type': 'application/json' } : {}), cookie: [...jar].map(([k, v]) => `${k}=${v}`).join('; '), 'x-forwarded-for': ip, ...headers },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    for (const c of res.headers.getSetCookie()) {
+      const [pair] = c.split(';');
+      const [k, v] = pair.split('=');
+      if (v) jar.set(k, v);
+      else jar.delete(k);
+    }
+    const data = res.headers.get('content-type')?.includes('json') ? await res.json() : await res.text();
+    return { status: res.status, data };
+  };
+}
+
+const seg = (marker, payload) => {
+  const head = Buffer.from([0xff, marker, 0, 0]);
+  head.writeUInt16BE(payload.length + 2, 2);
+  return Buffer.concat([head, payload]);
+};
+const JPEG = Buffer.concat([Buffer.from('ffd8', 'hex'), seg(0xe0, Buffer.from('4a46494600010100000100010000', 'hex')), seg(0xdb, Buffer.alloc(65)), Buffer.from('ffda000c03010002110311003f00', 'hex'), Buffer.alloc(300, 0x55), Buffer.from('ffd9', 'hex')]);
+const PHOTO = `data:image/jpeg;base64,${JPEG.toString('base64')}`;
+const OBOUR = { name: 'Obour Market', detail: 'Obour City', lat: 30.2236, lng: 31.4627 };
+const TANTA = { name: 'Tanta', detail: 'Gharbia', lat: 30.7865, lng: 31.0004 };
+
+const lastCode = (phone) => [...app.sms.outbox].reverse().find((m) => m.to === phone && /is your Frostride code/.test(m.body))?.body.slice(0, 6);
+
+async function signUp(role, phone, details = {}) {
+  const call = client();
+  await call('POST', `/api/${role}/code`, { phone });
+  const v = await call('POST', `/api/${role}/verify`, { phone, code: lastCode(phone) });
+  const body = role === 'shipper' ? { name: 'Prelaunch Co', ...details } : { name: 'Prelaunch Driver', plate: details.plate, capacity: 24, documents: { license: PHOTO, truck: PHOTO } };
+  const s = await call('POST', `/api/${role}/signup`, { signupToken: v.data.signupToken, ...body }, { 'x-signup-token': v.data.signupToken });
+  assert.equal(s.status, 200, JSON.stringify(s.data));
+  return { call, me: s.data.me };
+}
+
+let adminCall;
+async function admin() {
+  if (adminCall) return adminCall;
+  const { hashPassword } = await import('../src/auth.js');
+  app.db.run(
+    "INSERT INTO users (id, role, email, name, password_hash, disabled, created_at) VALUES ('pre-admin', 'admin', 'pre@example.com', 'Pre', ?, 0, ?)",
+    hashPassword('a-long-prelaunch-password'),
+    Date.now(),
+  );
+  adminCall = client();
+  const r = await adminCall('POST', '/api/admin/signin', { email: 'pre@example.com', password: 'a-long-prelaunch-password' });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  return adminCall;
+}
+
+/** An approved driver, online at a place. */
+async function onlineDriver(phone, plate, at) {
+  const d = await signUp('driver', phone, { plate });
+  await (await admin())('POST', `/api/admin/drivers/${d.me.id}/review`, { decision: 'approve' });
+  await d.call('POST', '/api/driver/online', { online: true });
+  await d.call('POST', '/api/driver/location', { lat: at.lat, lng: at.lng });
+  return d;
+}
+
+const book = (s, extra = {}) => s.call('POST', '/api/shipper/trips', { pickup: OBOUR, dropoff: TANTA, temp: 'chilled', cargo: 'dairy', pallets: 4, paymentMethod: 'cash', ...extra });
+
+/** Points from a to b, `km` apart. */
+function steps(a, b, km) {
+  const total = haversineKm([a.lat, a.lng], [b.lat, b.lng]);
+  const n = Math.ceil(total / km);
+  return Array.from({ length: n }, (_, i) => ({ lat: a.lat + ((b.lat - a.lat) * (i + 1)) / n, lng: a.lng + ((b.lng - a.lng) * (i + 1)) / n }));
+}
+
+// --------------------------------------------------------------- accounts
+
+test('A1: a full sign-in text ceiling does not reveal which numbers have an account', { todo: 'the fix waits for a decision' }, async () => {
+  app.config.sms.codesPerHour = 2;
+  try {
+    app.db.run("INSERT INTO users (id, role, phone, name, created_at) VALUES ('a1-known', 'shipper', '01066660001', 'Known Co', ?)", Date.now());
+    for (const phone of ['01066660101', '01066660102']) await client()('POST', '/api/shipper/code', { phone });
+    const known = await client()('POST', '/api/shipper/code', { phone: '01066660001' });
+    const unknown = await client()('POST', '/api/shipper/code', { phone: '01066660199' });
+    assert.equal(unknown.status, known.status, `number with an account: ${known.status}, without: ${unknown.status}`);
+    assert.deepEqual(Object.keys(unknown.data), Object.keys(known.data));
+  } finally {
+    app.config.sms.codesPerHour = 300;
+  }
+});
+
+// --------------------------------------------------------------- money and trip integrity
+
+test('M1: a phone cannot cross 75 km in seconds by sending many small jumps', async () => {
+  const s = await signUp('shipper', '01066661001');
+  const d = await onlineDriver('01166661001', 'PRE 1001', OBOUR);
+  const { data } = await book(s);
+  app.service.dispatch();
+  assert.equal((await d.call('POST', `/api/driver/trips/${data.trip.id}/accept`)).status, 200);
+  await d.call('POST', `/api/driver/trips/${data.trip.id}/arrived`);
+  assert.equal((await d.call('POST', `/api/driver/trips/${data.trip.id}/loaded`, { temperature: 4, photo: PHOTO })).status, 200);
+  const answers = [];
+  for (const p of steps(OBOUR, TANTA, 4.9)) answers.push((await d.call('POST', '/api/driver/location', p)).status);
+  assert.ok(answers.includes(400), `every small jump was accepted: ${answers.join(',')}`);
+  const done = await d.call('POST', `/api/driver/trips/${data.trip.id}/delivered`, { temperature: 4, photo: PHOTO, cashCollected: true });
+  assert.notEqual(done.status, 200, 'delivered 75 km away a few seconds after loading');
+});

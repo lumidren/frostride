@@ -123,7 +123,7 @@ async function signUpDriver(call, phone, plate, capacity = 12) {
 
 /** Moves a driver as if an hour had passed since the last position, so the jump check allows it. */
 async function driveTo(call, driverId, at) {
-  app.db.run('UPDATE drivers SET last_seen = ? WHERE user_id = ?', Date.now() - 3_600_000, driverId);
+  app.db.run('UPDATE drivers SET last_seen = ?, anchor_at = NULL WHERE user_id = ?', Date.now() - 3_600_000, driverId);
   return call('POST', '/api/driver/location', at);
 }
 
@@ -494,7 +494,7 @@ test('L6: trip steps need a recent location, and sensor readings cannot be back-
   app.service.dispatch();
   const id = booked.data.trip.id;
   assert.equal((await driver('POST', `/api/driver/trips/${id}/accept`)).status, 200);
-  app.db.run('UPDATE drivers SET last_seen = ? WHERE user_id = ?', Date.now() - 10 * 60_000, d.id);
+  app.db.run('UPDATE drivers SET last_seen = ?, anchor_at = NULL WHERE user_id = ?', Date.now() - 10 * 60_000, d.id);
   assert.equal((await driver('POST', `/api/driver/trips/${id}/arrived`)).data.error.code, 'no_location');
 
   const send = (body) =>

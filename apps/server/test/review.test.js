@@ -203,7 +203,7 @@ test('S5: impossible location jumps are refused, and Loaded needs the truck at t
   assert.equal((await d.call('POST', `/api/driver/trips/${data.trip.id}/accept`)).status, 200);
   assert.equal((await d.call('POST', `/api/driver/trips/${data.trip.id}/arrived`)).status, 200);
   // An hour later the truck is 40 km away, a believable drive, but not at the pickup.
-  app.db.run('UPDATE drivers SET last_seen = ? WHERE user_id = ?', Date.now() - 3_600_000, d.me.id);
+  app.db.run('UPDATE drivers SET last_seen = ?, anchor_at = NULL WHERE user_id = ?', Date.now() - 3_600_000, d.me.id);
   assert.equal((await d.call('POST', '/api/driver/location', { lat: 30.55, lng: 31.2 })).status, 200);
   const loaded = await d.call('POST', `/api/driver/trips/${data.trip.id}/loaded`, { temperature: 4, photo: PHOTO });
   assert.equal(loaded.data.error?.code, 'too_far');
@@ -213,7 +213,7 @@ test('S5: impossible location jumps are refused, and Loaded needs the truck at t
 test('F6: going online somewhere new does not make the first position look like a jump', async () => {
   const d = await onlineDriver('01005555401', 'RVW 5401', { lat: 30.0626, lng: 31.346 });
   // Two hours later, 25 km away, the driver opens the app and goes online again.
-  app.db.run('UPDATE drivers SET last_seen = ? WHERE user_id = ?', Date.now() - 2 * 3_600_000, d.me.id);
+  app.db.run('UPDATE drivers SET last_seen = ?, anchor_at = NULL WHERE user_id = ?', Date.now() - 2 * 3_600_000, d.me.id);
   await d.call('POST', '/api/driver/online', { online: false });
   await d.call('POST', '/api/driver/online', { online: true });
   const seen = app.db.one('SELECT last_seen FROM drivers WHERE user_id = ?', d.me.id).last_seen;
@@ -406,7 +406,7 @@ test('D2: a dropped load is offered again to the drivers who saw it first', asyn
 
 /** Moves a driver as if an hour had passed since the last position. */
 async function moveDriver(d, at) {
-  app.db.run('UPDATE drivers SET last_seen = ? WHERE user_id = ?', Date.now() - 3_600_000, d.me.id);
+  app.db.run('UPDATE drivers SET last_seen = ?, anchor_at = NULL WHERE user_id = ?', Date.now() - 3_600_000, d.me.id);
   const r = await d.call('POST', '/api/driver/location', at);
   assert.equal(r.status, 200, JSON.stringify(r.data));
 }
@@ -461,7 +461,7 @@ test('D12: the team sees a live trip whose truck has sent nothing for 10 minutes
   const listed = async () => (await a('GET', '/api/admin/trips')).data.trips.find((t) => t.id === data.trip.id);
   assert.equal((await listed()).silentSince, null, 'a truck that sent a position just now is not silent');
   const lastFix = Date.now() - 11 * 60_000;
-  app.db.run('UPDATE drivers SET last_seen = ? WHERE user_id = ?', lastFix, d.me.id);
+  app.db.run('UPDATE drivers SET last_seen = ?, anchor_at = NULL WHERE user_id = ?', lastFix, d.me.id);
   assert.equal((await listed()).silentSince, lastFix);
   assert.equal((await a('GET', `/api/admin/trips/${data.trip.id}`)).data.trip.silentSince, lastFix);
   assert.equal((await s.call('GET', `/api/shipper/trips/${data.trip.id}`)).data.trip.silentSince, undefined, 'only the team sees it');
