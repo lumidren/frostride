@@ -4,7 +4,7 @@ import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { DEFAULT_PRICING, MAX_PALLETS, TEMPS, CARGO_TYPES, driverPay, priceFor, validatePricing } from '@frostride/data/pricing';
 import { STATUS_LABELS, isLive } from '@frostride/data/status';
 import { cumulative, haversineKm, locateOnPath, restOfPath, slicePath } from '@frostride/data/geo';
-import { normalizePlate } from '@frostride/data/format';
+import { formatEGP, normalizePlate } from '@frostride/data/format';
 import { PLACES } from '@frostride/data/places';
 import { HttpError, bad } from './http.js';
 import { checkPoint } from './geo.js';
@@ -335,6 +335,10 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
 
   async function book(user, input) {
     const q = await quote(input);
+    // The app sends the total it showed. If the price moved since (route or pricing changed), ask again.
+    if (input?.expectedTotal != null && Number(input.expectedTotal) !== q.price.total) {
+      throw new HttpError(409, 'price_changed', `The price is now ${formatEGP(q.price.total)}. Check it and book again.`, { price: q.price });
+    }
     const pallets = Number(input?.pallets);
     if (!Number.isInteger(pallets) || pallets < 1 || pallets > MAX_PALLETS) throw bad('bad_pallets', `Choose 1 to ${MAX_PALLETS} pallets.`);
     const cargo = CARGO_TYPES.some((c) => c.id === input?.cargo) ? input.cargo : null;

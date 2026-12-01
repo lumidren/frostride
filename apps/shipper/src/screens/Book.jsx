@@ -66,7 +66,8 @@ export function Book() {
   const [sheetH, setSheetH] = useState(420);
 
   const key = (p) => (p ? `${p.lat},${p.lng}` : '');
-  const quote = useQuery(() => (pickup && dropoff ? api.quote({ pickup, dropoff, temp }) : Promise.resolve(null)), [key(pickup), key(dropoff), temp], { live: false });
+  // keepData false: when the route changes, the old price disappears until the new one arrives.
+  const quote = useQuery(() => (pickup && dropoff ? api.quote({ pickup, dropoff, temp }) : Promise.resolve(null)), [key(pickup), key(dropoff), temp], { live: false, keepData: false });
   const { data: trips } = useQuery(() => api.trips(), []);
   const active = (trips ?? []).filter((t) => t.live || t.status === 'searching');
   const book = useAction((input) => api.bookLoad(input));
@@ -86,14 +87,17 @@ export function Book() {
         pickupAt: when === 'later' ? new Date(laterAt).getTime() : null,
         paymentMethod: payment,
         notes: notes.trim() || null,
+        // The server books only at the price on screen.
+        expectedTotal: quote.data.price.total,
       });
       if (!me.address) {
         await api.setAddress(pickup).catch(() => {});
         refresh();
       }
       navigate(`/trip/${trip.id}`);
-    } catch {
-      // shown below the button
+    } catch (err) {
+      // The message is shown below the button. A changed price is fetched again.
+      if (err.code === 'price_changed') quote.reload();
     }
   }
 

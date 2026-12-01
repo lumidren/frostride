@@ -6,13 +6,21 @@ import { api } from './api.js';
 /**
  * Runs `load` and keeps the result fresh: it re-runs when `deps` change, when
  * the server sends a live update, and every `refreshMs` as a fallback.
- * Keeps showing the last result while reloading.
+ * Keeps showing the last result while reloading, unless `keepData` is false:
+ * then a change of `deps` clears it, so an answer for old inputs (a price for
+ * the previous route) is never shown as if it were current.
  */
-export function useQuery(load, deps = [], { refreshMs = 0, live = true } = {}) {
+export function useQuery(load, deps = [], { refreshMs = 0, live = true, keepData = true } = {}) {
   const [state, setState] = useState({ data: undefined, error: null, loading: true });
   const [version, setVersion] = useState(0);
   const loadRef = useRef(load);
   loadRef.current = load;
+  const reload = useCallback(() => setVersion((v) => v + 1), []);
+
+  useEffect(() => {
+    setState((s) => (keepData ? { ...s, loading: true } : { data: undefined, error: null, loading: true }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps);
 
   useEffect(() => {
     if (!live) return undefined;
@@ -41,7 +49,7 @@ export function useQuery(load, deps = [], { refreshMs = 0, live = true } = {}) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [...deps, version]);
 
-  return state;
+  return { ...state, reload };
 }
 
 /** The current time, updated every `ms` milliseconds. */

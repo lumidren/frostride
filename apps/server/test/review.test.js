@@ -133,6 +133,20 @@ async function onlineDriver(phone, plate, at) {
 
 const book = (s, extra = {}) => s.call('POST', '/api/shipper/trips', { pickup: OBOUR, dropoff: TANTA, temp: 'chilled', cargo: 'dairy', pallets: 4, paymentMethod: 'cash', ...extra });
 
+// ---------------------------------------------------------------- functionality
+
+test('F1: a booking is refused when the price shown is not the price charged', async () => {
+  const s = await signUpShipper('01001114101');
+  const q = await s.call('POST', '/api/shipper/quote', { pickup: OBOUR, dropoff: TANTA, temp: 'chilled' });
+  const stale = await book(s, { expectedTotal: q.data.price.total + 1320 });
+  assert.equal(stale.status, 409);
+  assert.equal(stale.data.error.code, 'price_changed');
+  assert.match(stale.data.error.message, /EGP/);
+  const ok = await book(s, { expectedTotal: q.data.price.total });
+  assert.equal(ok.status, 200);
+  await s.call('POST', `/api/shipper/trips/${ok.data.trip.id}/cancel`);
+});
+
 // ---------------------------------------------------------------- system design
 
 test('D1: the backup command works with production settings', () => {
