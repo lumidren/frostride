@@ -106,12 +106,12 @@ export function createApp({ config, log = console, geo: geoOverride, sms: smsOve
   router.get('/api/shipper/places/search', async (ctx) => {
     const user = need(ctx, 'shipper');
     ctx.limit(`geo:${user.id}`, 20, 60_000);
-    return { results: await ownLookup(user, () => geo.search(ctx.query.get('q'))) };
+    return { results: await ownLookup(user, () => geo.search(ctx.query.get('q'), user.id)) };
   });
   router.get('/api/shipper/places/reverse', async (ctx) => {
     const user = need(ctx, 'shipper');
     ctx.limit(`reverse:${user.id}`, 30, 60_000);
-    return { place: await ownLookup(user, () => geo.reverse(Number(ctx.query.get('lat')), Number(ctx.query.get('lng')))) };
+    return { place: await ownLookup(user, () => geo.reverse(Number(ctx.query.get('lat')), Number(ctx.query.get('lng')), user.id)) };
   });
   router.get('/api/shipper/places/suggestions', (ctx) => service.suggestions(need(ctx, 'shipper')));
   router.get('/api/shipper/pricing', (ctx) => {
@@ -122,7 +122,7 @@ export function createApp({ config, log = console, geo: geoOverride, sms: smsOve
   router.post('/api/shipper/quote', async (ctx) => {
     const user = need(ctx, 'shipper');
     ctx.limit(`quote:${user.id}`, 20, 60_000);
-    return ownLookup(user, () => service.quote(ctx.body));
+    return ownLookup(user, () => service.quote(ctx.body, user.id));
   });
   router.post('/api/shipper/trips', async (ctx) => {
     const user = need(ctx, 'shipper');

@@ -9,9 +9,10 @@ import { cumulative, simplifyPath } from '@frostride/data/geo';
 const DAY = 86_400_000;
 
 export function createGeo({ db, config, log = console }) {
-  const { geocoderUrl, geocoderEmail, routerUrl, countries } = config.geo;
+  const { geocoderUrl, geocoderEmail, routerUrl, countries, geocoderGapMs = 1100, routerGapMs = 1000 } = config.geo;
   const userAgent = `Frostride/1.0${geocoderEmail ? ` (${geocoderEmail})` : ''}`;
-  const MAX_WAITING = 15;
+  const MAX_WAITING = 200;
+  const MAX_PER_USER = 2;
 
   function cached(key, maxAge) {
     const row = db.one('SELECT value, created_at FROM geo_cache WHERE key = ?', key);
@@ -23,26 +24,50 @@ export function createGeo({ db, config, log = console }) {
   }
 
   // One request at a time per service, spaced out as the public services ask.
-  // A full queue answers "busy" instead of growing, so one user cannot slow everyone.
+  // Users take turns: each waiting user gets one request in before anyone gets a
+  // second, and nobody may have more than two waiting. A few busy accounts then
+  // make others wait a few seconds, but cannot shut them out.
+  function busy() {
+    return new HttpError(503, 'geo_busy', 'Maps are busy. Try again in a few seconds.');
+  }
   function throttle(gapMs) {
-    let queue = Promise.resolve();
-    let lastCall = 0;
+    const queues = new Map();
     let waiting = 0;
-    return (fn) => {
-      if (waiting >= MAX_WAITING) return Promise.reject(new HttpError(503, 'geo_busy', 'Maps are busy. Try again in a few seconds.'));
-      waiting++;
-      const run = queue.then(async () => {
+    let lastCall = 0;
+    let running = false;
+    async function pump() {
+      if (running) return;
+      running = true;
+      while (queues.size) {
+        const [who, jobs] = queues.entries().next().value;
+        queues.delete(who);
+        const job = jobs.shift();
+        if (jobs.length) queues.set(who, jobs);
+        waiting--;
         const wait = lastCall + gapMs - Date.now();
         if (wait > 0) await new Promise((r) => setTimeout(r, wait));
         lastCall = Date.now();
-        return fn();
+        try {
+          job.resolve(await job.fn());
+        } catch (err) {
+          job.reject(err);
+        }
+      }
+      running = false;
+    }
+    return (fn, who = 'frostride') => {
+      const jobs = queues.get(who) ?? [];
+      if (waiting >= MAX_WAITING || jobs.length >= MAX_PER_USER) return Promise.reject(busy());
+      return new Promise((resolve, reject) => {
+        jobs.push({ fn, resolve, reject });
+        if (!queues.has(who)) queues.set(who, jobs);
+        waiting++;
+        pump();
       });
-      queue = run.catch(() => {});
-      return run.finally(() => waiting--);
     };
   }
-  const geocoderSlot = throttle(1100);
-  const routerSlot = throttle(1000);
+  const geocoderSlot = throttle(geocoderGapMs);
+  const routerSlot = throttle(routerGapMs);
 
   async function getJson(url) {
     // Only the host is logged: searched addresses are personal data.
@@ -73,7 +98,7 @@ export function createGeo({ db, config, log = console }) {
     };
   }
 
-  async function search(query) {
+  async function search(query, who) {
     const q = String(query ?? '').trim().replace(/\s+/g, ' ');
     if (q.length < 3) return [];
     if (q.length > 120) throw bad('too_long', 'Shorten the search.');
@@ -81,18 +106,18 @@ export function createGeo({ db, config, log = console }) {
     const hit = cached(key, 7 * DAY);
     if (hit) return hit;
     const url = `${geocoderUrl}/search?${new URLSearchParams({ q, format: 'jsonv2', addressdetails: '1', limit: '6', countrycodes: countries })}`;
-    const out = (await geocoderSlot(() => getJson(url))).map(toPlace);
+    const out = (await geocoderSlot(() => getJson(url), who)).map(toPlace);
     store(key, out);
     return out;
   }
 
-  async function reverse(lat, lng) {
+  async function reverse(lat, lng, who) {
     checkPoint(lat, lng);
     const key = `r|${lat.toFixed(4)}|${lng.toFixed(4)}`;
     const hit = cached(key, 30 * DAY);
     if (hit) return { ...hit, lat, lng };
     const url = `${geocoderUrl}/reverse?${new URLSearchParams({ lat: String(lat), lon: String(lng), format: 'jsonv2', addressdetails: '1', zoom: '17' })}`;
-    const r = await geocoderSlot(() => getJson(url));
+    const r = await geocoderSlot(() => getJson(url), who);
     if (r.error) throw bad('no_address', 'No address here. Move the pin onto a road or building.');
     const place = toPlace(r);
     store(key, place);
@@ -100,14 +125,14 @@ export function createGeo({ db, config, log = console }) {
   }
 
   /** Road route between two points: { points, km, minutes }. */
-  async function route(from, to) {
+  async function route(from, to, who) {
     checkPoint(from.lat, from.lng);
     checkPoint(to.lat, to.lng);
     const key = `t|${from.lat.toFixed(4)},${from.lng.toFixed(4)}|${to.lat.toFixed(4)},${to.lng.toFixed(4)}`;
     const hit = cached(key, 7 * DAY);
     if (hit) return hit;
     const url = `${routerUrl}/route/v1/driving/${from.lng},${from.lat};${to.lng},${to.lat}?overview=full&geometries=geojson`;
-    const body = await routerSlot(() => getJson(url));
+    const body = await routerSlot(() => getJson(url), who);
     const r = body.routes?.[0];
     if (body.code !== 'Ok' || !r) throw bad('no_route', 'There is no road route between these two places.');
     const raw = r.geometry.coordinates.map(([lng, lat]) => [lat, lng]);

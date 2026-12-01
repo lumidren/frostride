@@ -330,12 +330,12 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
 
   // -------------------------------------------------------------- booking
 
-  async function quote(input) {
+  async function quote(input, who) {
     const pickup = place(input?.pickup, 'pickup');
     const dropoff = place(input?.dropoff, 'drop-off');
     if (haversineKm([pickup.lat, pickup.lng], [dropoff.lat, dropoff.lng]) < 0.3) throw bad('same_place', 'Pickup and drop-off are the same place.');
     const temp = isTemp(input?.temp) ? input.temp : 'chilled';
-    const route = await geo.route(pickup, dropoff);
+    const route = await geo.route(pickup, dropoff, who);
     const p = pricing();
     return { pickup, dropoff, temp, route, distanceKm: route.km, minutes: route.minutes, price: priceFor(route.km, temp, p), pricing: p };
   }
@@ -349,7 +349,7 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
   }
 
   async function book(user, input) {
-    const q = await quote(input);
+    const q = await quote(input, user.id);
     // The app sends the total it showed. If the price moved since (route or pricing changed), ask again.
     if (input?.expectedTotal != null && Number(input.expectedTotal) !== q.price.total) {
       throw new HttpError(409, 'price_changed', `The price is now ${formatEGP(q.price.total)}. Check it and book again.`, { price: q.price });
@@ -1100,8 +1100,8 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
     createShipper,
     setShipperAddress,
     suggestions,
-    quote: async (input) => {
-      const q = await quote(input);
+    quote: async (input, who) => {
+      const q = await quote(input, who);
       return { distanceKm: q.distanceKm, minutes: q.minutes, price: q.price, route: { points: q.route.points } };
     },
     book,

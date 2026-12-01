@@ -70,6 +70,10 @@ export function loadConfig(env = process.env) {
       geocoderEmail: env.GEOCODER_EMAIL || '',
       routerUrl: (env.ROUTER_URL || 'https://router.project-osrm.org').replace(/\/+$/, ''),
       countries: env.GEOCODER_COUNTRIES || 'eg',
+      // The public OpenStreetMap services ask for about one request a second; your own
+      // servers need no gap.
+      geocoderGapMs: num(env.GEOCODER_GAP_MS, (env.GEOCODER_URL || 'openstreetmap.org').includes('openstreetmap.org') ? 1100 : 0),
+      routerGapMs: num(env.ROUTER_GAP_MS, (env.ROUTER_URL || 'router.project-osrm.org').includes('router.project-osrm.org') ? 1000 : 0),
     },
     dispatch: {
       radiusKm: num(env.DISPATCH_RADIUS_KM, 80),

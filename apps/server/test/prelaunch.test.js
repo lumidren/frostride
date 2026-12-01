@@ -155,6 +155,31 @@ test('M1: a phone cannot cross 75 km in seconds by sending many small jumps', as
   assert.notEqual(done.status, 200, 'delivered 75 km away a few seconds after loading');
 });
 
+test('X4: a few accounts cannot fill the map queue and shut everyone else out', async () => {
+  const { createGeo } = await import('../src/geo.js');
+  const fakeDb = { one: () => null, run: () => {} };
+  const geo = createGeo({
+    db: fakeDb,
+    log,
+    config: { geo: { geocoderUrl: 'https://nominatim.example', geocoderEmail: '', routerUrl: 'https://osrm.example', countries: 'eg', geocoderGapMs: 5, routerGapMs: 5 } },
+  });
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () => {
+    await new Promise((r) => setTimeout(r, 15));
+    return Response.json([]);
+  };
+  try {
+    // Eight accounts, two lookups waiting each: more than the old shared queue of 15.
+    const flood = [];
+    for (let u = 0; u < 8; u++) for (let i = 0; i < 2; i++) flood.push(geo.search(`flood ${u} ${i}`, `user-${u}`).then(() => 'ok', (e) => e.code));
+    const mine = await geo.search('nasr city', 'real-shipper').then(() => 'ok', (e) => e.code);
+    assert.equal(mine, 'ok', 'a shipper outside the flood was refused');
+    assert.ok((await Promise.all(flood)).every((r) => r === 'ok'));
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
 // --------------------------------------------------------------- deployment
 
 test('O4: production refuses a plain http address and cookies without Secure', () => {
