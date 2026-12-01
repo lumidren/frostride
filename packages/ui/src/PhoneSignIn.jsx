@@ -40,7 +40,7 @@ export function PhoneSignIn({ appName, requestCode, verify, hint, formatPhone = 
           {step === 'phone' ? 'Sign in' : 'Enter the code'}
         </Typography>
         <Typography variant="body1" sx={{ color: 'text.secondary' }}>
-          {step === 'phone' ? 'We will text a code to your mobile number.' : `We sent a 4-digit code to ${formatPhone(phone)}.`}
+          {step === 'phone' ? 'We will text a code to your mobile number.' : `We sent a 6-digit code to ${formatPhone(phone)}.`}
         </Typography>
       </Box>
 
@@ -59,15 +59,15 @@ export function PhoneSignIn({ appName, requestCode, verify, hint, formatPhone = 
           key="code"
           label="Code"
           value={code}
-          onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 4))}
+          onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
           autoFocus
-          slotProps={{ htmlInput: { inputMode: 'numeric', autoComplete: 'one-time-code', maxLength: 4, style: { letterSpacing: '0.4em', fontSize: '1.25rem', fontWeight: 600 } } }}
+          slotProps={{ htmlInput: { inputMode: 'numeric', autoComplete: 'one-time-code', maxLength: 6, style: { letterSpacing: '0.3em', fontSize: '1.25rem', fontWeight: 600 } } }}
         />
       )}
 
       {error && <Alert severity="error">{error}</Alert>}
 
-      <Button type="submit" variant="contained" size="large" disabled={busy || (step === 'phone' ? phone.trim().length < 6 : code.length !== 4)}>
+      <Button type="submit" variant="contained" size="large" disabled={busy || (step === 'phone' ? phone.trim().length < 6 : code.length !== 6)}>
         {busy ? 'Please wait…' : step === 'phone' ? 'Send code' : 'Continue'}
       </Button>
 

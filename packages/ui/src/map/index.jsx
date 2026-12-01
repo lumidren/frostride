@@ -6,8 +6,10 @@ import { AttributionControl, MapContainer, Marker, Polyline, TileLayer, ZoomCont
 import { Box } from '@mui/material';
 import { colors } from '../tokens.js';
 
-const TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-const ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+// Set VITE_TILE_URL (and VITE_TILE_ATTRIBUTION) at build time to use a paid
+// tile provider in production; the public OpenStreetMap tiles are for light use.
+const TILES = import.meta.env?.VITE_TILE_URL || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+const ATTRIBUTION = import.meta.env?.VITE_TILE_ATTRIBUTION || '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
 const CAIRO = [30.05, 31.3];
 
 /** Full-bleed OpenStreetMap map. Children are layers (routes, markers). */
@@ -134,12 +136,12 @@ function truckHtml(bearing) {
  * `trip` is a trip view from the API (status, lines, route, approach, position).
  */
 export function TripLayers({ trip, padding, fit = true, showTruck = true }) {
-  const { status, lines, route, approach, position } = trip;
+  const { status, lines, route, position } = trip;
   const live = status === 'accepted' || status === 'at_pickup' || status === 'on_road';
   const fitPoints = useMemo(() => {
-    if (status === 'accepted') return approach.points;
-    if (status === 'at_pickup') return approach.points.slice(-6).concat(route.points.slice(0, 6));
-    if (status === 'on_road' && lines.remaining) return lines.remaining;
+    if (status === 'accepted' && lines.approach?.length > 1) return lines.approach;
+    if (status === 'accepted' || status === 'at_pickup') return route.points.slice(0, 10);
+    if (status === 'on_road' && lines.remaining?.length > 1) return lines.remaining;
     return route.points;
     // Refit only when the step changes, not on every position update.
     // eslint-disable-next-line react-hooks/exhaustive-deps
