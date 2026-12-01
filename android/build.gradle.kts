@@ -28,6 +28,15 @@ val frostrideUrl: String by extra(
         if (!Regex("^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?$").matches(url)) {
             throw GradleException("frostrideUrl must be an origin like https://frostride.example or http://192.168.1.20:8787, not \"$url\".")
         }
+        // Plain http sends the sign-in cookie in the clear, so it is allowed only for a test
+        // server on this PC or the local network, never for a public address.
+        val host = url.substringAfter("://").substringBefore(":")
+        val testHost = host == "localhost" || Regex(
+            "^(127\\.\\d+|10\\.\\d+|192\\.168|172\\.(1[6-9]|2\\d|3[01]))\\.\\d+\\.\\d+$",
+        ).matches(host)
+        if (url.startsWith("http://") && !testHost) {
+            throw GradleException("Plain http is only for a test server on a private address (10.x, 172.16-31.x, 192.168.x, 127.x, localhost). Use https://$host.")
+        }
         url
     },
 )
