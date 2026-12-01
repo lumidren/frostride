@@ -8,16 +8,16 @@ flowchart TD
   B -->|for later| scheduled
   scheduled -->|90 min before pickup| searching
   searching -->|first driver accepts| accepted
-  searching -->|no driver in 10 min| expired([expired])
+  searching -->|no driver in time| expired([expired])
   accepted -->|Arrived, within 3 km| at_pickup
-  at_pickup -->|Loaded: photo, temperature| on_road
-  on_road -->|Delivered: photo, temperature, cash| delivered([delivered])
+  at_pickup -->|Loaded: within 3 km,<br/>photo, temperature| on_road
+  on_road -->|Delivered: within 3 km,<br/>photo, temperature, cash| delivered([delivered])
   accepted -.->|driver drops it| back["back to searching"]
   at_pickup -.->|driver drops it| back
   X["Any open trip"] -->|shipper until loaded,<br/>team at any time| cancelled([cancelled])
 ```
 
-Statuses: `scheduled`, `searching`, `accepted`, `at_pickup`, `on_road` are open; `delivered`, `expired`, `cancelled` are final. A dropped trip goes back to `searching` and is offered to other drivers.
+Statuses: `scheduled`, `searching`, `accepted`, `at_pickup`, `on_road` are open; `delivered`, `expired`, `cancelled` are final. A load for now expires after 10 minutes without a driver; a load booked for later keeps searching until its pickup time. A dropped trip goes back to `searching` and is offered again, also to the drivers who saw it first. Blocking a shipper cancels their loads that are still waiting for a truck.
 
 ## Booking to delivery
 
@@ -62,7 +62,7 @@ sequenceDiagram
   participant API as Server
   participant SMS as Twilio
   P->>API: POST /code {phone}
-  API->>API: limits: 1 per 45 s and 6 per hour per phone, 20 per hour per IP
+  API->>API: limits: 1 per 45 s, 6 per hour, 10 per day per phone, 10 per hour per address
   API->>API: store HMAC of a random 6-digit code, 5 min
   API->>SMS: "123456 is your Frostride code"
   P->>API: POST /verify {phone, code}
@@ -106,11 +106,11 @@ sequenceDiagram
 
 ```mermaid
 flowchart TD
-  T[Load is searching] --> X{Searching for more than 10 min?}
+  T[Load is searching] --> X{Out of time?<br/>10 min, or the pickup time<br/>for a load booked for later}
   X -->|yes| E[Mark expired, text shipper]
   X -->|no| O{An offer still open?}
   O -->|yes| W[Wait]
-  O -->|no| C[Candidates: approved, online, GPS in last 2 min,<br/>no active trip, no open offer elsewhere,<br/>truck holds the pallets, within 80 km,<br/>has not declined, not offered in the last minute]
+  O -->|no| C[Candidates: approved, online, GPS in last 2 min,<br/>no active trip, no open offer elsewhere,<br/>truck holds the pallets, within 80 km,<br/>has not answered this load, not offered in the last minute]
   C --> N{Any?}
   N -->|no| W
   N -->|yes| B[Offer to the nearest 5 for 20 s]
