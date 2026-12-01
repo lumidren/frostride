@@ -51,7 +51,7 @@ npm test      # 73 tests: shared rules, live updates, the Android bridge, and en
 
 ## Android apps
 
-[`Frostride-1.0.0.apk`](Frostride-1.0.0.apk) (shippers) and [`Frostride-Driver-1.0.0.apk`](Frostride-Driver-1.0.0.apk) (drivers) install on Android 10 and newer. The driver app keeps sending GPS and rings for new requests with the screen off, which a browser cannot do. The APKs here open a test server on a development PC's Wi-Fi (`npm run phone`); build them for your own server as described in **[android/README.md](android/README.md)**.
+[`Frostride-1.0.0.apk`](Frostride-1.0.0.apk) (shippers) and [`Frostride-Driver-1.0.0.apk`](Frostride-Driver-1.0.0.apk) (drivers) install on Android 10 and newer. The driver app keeps sending GPS and rings for new requests with the screen off, which a browser cannot do. The APKs here are **test builds**: they open a development PC on its Wi-Fi over plain http (`npm run phone`) and are signed with a debug key, so never give them to real drivers or shippers. For launch, build them for your https server with the release key, as described in **[android/README.md](android/README.md)**.
 
 ## Put it online
 
