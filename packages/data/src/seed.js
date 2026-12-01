@@ -46,7 +46,7 @@ const DRIVERS = [
   ['d12', 'Sherif Kamal', '01125550217', 'QAL 3390', 16, 'obour', 'approved', 40, true],
   ['d13', 'Amr Sobhy', '01285550212', 'CAI 7720', 6, 'nasr', 'pending', 1, false],
   ['d14', 'Khaled Lotfy', '01125550213', 'ALX 3051', 12, 'borg', 'pending', 2, false],
-  ['d15', 'Fady Girgis', '01505550214', 'BNS 8814', 10, 'benisuef', 'pending', 0, false],
+  ['d15', 'Fady Girgis', '01505550214', 'BNS 8814', 10, 'benisuef', 'pending', 1, false],
   ['d16', 'Osama Helmy', '01025550215', 'QAL 6093', 8, 'obour', 'suspended', 300, false],
   ['d17', 'Ahmed Rashwan', '01235550216', 'PSD 2740', 14, 'portsaid', 'rejected', 12, false],
 ];
