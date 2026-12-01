@@ -87,8 +87,21 @@ function writeSession(app, value) {
 // ---------------------------------------------------------------- api
 
 export const api = {
+  /** True while this fake API is in use. Screens show demo hints only then. */
+  demo: true,
+
   /** Called on every change, from this tab or another. Returns an unsubscribe function. */
   subscribe,
+
+  /** Opening any app with ?reset in the address clears the demo. */
+  handleResetLink() {
+    if (typeof window === 'undefined') return;
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has('reset')) return;
+    resetAll();
+    url.searchParams.delete('reset');
+    window.history.replaceState(null, '', url.toString());
+  },
 
   /** Clears all demo activity in every open tab. */
   resetDemo() {
