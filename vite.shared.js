@@ -70,6 +70,12 @@ export function appConfig({ pwa = false, pwaFiles = [] } = {}) {
     server: { proxy },
     preview: { proxy },
     resolve: { dedupe: SHARED },
-    build: { target: 'es2022', chunkSizeWarningLimit: 1200 },
+    build: {
+      target: 'es2022',
+      chunkSizeWarningLimit: 1200,
+      // Libraries in their own file: it keeps its name between releases while
+      // they stay the same version, so phones reuse it instead of fetching it again.
+      rolldownOptions: { output: { advancedChunks: { groups: [{ name: 'vendor', test: /[\\/]node_modules[\\/]/ }] } } },
+    },
   };
 }
