@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="320" viewBox="0 0 1280 320">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0D47A1"/><stop offset="1" stop-color="#1565C0"/></linearGradient>
+</defs>
+<rect width="1280" height="320" rx="28" fill="url(#bg)"/>
+<g opacity="0.10" fill="none" stroke="#E3F2FD" stroke-width="3" stroke-linecap="round">
+<path d="M760 300 C820 220 880 210 940 150 S1060 60 1180 40"/>
+<path d="M700 40 C780 90 840 120 920 200 S1080 280 1260 250"/>
+<path d="M820 320 C860 260 960 250 1010 190 S1120 110 1280 120"/>
+</g>
+<path d="M780 255 C860 205 920 190 990 140 S1100 80 1170 70" fill="none" stroke="#42A5F5" stroke-width="8" stroke-linecap="round"/>
+<circle cx="780" cy="255" r="13" fill="#FFFFFF" stroke="#E3F2FD" stroke-width="8"/>
+<rect x="1156" y="56" width="28" height="28" rx="8" fill="#FFFFFF"/>
+<g transform="translate(96 84) scale(1.52)"><rect width="100" height="100" rx="24" fill="#FFFFFF"/><g transform="translate(50 50) scale(0.82) translate(-50 -50)"><path d="M50 50L50 17M50 30L57.07 22.93M50 30L42.93 22.93M50 50L21.42 33.5M32.68 40L30.09 30.34M32.68 40L23.02 42.59M50 50L21.42 66.5M32.68 60L23.02 57.41M32.68 60L30.09 69.66M50 50L50 83M50 70L42.93 77.07M50 70L57.07 77.07M50 50L78.58 66.5M67.32 60L69.91 69.66M67.32 60L76.98 57.41M50 50L78.58 33.5M67.32 40L76.98 42.59M67.32 40L69.91 30.34" stroke="#1565C0" stroke-width="7.5" stroke-linecap="round" fill="none"/></g></g>
+<text x="288" y="170" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="76" font-weight="700" fill="#FFFFFF" letter-spacing="-2">Frostride</text>
+<text x="292" y="222" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="30" fill="#E3F2FD">Refrigerated trucks, on demand.</text>
+</svg>
