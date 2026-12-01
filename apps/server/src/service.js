@@ -42,17 +42,30 @@ function cairoParts(ms) {
   return { y: +p.year, m: +p.month, d: +p.day, h: +p.hour, min: +p.minute, wd: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(p.weekday) };
 }
 
+/** Cairo's offset from UTC at `ms`, in milliseconds. */
+function cairoOffset(ms) {
+  const p = cairoParts(ms);
+  return Date.UTC(p.y, p.m - 1, p.d, p.h, p.min) - Math.floor(ms / MIN) * MIN;
+}
+
 /** Start of the pay week (Saturday 00:00, Cairo time) containing `ms`. */
 export function weekStart(ms) {
   const p = cairoParts(ms);
-  const offset = Date.UTC(p.y, p.m - 1, p.d, p.h, p.min) - Math.floor(ms / MIN) * MIN;
-  const back = (p.wd + 1) % 7;
-  return Date.UTC(p.y, p.m - 1, p.d - back) - offset;
+  const saturday = Date.UTC(p.y, p.m - 1, p.d - ((p.wd + 1) % 7));
+  // The clocks may have moved between that Saturday and `ms`: take the offset
+  // at the Saturday itself (a first guess with today's offset, then corrected).
+  const guess = saturday - cairoOffset(ms);
+  return saturday - cairoOffset(guess);
 }
 
 /** Start of the following pay week. Safe across daylight-saving changes. */
 export function nextWeek(start) {
   return weekStart(start + 8 * 86_400_000);
+}
+
+/** Start of the pay week before. Safe across daylight-saving changes. */
+export function previousWeek(start) {
+  return weekStart(start - 1);
 }
 
 const timeFmt = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit' });
@@ -1002,9 +1015,10 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
     if (!user || user.role !== 'driver') throw notFound();
     const p = driverProfile(user);
     const list = adminDrivers().find((d) => d.id === id);
-    const thisWeek = weekStart(Date.now());
-    const weeks = [0, 1, 2, 3].map((i) => {
-      const from = thisWeek - i * 7 * 86_400_000;
+    // Step back a week at a time: a week is not 7 × 24 hours when the clocks change.
+    const starts = [weekStart(Date.now())];
+    while (starts.length < 4) starts.push(previousWeek(starts.at(-1)));
+    const weeks = starts.map((from, i) => {
       const w = weekSummary(id, from, nextWeek(from));
       return { weekStart: from, total: w.total, cashCollected: w.cashCollected, owed: w.owed, tripCount: w.trips.length, paidAt: w.paidAt, current: i === 0 };
     });
