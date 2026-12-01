@@ -15,6 +15,9 @@ const POSITION_FRESH = 10 * MIN;
 const SENSOR_FRESH = 15 * MIN;
 const MAX_KMH = 200;
 
+/** Only the real presets: 'constructor' and friends are not temperatures. */
+const isTemp = (v) => typeof v === 'string' && Object.hasOwn(TEMPS, v);
+
 const notFound = () => new HttpError(404, 'not_found', 'Not found.');
 const forbidden = (msg = 'You cannot do that.') => new HttpError(403, 'forbidden', msg);
 
@@ -328,7 +331,7 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
     const pickup = place(input?.pickup, 'pickup');
     const dropoff = place(input?.dropoff, 'drop-off');
     if (haversineKm([pickup.lat, pickup.lng], [dropoff.lat, dropoff.lng]) < 0.3) throw bad('same_place', 'Pickup and drop-off are the same place.');
-    const temp = TEMPS[input?.temp] ? input.temp : 'chilled';
+    const temp = isTemp(input?.temp) ? input.temp : 'chilled';
     const route = await geo.route(pickup, dropoff);
     const p = pricing();
     return { pickup, dropoff, temp, route, distanceKm: route.km, minutes: route.minutes, price: priceFor(route.km, temp, p), pricing: p };
@@ -352,7 +355,7 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
     if (!Number.isInteger(pallets) || pallets < 1 || pallets > MAX_PALLETS) throw bad('bad_pallets', `Choose 1 to ${MAX_PALLETS} pallets.`);
     const cargo = CARGO_TYPES.some((c) => c.id === input?.cargo) ? input.cargo : null;
     if (!cargo) throw bad('bad_cargo', 'Choose the cargo type.');
-    if (!TEMPS[input?.temp]) throw bad('bad_temp', 'Choose a temperature.');
+    if (!isTemp(input?.temp)) throw bad('bad_temp', 'Choose a temperature.');
     const notes = str(input?.notes, 300, 'note', false) || null;
     const profile = shipperProfile(user);
     const method = input?.paymentMethod === 'invoice' ? 'invoice' : 'cash';

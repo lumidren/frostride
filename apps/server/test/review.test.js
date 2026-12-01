@@ -210,6 +210,13 @@ test('S5: impossible location jumps are refused, and Loaded needs the truck at t
   await (await admin())('POST', `/api/admin/trips/${data.trip.id}/cancel`);
 });
 
+test('S13: an odd temperature name is refused, not a server error', async () => {
+  const s = await signUpShipper('01001114131');
+  const r = await book(s, { temp: 'constructor' });
+  assert.equal(r.status, 400);
+  assert.equal(r.data.error.code, 'bad_temp');
+});
+
 test('S14: pages cannot be framed, also in older browsers', async () => {
   const res = await fetch(`${base}/api/health`);
   assert.equal(res.headers.get('x-frame-options'), 'DENY');
