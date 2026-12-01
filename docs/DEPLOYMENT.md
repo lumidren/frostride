@@ -95,6 +95,16 @@ The apps load their screens from the server, so later changes to the web apps re
 - `--keep-mfa` resets only the password. Resetting signs that person out everywhere.
 - To remove someone, reset their account and do not hand over the new password (a delete command is on the open-items list).
 
+## Support: a customer cannot get a sign-in code
+
+Each number gets 10 codes and 10 wrong tries a day, against SMS fraud. Someone else can use these up on purpose. When a shipper or driver calls about it and you have checked it is really them:
+
+```bash
+sudo -u frostride npm run sign-in:clear -- --phone "0100 123 4567"
+```
+
+It clears today's counts for that number and writes an audit entry. They can ask for a new code straight away, or within the hour if they asked many times in the last hour.
+
 ## The server refuses to start in production when
 
 - `APP_SECRET` is missing or shorter than 32 characters,

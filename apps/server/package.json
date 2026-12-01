@@ -10,7 +10,8 @@
     "start": "node --disable-warning=ExperimentalWarning --env-file-if-exists=../../.env src/main.js",
     "admin:create": "node --disable-warning=ExperimentalWarning --env-file-if-exists=../../.env bin/create-admin.js",
     "backup": "node --disable-warning=ExperimentalWarning --env-file-if-exists=../../.env bin/backup.js",
-    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js"
+    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js",
+    "sign-in:clear": "node --disable-warning=ExperimentalWarning --env-file-if-exists=../../.env bin/clear-sign-in-limits.js"
   },
   "dependencies": {
     "@frostride/data": "*"

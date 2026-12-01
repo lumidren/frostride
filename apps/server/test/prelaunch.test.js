@@ -316,3 +316,17 @@ test('A2: a spike of texts to existing accounts is reported to the team', async 
     app.config.sms.codesPerHour = 300;
   }
 });
+
+test('A3: the team can let a customer sign in again after someone used up their codes', async () => {
+  const { execFileSync } = await import('node:child_process');
+  const { fileURLToPath } = await import('node:url');
+  const phone = '01066666001';
+  app.db.run("INSERT INTO users (id, role, phone, name, created_at) VALUES ('a3-k', 'driver', ?, 'Locked Out', ?)", phone, Date.now());
+  // Someone asked for ten codes for this number today.
+  for (let i = 0; i < 10; i++) app.db.run("INSERT INTO sms_log (at, kind, phone) VALUES (?, 'code', ?)", Date.now() - i * 60_000, phone);
+  assert.equal((await client()('POST', '/api/driver/code', { phone })).status, 429);
+  const serverDir = fileURLToPath(new URL('..', import.meta.url));
+  execFileSync(process.execPath, ['--disable-warning=ExperimentalWarning', 'bin/clear-sign-in-limits.js', '--phone', phone], { cwd: serverDir, env: { ...process.env, DATA_DIR: dir }, stdio: 'pipe' });
+  assert.equal((await client()('POST', '/api/driver/code', { phone })).status, 200);
+  assert.ok(app.db.one("SELECT 1 FROM audit_log WHERE action = 'signin.limits_cleared'"), 'no audit entry');
+});

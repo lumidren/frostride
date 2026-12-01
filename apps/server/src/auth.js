@@ -187,10 +187,12 @@ export function createAuth({ db, config, sms, limiter, log = console }) {
   async function requestCode(role, phoneInput, ip) {
     const phone = cleanPhone(phoneInput);
     limiter.check(`otp:ip:${ipKey(ip)}`, 10, HOUR);
-    limiter.check(`otp:phone:${phone}:min`, 1, 45_000, 'We just sent a code. Wait a moment before asking for another.');
-    limiter.check(`otp:phone:${phone}:hour`, 6, HOUR);
+    // The stored daily budgets come first, so a refused request does not use up the
+    // number's short limits or add keys to the in-memory table.
     const known = Boolean(db.one('SELECT 1 FROM users WHERE role = ? AND phone = ?', role, phone));
     smsBudget(phone, known);
+    limiter.check(`otp:phone:${phone}:min`, 1, 45_000, 'We just sent a code. Wait a moment before asking for another.');
+    limiter.check(`otp:phone:${phone}:hour`, 6, HOUR);
     const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
     const now = Date.now();
     db.run(

@@ -21,7 +21,8 @@
     "test": "node --test packages/data/test/*.test.js && npm test --workspace @frostride/server",
     "backup": "npm run backup --workspace @frostride/server --",
     "figures": "vite --config scripts/figures/vite.config.js",
-    "phone": "node scripts/phone.mjs"
+    "phone": "node scripts/phone.mjs",
+    "sign-in:clear": "npm run sign-in:clear --workspace @frostride/server --"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^6.3.0",
