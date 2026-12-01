@@ -77,6 +77,17 @@ docker run -d --name osrm --restart unless-stopped -p 127.0.0.1:5000:5000 -v "$P
 
 Then set `ROUTER_URL=http://127.0.0.1:5000` and restart Frostride. Refresh the map data every few months the same way.
 
+## Android apps
+
+The APKs at the top of the repository open a development PC, not your server. Once the server runs on its domain, build them again on a machine with the Android SDK:
+
+```bash
+cd android
+./gradlew assembleRelease -PfrostrideUrl=https://your-domain
+```
+
+The apps load their screens from the server, so later changes to the web apps reach phones without a new APK. A new APK is needed only when the address or the Android code changes. Make a release key before giving the apps to many drivers or to Google Play (android/README.md, "Release key").
+
 ## Team accounts
 
 - `npm run admin:create -- --email … --name …` creates an account or resets one. It prints a new password and a new authenticator key once; hand both over in person or through a password manager.

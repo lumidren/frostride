@@ -25,6 +25,7 @@ Everything is real: SMS sign-in, real addresses and road routes, dispatch to onl
 | [`apps/driver`](apps/driver) | Truck owners and drivers | Installable mobile web app at `/driver/` |
 | [`apps/admin`](apps/admin) | The Frostride team | Desktop web app at `/admin/` |
 | [`apps/site`](apps/site) | Visitors | Pre-rendered brand site at `/` |
+| [`android`](android) | Shippers and drivers on Android | Two Kotlin apps around the mobile web apps, with driver GPS and ringing requests when the screen is off. APKs at the top of the repository |
 | [`packages/ui`](packages/ui), [`packages/data`](packages/data) | All apps | Theme, map and components; API client and shared rules |
 
 ## Run it on your computer
@@ -45,8 +46,12 @@ npm run admin:create -- --email you@example.com --name "Your Name"
 Tests:
 
 ```bash
-npm test      # 69 tests: shared rules, live updates, and end-to-end API tests (sign-in, booking, dispatch, trip steps, money, permissions), one for every review finding
+npm test      # 73 tests: shared rules, live updates, the Android bridge, and end-to-end API tests (sign-in, booking, dispatch, trip steps, money, permissions), one for every review finding
 ```
+
+## Android apps
+
+[`Frostride-1.0.0.apk`](Frostride-1.0.0.apk) (shippers) and [`Frostride-Driver-1.0.0.apk`](Frostride-Driver-1.0.0.apk) (drivers) install on Android 10 and newer. The driver app keeps sending GPS and rings for new requests with the screen off, which a browser cannot do. The APKs here open a test server on a development PC's Wi-Fi (`npm run phone`); build them for your own server as described in **[android/README.md](android/README.md)**.
 
 ## Put it online
 
