@@ -163,6 +163,18 @@ export function ChoiceChips({ options, value, onChange, label }) {
   );
 }
 
+const TONES = {
+  live: { bgcolor: colors.primary, color: '#FFFFFF' },
+  info: { bgcolor: colors.ice, color: colors.primaryDark },
+  neutral: { bgcolor: colors.surface, color: colors.muted, border: `1px solid ${colors.line}` },
+  danger: { bgcolor: colors.dangerSoft, color: colors.danger },
+};
+
+/** Small status label. */
+export function StatusChip({ label, tone = 'neutral', sx }) {
+  return <Chip size="small" label={label} sx={{ ...TONES[tone], fontWeight: 600, ...sx }} />;
+}
+
 /** Label on the left, value on the right. */
 export function InfoRow({ label, value, strong = false, sx }) {
   return (

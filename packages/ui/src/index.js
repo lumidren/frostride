@@ -15,7 +15,10 @@ export {
   SectionLabel,
   EmptyState,
   SearchField,
+  StatusChip,
 } from './bits.jsx';
 export { PhotoInput, shrinkPhoto } from './PhotoInput.jsx';
+export { PhoneSignIn } from './PhoneSignIn.jsx';
+export { ConfirmDialog } from './ConfirmDialog.jsx';
 export { markPath, markSegments, MARK_STROKE } from './logo-geometry.js';
 export { registerServiceWorker } from './pwa.js';

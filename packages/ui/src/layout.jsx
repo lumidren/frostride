@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BottomNavigation, BottomNavigationAction, Box, IconButton, Typography } from '@mui/material';
 import ArrowBackRounded from '@mui/icons-material/ArrowBackRounded';
 import { glass, glassBar } from './glass.js';
@@ -138,11 +138,26 @@ export function Page({ title, onBack, action, children, sx }) {
  * Glass sheet over a full-screen map. Tap the handle to fold it down so the
  * map shows; `peek` is what stays visible when folded.
  */
-export function BottomSheet({ children, peek, bottom = 0, maxHeight = '72dvh', foldable = true, sx }) {
+export function BottomSheet({ children, peek, bottom = 0, maxHeight = '72dvh', foldable = true, onHeight, label, sx }) {
   const [folded, setFolded] = useState(false);
   const canFold = foldable && peek != null;
+  const ref = useRef(null);
+  const heightCb = useRef(onHeight);
+  heightCb.current = onHeight;
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === 'undefined') return undefined;
+    const ro = new ResizeObserver(() => heightCb.current?.(el.offsetHeight + bottom + 8));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [bottom]);
+
   return (
     <Glass
+      ref={ref}
+      component="section"
+      aria-label={label}
       radius={radius.sheet}
       sx={{
         position: 'absolute',

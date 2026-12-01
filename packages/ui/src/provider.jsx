@@ -1,12 +1,13 @@
 import '@fontsource-variable/inter';
 import { CssBaseline, ThemeProvider } from '@mui/material';
 import { theme } from './theme.js';
+import { ErrorBoundary } from './ErrorBoundary.jsx';
 
 export function FrostrideProvider({ children }) {
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
-      {children}
+      <ErrorBoundary>{children}</ErrorBoundary>
     </ThemeProvider>
   );
 }

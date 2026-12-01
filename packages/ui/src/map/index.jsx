@@ -11,10 +11,13 @@ const ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">Op
 const CAIRO = [30.05, 31.3];
 
 /** Full-bleed OpenStreetMap map. Children are layers (routes, markers). */
-export function MapView({ center = CAIRO, zoom = 10, children, zoomControl = false, sx, label = 'Map' }) {
+export function MapView({ center = CAIRO, zoom = 10, children, zoomControl = false, interactive = true, sx, label = 'Map' }) {
+  const still = interactive
+    ? {}
+    : { dragging: false, scrollWheelZoom: false, doubleClickZoom: false, touchZoom: false, boxZoom: false, keyboard: false };
   return (
     <Box className="fr-map" role="region" aria-label={label} sx={{ position: 'absolute', inset: 0, zIndex: 0, ...sx }}>
-      <MapContainer center={center} zoom={zoom} zoomControl={false} attributionControl={false} style={{ width: '100%', height: '100%' }}>
+      <MapContainer center={center} zoom={zoom} zoomControl={false} attributionControl={false} style={{ width: '100%', height: '100%' }} {...still}>
         <TileLayer url={TILES} attribution={ATTRIBUTION} className="fr-tiles" maxZoom={19} />
         <AttributionControl position="topright" prefix={false} />
         {zoomControl && <ZoomControl position="bottomright" />}
@@ -33,13 +36,20 @@ export function FitBounds({ points, fitKey, padding = {}, maxZoom = 13 }) {
   const { top = 48, right = 32, bottom = 48, left = 32 } = padding;
   useEffect(() => {
     if (!points?.length) return;
-    if (points.length === 1) {
-      map.setView(points[0], maxZoom, { animate: true });
-      return;
-    }
-    map.fitBounds(L.latLngBounds(points), {
+    // One point: frame a small area around it so padding still applies.
+    const box =
+      points.length === 1
+        ? [
+            [points[0][0] - 0.02, points[0][1] - 0.02],
+            [points[0][0] + 0.02, points[0][1] + 0.02],
+          ]
+        : points;
+    // Never let padding eat the whole map: keep at least 140 px to show the points in.
+    const height = map.getSize().y;
+    const safeBottom = Math.max(0, Math.min(bottom, height - top - 140));
+    map.fitBounds(L.latLngBounds(box), {
       paddingTopLeft: [left, top],
-      paddingBottomRight: [right, bottom],
+      paddingBottomRight: [right, safeBottom],
       maxZoom,
       animate: true,
     });
