@@ -1,0 +1,177 @@
+import { useState } from 'react';
+import { BottomNavigation, BottomNavigationAction, Box, IconButton, Typography } from '@mui/material';
+import ArrowBackRounded from '@mui/icons-material/ArrowBackRounded';
+import { glass, glassBar } from './glass.js';
+import { colors, radius } from './tokens.js';
+
+export const TAB_BAR_HEIGHT = 64;
+export const TOP_BAR_HEIGHT = 56;
+const SAFE_BOTTOM = 'env(safe-area-inset-bottom, 0px)';
+const SAFE_TOP = 'env(safe-area-inset-top, 0px)';
+
+/** A surface that floats above other content. */
+export function Glass({ children, sx, radius: r = radius.card, component = 'div', ...rest }) {
+  return (
+    <Box component={component} sx={{ ...glass, borderRadius: `${r}px`, ...sx }} {...rest}>
+      {children}
+    </Box>
+  );
+}
+
+/**
+ * Phone-first frame. Full screen on phones; a centred column on wider screens.
+ * `tabs` renders the bottom tab bar.
+ */
+export function MobileShell({ children, tabs }) {
+  return (
+    <Box sx={{ minHeight: '100dvh', display: 'flex', justifyContent: 'center', bgcolor: { xs: 'background.default', sm: colors.surface } }}>
+      <Box
+        sx={{
+          position: 'relative',
+          width: '100%',
+          maxWidth: 480,
+          height: '100dvh',
+          overflow: 'hidden',
+          bgcolor: 'background.default',
+          boxShadow: { sm: `0 0 0 1px ${colors.line}` },
+        }}
+      >
+        <Box
+          component="main"
+          id="main"
+          sx={{
+            position: 'absolute',
+            inset: 0,
+            overflowY: 'auto',
+            overscrollBehavior: 'contain',
+            pb: tabs ? `calc(${TAB_BAR_HEIGHT}px + ${SAFE_BOTTOM})` : SAFE_BOTTOM,
+          }}
+        >
+          {children}
+        </Box>
+        {tabs}
+      </Box>
+    </Box>
+  );
+}
+
+/** Bottom tabs. Three at most. */
+export function TabBar({ items, value, onChange }) {
+  if (import.meta.env?.DEV && items.length > 3) console.warn('TabBar: use three tabs at most.');
+  return (
+    <Box
+      component="nav"
+      aria-label="Main"
+      sx={{
+        ...glassBar,
+        position: 'absolute',
+        left: 0,
+        right: 0,
+        bottom: 0,
+        zIndex: 20,
+        borderTop: '1px solid rgba(220, 228, 238, 0.8)',
+        pb: SAFE_BOTTOM,
+      }}
+    >
+      <BottomNavigation
+        showLabels
+        value={value}
+        onChange={(_, v) => onChange(v)}
+        sx={{
+          height: TAB_BAR_HEIGHT,
+          bgcolor: 'transparent',
+          '& .MuiBottomNavigationAction-root': { color: colors.muted, minWidth: 0, gap: '2px' },
+          '& .MuiBottomNavigationAction-root.Mui-selected': { color: colors.primary },
+          '& .MuiBottomNavigationAction-label': { fontSize: '0.75rem', fontWeight: 600 },
+          '& .MuiBottomNavigationAction-label.Mui-selected': { fontSize: '0.75rem' },
+        }}
+      >
+        {items.map((it) => (
+          <BottomNavigationAction key={it.value} value={it.value} label={it.label} icon={it.icon} />
+        ))}
+      </BottomNavigation>
+    </Box>
+  );
+}
+
+/** Top bar for scrolling pages. Sticks to the top as glass. */
+export function TopBar({ title, onBack, action, sx }) {
+  return (
+    <Box
+      component="header"
+      sx={{
+        ...glassBar,
+        position: 'sticky',
+        top: 0,
+        zIndex: 10,
+        pt: SAFE_TOP,
+        borderBottom: '1px solid rgba(220, 228, 238, 0.8)',
+        ...sx,
+      }}
+    >
+      <Box sx={{ height: TOP_BAR_HEIGHT, display: 'flex', alignItems: 'center', gap: 0.5, px: onBack ? 0.5 : 2 }}>
+        {onBack && (
+          <IconButton aria-label="Back" onClick={onBack} sx={{ color: 'text.primary' }}>
+            <ArrowBackRounded />
+          </IconButton>
+        )}
+        <Typography component="h1" variant="h3" noWrap sx={{ flex: 1, minWidth: 0 }}>
+          {title}
+        </Typography>
+        {action && <Box sx={{ pr: onBack ? 1 : 0 }}>{action}</Box>}
+      </Box>
+    </Box>
+  );
+}
+
+/** A scrolling page with a top bar. */
+export function Page({ title, onBack, action, children, sx }) {
+  return (
+    <>
+      <TopBar title={title} onBack={onBack} action={action} />
+      <Box sx={{ px: 2, pt: 2, pb: 4, ...sx }}>{children}</Box>
+    </>
+  );
+}
+
+/**
+ * Glass sheet over a full-screen map. Tap the handle to fold it down so the
+ * map shows; `peek` is what stays visible when folded.
+ */
+export function BottomSheet({ children, peek, bottom = 0, maxHeight = '72dvh', foldable = true, sx }) {
+  const [folded, setFolded] = useState(false);
+  const canFold = foldable && peek != null;
+  return (
+    <Glass
+      radius={radius.sheet}
+      sx={{
+        position: 'absolute',
+        left: 8,
+        right: 8,
+        bottom: `calc(${bottom}px + 8px)`,
+        zIndex: 15,
+        display: 'flex',
+        flexDirection: 'column',
+        maxHeight,
+        overflow: 'hidden',
+        ...sx,
+      }}
+    >
+      {canFold ? (
+        <Box
+          component="button"
+          type="button"
+          onClick={() => setFolded((f) => !f)}
+          aria-label={folded ? 'Show details' : 'Hide details'}
+          aria-expanded={!folded}
+          sx={{ all: 'unset', cursor: 'pointer', display: 'flex', justifyContent: 'center', py: 1.25, '&:focus-visible': { outline: `2px solid ${colors.primary}`, borderRadius: 2 } }}
+        >
+          <Box sx={{ width: 40, height: 5, borderRadius: 3, bgcolor: '#C3CFDD' }} />
+        </Box>
+      ) : (
+        <Box sx={{ height: 14 }} />
+      )}
+      <Box sx={{ overflowY: 'auto', px: 2, pb: 2, overscrollBehavior: 'contain' }}>{folded && canFold ? peek : children}</Box>
+    </Glass>
+  );
+}
