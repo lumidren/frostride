@@ -1,9 +1,9 @@
 // Apple-style glass for surfaces that float over other content: top bars,
-// sheets, cards over the map, dialogs. The white is opaque enough (0.82) that
-// body text keeps AA contrast whatever sits underneath.
+// sheets, cards over the map, dialogs. The white is opaque enough (0.86) that
+// even muted text keeps AA contrast whatever sits underneath.
 
 export const glass = {
-  backgroundColor: 'rgba(255, 255, 255, 0.82)',
+  backgroundColor: 'rgba(255, 255, 255, 0.86)',
   backdropFilter: 'saturate(180%) blur(20px)',
   WebkitBackdropFilter: 'saturate(180%) blur(20px)',
   border: '1px solid rgba(255, 255, 255, 0.7)',

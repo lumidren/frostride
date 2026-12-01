@@ -1,6 +1,8 @@
 // Brand colours. White and blues only; red is kept for errors.
-// Contrast notes (against white): text 16.9:1, muted 5.5:1, primary 5.8:1,
-// primary-dark 8.6:1. Accent (#42A5F5) is 2.6:1, so it is never used for text.
+// Contrast (WCAG): text 16.7:1 on white; muted 6.1:1 on white, 5.4:1 on ice and
+// at least 4.8:1 on glass even over the darkest blue; primary 5.8:1 on white.
+// Accent (#42A5F5) is 2.6:1, so it is never used for text.
+// Muted was #5B6B7F in the brief; darkened slightly to stay AA on glass.
 
 export const colors = {
   background: '#FFFFFF',
@@ -10,7 +12,7 @@ export const colors = {
   accent: '#42A5F5',
   ice: '#E3F2FD',
   text: '#0B1F33',
-  muted: '#5B6B7F',
+  muted: '#536377',
   line: '#DCE4EE',
   danger: '#C62828',
   dangerSoft: '#FDECEC',

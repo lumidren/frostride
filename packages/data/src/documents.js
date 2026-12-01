@@ -18,11 +18,11 @@ export function documentImage({ title, name, number, expires }) {
 <circle cx="84" cy="138" r="26" fill="#BBDEFB"/>
 <path d="M44 222c4-30 20-44 40-44s36 14 40 44z" fill="#BBDEFB"/>
 <g font-family="Inter, Arial, sans-serif" fill="#0B1F33">
-<text x="164" y="104" font-size="13" fill="#5B6B7F">Name</text>
+<text x="164" y="104" font-size="13" fill="#536377">Name</text>
 <text x="164" y="126" font-size="19" font-weight="600">${esc(name)}</text>
-<text x="164" y="160" font-size="13" fill="#5B6B7F">Number</text>
+<text x="164" y="160" font-size="13" fill="#536377">Number</text>
 <text x="164" y="182" font-size="19" font-weight="600">${esc(number)}</text>
-<text x="164" y="216" font-size="13" fill="#5B6B7F">Valid until</text>
+<text x="164" y="216" font-size="13" fill="#536377">Valid until</text>
 <text x="164" y="238" font-size="19" font-weight="600">${esc(expires)}</text>
 </g>
 <rect x="28" y="258" width="424" height="10" rx="5" fill="#DCE4EE"/>
