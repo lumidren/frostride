@@ -10,6 +10,9 @@ import { HttpError, bad, cookie, ipKey, parseCookies } from './http.js';
 const CODE_TTL = 5 * 60_000;
 const CODE_ATTEMPTS = 5;
 const CODES_PER_PHONE_DAY = 10;
+// Wrong codes per number per day, across codes: guessing does not grow with the
+// number of codes asked for.
+const WRONG_CODES_PER_PHONE_DAY = 10;
 const SIGNUP_TTL = 30 * 60_000;
 const SESSION_TTL = { shipper: 60 * 86_400_000, driver: 60 * 86_400_000, admin: 12 * 3_600_000 };
 // However often it is used, a session ends this long after sign-in, so a copied
@@ -155,6 +158,7 @@ export function createAuth({ db, config, sms, limiter, log = console }) {
       : db.one("SELECT COUNT(*) AS n FROM sms_log WHERE kind = 'code:new' AND at > ?", since).n;
 
   let pausedWarned = 0;
+  let knownWarned = 0;
   /**
    * The platform-wide ceiling only counts numbers without an account, so strangers
    * using it up cannot stop existing shippers and drivers from signing in. Every
@@ -168,6 +172,12 @@ export function createAuth({ db, config, sms, limiter, log = console }) {
         log.error?.('Sign-in texts paused: the hourly or daily limit (SMS_CODES_PER_HOUR / SMS_CODES_PER_DAY) was reached. Check for abuse before raising it.');
       }
       throw new HttpError(503, 'sms_paused', 'Sign-in by text is busy right now. Try again in a few minutes or call Frostride.');
+    }
+    // Texts to existing accounts are never paused (that would lock customers out),
+    // but a spike is reported so the team can look for abuse.
+    if (known && db.one("SELECT COUNT(*) AS n FROM sms_log WHERE kind = 'code' AND at > ?", now - HOUR).n >= config.sms.codesPerHour && now - knownWarned > 10 * 60_000) {
+      knownWarned = now;
+      log.error?.('Many sign-in texts to existing accounts this hour (more than SMS_CODES_PER_HOUR). Check for abuse: someone may be guessing codes or running up the SMS bill.');
     }
     if (smsCount(now - 24 * HOUR, phone) >= CODES_PER_PHONE_DAY) {
       throw new HttpError(429, 'rate_limited', 'Too many codes for this number today. Try again tomorrow or call Frostride.');
@@ -209,9 +219,14 @@ export function createAuth({ db, config, sms, limiter, log = console }) {
     if (!/^\d{6}$/.test(String(code ?? ''))) throw bad('bad_code', 'Enter the 6-digit code.');
     const row = db.one('SELECT * FROM otp_codes WHERE role = ? AND phone = ?', role, phone);
     if (!row || row.expires_at < Date.now()) throw bad('code_expired', 'That code has expired. Ask for a new one.');
+    const wrongToday = db.one("SELECT COUNT(*) AS n FROM sms_log WHERE kind = 'code:wrong' AND phone = ? AND at > ?", phone, Date.now() - 24 * HOUR).n;
+    if (wrongToday >= WRONG_CODES_PER_PHONE_DAY) {
+      throw new HttpError(429, 'rate_limited', 'Too many wrong codes for this number today. Try again tomorrow or call Frostride.');
+    }
     if (row.attempts >= CODE_ATTEMPTS) throw bad('code_locked', 'Too many wrong codes. Ask for a new one.');
     if (!equal(row.code_hash, hmac(`${role}|${phone}|${code}`))) {
       db.run('UPDATE otp_codes SET attempts = attempts + 1 WHERE role = ? AND phone = ?', role, phone);
+      db.run("INSERT INTO sms_log (at, kind, phone) VALUES (?, 'code:wrong', ?)", Date.now(), phone);
       throw bad('wrong_code', 'That code is not right. Check the text and try again.');
     }
     db.run('DELETE FROM otp_codes WHERE role = ? AND phone = ?', role, phone);

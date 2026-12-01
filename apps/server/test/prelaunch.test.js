@@ -285,3 +285,34 @@ test('A4: a phone session ends 90 days after sign-in, however often it is used',
   app.db.run('UPDATE sessions SET created_at = ?, last_used_at = ?, expires_at = ? WHERE user_id = ?', Date.now() - 100 * day, Date.now() - 2 * 3_600_000, Date.now() + 58 * day, s.me.id);
   assert.equal((await s.call('GET', '/api/shipper/me')).status, 401);
 });
+
+test('A2: wrong codes are capped per number per day, across codes and restarts', async () => {
+  const phone = '01066665001';
+  await signUp('shipper', phone);
+  // Five wrong guesses on a fresh code are counted in the database.
+  app.db.run('DELETE FROM otp_codes WHERE phone = ?', phone);
+  app.db.run("INSERT INTO otp_codes (role, phone, code_hash, attempts, expires_at, created_at) VALUES ('shipper', ?, 'x', 0, ?, ?)", phone, Date.now() + 60_000, Date.now());
+  for (let i = 0; i < 5; i++) await client()('POST', '/api/shipper/verify', { phone, code: '000000' });
+  const counted = app.db.one("SELECT COUNT(*) AS n FROM sms_log WHERE kind = 'code:wrong' AND phone = ?", phone).n;
+  assert.equal(counted, 5, 'wrong codes are not counted per number');
+  // Ten wrong codes today (two codes' worth): even the right code is refused until tomorrow.
+  for (let i = 0; i < 5; i++) app.db.run("INSERT INTO sms_log (at, kind, phone) VALUES (?, 'code:wrong', ?)", Date.now(), phone);
+  const { createHmac } = await import('node:crypto');
+  const hash = createHmac('sha256', app.config.secret).update(`shipper|${phone}|123456`).digest('base64url');
+  app.db.run('UPDATE otp_codes SET code_hash = ?, attempts = 0 WHERE phone = ?', hash, phone);
+  const right = await client()('POST', '/api/shipper/verify', { phone, code: '123456' });
+  assert.equal(right.status, 429, JSON.stringify(right.data));
+});
+
+test('A2: a spike of texts to existing accounts is reported to the team', async () => {
+  app.config.sms.codesPerHour = 1;
+  try {
+    for (const [id, phone] of [['a2-k1', '01066665101'], ['a2-k2', '01066665102']]) {
+      app.db.run("INSERT INTO users (id, role, phone, name, created_at) VALUES (?, 'shipper', ?, 'Known', ?)", id, phone, Date.now());
+      assert.equal((await client()('POST', '/api/shipper/code', { phone })).status, 200, 'existing customers must still get codes');
+    }
+    assert.ok(logs.some((l) => /existing accounts/.test(l)), 'no alert in the log');
+  } finally {
+    app.config.sms.codesPerHour = 300;
+  }
+});
