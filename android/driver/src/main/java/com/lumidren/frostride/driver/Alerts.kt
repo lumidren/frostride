@@ -65,7 +65,8 @@ object Alerts {
         val km = offer?.optDouble("distanceKm", -1.0)?.takeIf { it >= 0 }?.let { Math.round(it) }
         val detail = listOfNotNull(km?.let { "$it km" }, pay?.let { "you earn EGP ${NumberFormat.getIntegerInstance(Locale.US).format(it)}" })
             .joinToString(" · ")
-        val left = offer?.optLong("expiresAt", 0)?.takeIf { it > 0 }?.let { it - System.currentTimeMillis() } ?: 20_000L
+        // How long the offer lasts, from the server's own times: the phone's clock may be wrong.
+        val left = offer?.let { it.optLong("expiresAt", 0) - it.optLong("offeredAt", 0) }?.takeIf { it > 0 } ?: 20_000L
         val tap = open(c, request = true)
         val n = Notification.Builder(c, REQUESTS)
             .setSmallIcon(R.drawable.ic_notify)
