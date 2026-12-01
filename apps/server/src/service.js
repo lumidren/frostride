@@ -2,12 +2,18 @@
 
 import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { DEFAULT_PRICING, MAX_PALLETS, TEMPS, CARGO_TYPES, driverPay, priceFor, validatePricing } from '@frostride/data/pricing';
-import { STATUS_LABELS, isLive } from '@frostride/data/status';
+import { LIVE_STATUSES, OPEN_STATUSES, STATUS_LABELS, isLive } from '@frostride/data/status';
 import { cumulative, haversineKm, locateOnPath, restOfPath, slicePath } from '@frostride/data/geo';
 import { formatEGP, formatRange, formatTemp, normalizePlate } from '@frostride/data/format';
 import { PLACES } from '@frostride/data/places';
 import { HttpError, bad } from './http.js';
 import { checkPoint } from './geo.js';
+
+// The shared status groups written out for SQL, as in `status IN (${LIVE_IN})`.
+// Fixed words from the code, never user input.
+const sqlList = (words) => words.map((w) => `'${w}'`).join(', ');
+const LIVE_IN = sqlList(LIVE_STATUSES);
+const OPEN_IN = sqlList(OPEN_STATUSES);
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -397,7 +403,7 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
     const profile = shipperProfile(user);
     const method = input?.paymentMethod === 'invoice' ? 'invoice' : 'cash';
     if (method === 'invoice' && !profile.invoiceEnabled) throw bad('no_invoice', 'Paying by invoice is not set up for your company yet. Call Frostride to set it up.');
-    const open = db.one("SELECT COUNT(*) AS n FROM trips WHERE shipper_id = ? AND status IN ('scheduled', 'searching', 'accepted', 'at_pickup', 'on_road')", user.id).n;
+    const open = db.one(`SELECT COUNT(*) AS n FROM trips WHERE shipper_id = ? AND status IN (${OPEN_IN})`, user.id).n;
     if (open >= D.maxOpenTrips) throw bad('too_many_open', `You have ${open} trips open. Call Frostride if you need more trucks at once.`);
 
     const now = Date.now();
@@ -497,7 +503,7 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
 
   function cancel(user, role, id) {
     const t = tripFor(user, role, id);
-    const allowed = role === 'admin' ? ['scheduled', 'searching', 'accepted', 'at_pickup', 'on_road'] : ['scheduled', 'searching', 'accepted', 'at_pickup'];
+    const allowed = role === 'admin' ? OPEN_STATUSES : ['scheduled', 'searching', 'accepted', 'at_pickup'];
     if (!allowed.includes(t.status)) {
       throw bad('too_late', t.status === 'on_road' ? 'The cargo is already on board, so this trip can no longer be cancelled. Call Frostride.' : 'This trip is already closed.');
     }
@@ -533,7 +539,7 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
       .all(
         `SELECT u.id, u.name, d.capacity, d.last_lat, d.last_lng FROM users u JOIN drivers d ON d.user_id = u.id
          WHERE u.disabled = 0 AND d.status = 'approved' AND d.online = 1 AND d.last_seen > ? AND d.capacity >= ?
-           AND NOT EXISTS (SELECT 1 FROM trips x WHERE x.driver_id = u.id AND x.status IN ('accepted', 'at_pickup', 'on_road'))
+           AND NOT EXISTS (SELECT 1 FROM trips x WHERE x.driver_id = u.id AND x.status IN (${LIVE_IN}))
            AND NOT EXISTS (SELECT 1 FROM trip_offers o WHERE o.trip_id = ? AND o.driver_id = u.id
                            AND (o.response IS NOT NULL OR o.expires_at > ? OR o.offered_at > ?))
            AND NOT EXISTS (SELECT 1 FROM trip_offers o WHERE o.driver_id = u.id AND o.response IS NULL AND o.expires_at > ?)
@@ -738,7 +744,7 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
       now,
       user.id,
     );
-    const t = db.one("SELECT * FROM trips WHERE driver_id = ? AND status IN ('accepted', 'at_pickup', 'on_road')", user.id);
+    const t = db.one(`SELECT * FROM trips WHERE driver_id = ? AND status IN (${LIVE_IN})`, user.id);
     if (t) {
       if (now - (lastTrack.get(t.id) ?? 0) > 20_000) {
         lastTrack.set(t.id, now);
@@ -771,7 +777,7 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
     const now = Date.now();
     if (!offer || offer.response) throw notFound();
     if (offer.expires_at + 3000 < now) throw bad('offer_expired', 'This load timed out.');
-    const busy = db.one("SELECT 1 FROM trips WHERE driver_id = ? AND status IN ('accepted', 'at_pickup', 'on_road')", user.id);
+    const busy = db.one(`SELECT 1 FROM trips WHERE driver_id = ? AND status IN (${LIVE_IN})`, user.id);
     if (busy) throw bad('busy', 'Finish your current trip first.');
     const t0 = getTrip(id);
     const d = getDriver(user.id);
@@ -809,7 +815,7 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
   }
 
   function activeTrip(user) {
-    const t = db.one("SELECT * FROM trips WHERE driver_id = ? AND status IN ('accepted', 'at_pickup', 'on_road') ORDER BY accepted_at DESC LIMIT 1", user.id);
+    const t = db.one(`SELECT * FROM trips WHERE driver_id = ? AND status IN (${LIVE_IN}) ORDER BY accepted_at DESC LIMIT 1`, user.id);
     return t ? view(t, 'driver') : null;
   }
 
@@ -985,7 +991,7 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
     if (!Number.isFinite(value) || value < -60 || value > 60) throw bad('bad_reading', 'temperature must be a number in °C.');
     const now = Date.now();
     const at = Number.isFinite(Number(input?.at)) ? Math.min(now, Math.max(now - HOUR, Number(input.at))) : now;
-    const t = db.one("SELECT * FROM trips WHERE driver_id = ? AND status IN ('accepted', 'at_pickup', 'on_road')", d.user_id);
+    const t = db.one(`SELECT * FROM trips WHERE driver_id = ? AND status IN (${LIVE_IN})`, d.user_id);
     if (!t) return { stored: false, reason: 'no active trip' };
     // Readings only move forward in time, so nobody can back-fill good values over a warm spell.
     const last = db.one("SELECT MAX(at) AS at FROM temp_readings WHERE trip_id = ? AND source = 'sensor'", t.id).at;
@@ -1026,7 +1032,7 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
       .all(
         `SELECT u.id, u.name, u.phone, u.created_at, d.*,
            (SELECT COUNT(*) FROM trips t WHERE t.driver_id = u.id AND t.status = 'delivered') AS trip_count,
-           (SELECT COUNT(*) FROM trips t WHERE t.driver_id = u.id AND t.status IN ('accepted', 'at_pickup', 'on_road')) AS busy
+           (SELECT COUNT(*) FROM trips t WHERE t.driver_id = u.id AND t.status IN (${LIVE_IN})) AS busy
          FROM users u JOIN drivers d ON d.user_id = u.id WHERE u.role = 'driver' ORDER BY (d.status = 'pending') DESC, u.created_at DESC`,
       )
       .map((d) => ({
@@ -1072,7 +1078,7 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
     const d = db.one('SELECT status FROM drivers WHERE user_id = ?', driverId);
     if (!d) throw notFound();
     if (!rule.from.includes(d.status)) throw bad('wrong_state', 'This driver has changed. Look again.');
-    if (decision === 'suspend' && db.one("SELECT 1 FROM trips WHERE driver_id = ? AND status IN ('accepted', 'at_pickup', 'on_road')", driverId)) {
+    if (decision === 'suspend' && db.one(`SELECT 1 FROM trips WHERE driver_id = ? AND status IN (${LIVE_IN})`, driverId)) {
       throw bad('on_trip', 'This driver is on a trip. Suspend them after it ends.');
     }
     const cleanNote = str(note, 300, 'note', false) || null;
