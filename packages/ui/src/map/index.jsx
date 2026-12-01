@@ -17,7 +17,15 @@ export function MapView({ center = CAIRO, zoom = 10, children, zoomControl = fal
     : { dragging: false, scrollWheelZoom: false, doubleClickZoom: false, touchZoom: false, boxZoom: false, keyboard: false };
   return (
     <Box className="fr-map" role="region" aria-label={label} sx={{ position: 'absolute', inset: 0, zIndex: 0, ...sx }}>
-      <MapContainer center={center} zoom={zoom} zoomControl={false} attributionControl={false} style={{ width: '100%', height: '100%' }} {...still}>
+      <MapContainer
+        center={center}
+        zoom={zoom}
+        zoomControl={false}
+        attributionControl={false}
+        fadeAnimation={false}
+        style={{ width: '100%', height: '100%' }}
+        {...still}
+      >
         <TileLayer url={TILES} attribution={ATTRIBUTION} className="fr-tiles" maxZoom={19} />
         <AttributionControl position="topright" prefix={false} />
         {zoomControl && <ZoomControl position="bottomright" />}
@@ -65,9 +73,10 @@ export function FitBounds({ points, fitKey, padding = {}, maxZoom = 13 }) {
       paddingTopLeft: [left, top],
       paddingBottomRight: [right, safeBottom],
       maxZoom,
-      // Background pages get no animation frames, so an animated move would
-      // never finish. Jump straight there instead.
-      animate: typeof document === 'undefined' || document.visibilityState === 'visible',
+      // Snap instead of animating. Re-framing happens only when a trip moves to
+      // a new step, and an animated move can stall on background tabs and
+      // slow phones, leaving the map half drawn.
+      animate: false,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map, fitKey]);
