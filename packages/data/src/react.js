@@ -1,7 +1,29 @@
 // React hooks over the API: data reloads on every change, from any tab.
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { createContext, createElement, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { api } from './api.js';
+
+/**
+ * Session for one app ('shipper', 'driver' or 'admin'): who is signed in.
+ * Re-reads the user whenever data changes, so admin decisions show at once.
+ */
+export function createSession(app) {
+  const Ctx = createContext(null);
+
+  function SessionProvider({ children }) {
+    const [version, setVersion] = useState(0);
+    const { data: me, loading } = useQuery(() => api.me(app), [version]);
+    const refresh = useCallback(() => setVersion((v) => v + 1), []);
+    const signOut = useCallback(() => {
+      api.signOut(app);
+      refresh();
+    }, [refresh]);
+    return createElement(Ctx.Provider, { value: { me, loading, refresh, signOut } }, children);
+  }
+
+  const useSession = () => useContext(Ctx);
+  return { SessionProvider, useSession };
+}
 
 /**
  * Runs `load` and keeps the result fresh. Re-runs when `deps` change or the
