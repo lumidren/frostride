@@ -1,4 +1,6 @@
+import { useEffect } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { shell } from '@frostride/data';
 import { Box, CircularProgress } from '@mui/material';
 import LocalShippingOutlined from '@mui/icons-material/LocalShippingOutlined';
 import PaymentsOutlined from '@mui/icons-material/PaymentsOutlined';
@@ -20,6 +22,12 @@ function Shell() {
   const { me, loading } = useSession();
   const location = useLocation();
   const navigate = useNavigate();
+
+  // The Android app runs its background service while the driver is online or on a trip;
+  // it asks the server again when the driver signs in or out or goes online or offline.
+  useEffect(() => {
+    shell()?.check();
+  }, [me?.id, me?.online]);
 
   if (loading && me === undefined) {
     return (

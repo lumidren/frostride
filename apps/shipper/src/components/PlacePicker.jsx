@@ -6,7 +6,7 @@ import MyLocationRounded from '@mui/icons-material/MyLocationRounded';
 import PlaceOutlined from '@mui/icons-material/PlaceOutlined';
 import ArrowBackRounded from '@mui/icons-material/ArrowBackRounded';
 import { useMapEvents } from 'react-leaflet';
-import { REGIONS, api, matchPlaces } from '@frostride/data';
+import { REGIONS, api, matchPlaces, shell, shellPosition } from '@frostride/data';
 import { useQuery } from '@frostride/data/react';
 import { Glass, colors } from '@frostride/ui';
 import { MapView } from '@frostride/ui/map';
@@ -23,7 +23,21 @@ function CenterWatcher({ onMove }) {
   return null;
 }
 
+const NO_POSITION = {
+  denied: 'Location is off for Frostride. Allow it in the phone settings, or search instead.',
+  off: 'Location is off. Turn it on in the phone settings, or search instead.',
+};
+
 function currentPosition() {
+  // The Android app asks the phone itself: its page cannot always use the browser's location.
+  if (shell()) {
+    return shellPosition().then(
+      (p) => ({ lat: p.lat, lng: p.lng }),
+      (err) => {
+        throw new Error(NO_POSITION[err.code] ?? 'Could not find where you are. Try again, or search instead.');
+      },
+    );
+  }
   return new Promise((resolve, reject) => {
     if (!navigator.geolocation) return reject(new Error('This phone cannot share its location.'));
     navigator.geolocation.getCurrentPosition(

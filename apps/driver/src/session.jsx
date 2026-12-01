@@ -1,13 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api } from '@frostride/data';
+import { api, onShellFix, shell } from '@frostride/data';
 import { createSession } from '@frostride/data/react';
 
 export const { SessionProvider, useSession } = createSession('driver');
+
+const GPS_PROBLEMS = {
+  denied: 'Location is blocked. Allow it for Frostride Driver in the phone settings so shippers can follow you.',
+  off: "Location is off. Turn it on in the phone's quick settings.",
+  mock: 'Turn off the app that changes your location. Frostride needs the real GPS.',
+};
 
 /**
  * Follows the phone's GPS while `active` and sends the position to the server
  * every 10 seconds, or sooner after moving 100 m. Browsers only share the
  * location while the app is open on screen, so a screen wake lock is held too.
+ * In the Android app the phone sends the position itself, also with the screen
+ * off, and this only shows it.
  */
 export function useGps(active) {
   const [state, setState] = useState({ error: null, fix: null });
@@ -16,6 +24,15 @@ export function useGps(active) {
 
   useEffect(() => {
     if (!active) return undefined;
+    const app = shell();
+    if (app) {
+      const stop = onShellFix(
+        (fix) => setState({ error: null, fix }),
+        (problem) => setState({ error: GPS_PROBLEMS[problem] ?? 'Waiting for a GPS signal…', fix: null }),
+      );
+      app.check();
+      return stop;
+    }
     if (!navigator.geolocation) {
       setState({ error: 'This phone cannot share its location.', fix: null });
       return undefined;
