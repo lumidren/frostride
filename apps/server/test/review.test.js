@@ -4,6 +4,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { request } from 'node:http';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -145,6 +146,24 @@ test('S1: checking admin passwords does not block other requests', async () => {
   assert.ok(answers.every((r) => r.status === 401));
   const worst = delay.max / 1e6;
   assert.ok(worst < 80, `the server was blocked for ${worst.toFixed(0)} ms at a time`);
+});
+
+test('S2: driver sign-up refuses a bad sign-up token before reading the upload', async () => {
+  const answer = await new Promise((resolve) => {
+    const req = request(`${base}/api/driver/signup`, { method: 'POST', headers: { 'content-type': 'application/json', 'content-length': 4 * 1024 * 1024, 'x-signup-token': 'forged.token', 'x-forwarded-for': '198.18.9.9' } }, (res) => {
+      let body = '';
+      res.on('data', (c) => (body += c));
+      res.on('end', () => resolve({ status: res.statusCode, body }));
+    });
+    req.on('error', () => {});
+    req.write(`{"pad":"${'x'.repeat(1024)}`); // the rest of the 4 MB never comes
+    setTimeout(() => {
+      req.destroy();
+      resolve({ status: 'still reading after 1.5 s' });
+    }, 1500);
+  });
+  assert.equal(answer.status, 400);
+  assert.match(answer.body, /signup_expired/);
 });
 
 // ---------------------------------------------------------------- functionality

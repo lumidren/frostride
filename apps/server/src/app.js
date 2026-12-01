@@ -121,13 +121,11 @@ export function createApp({ config, log = console, geo: geoOverride, sms: smsOve
   router.post(
     '/api/driver/signup',
     (ctx) => {
-      ctx.limiter('signup', 10, 60 * 60_000);
-      const phone = auth.phoneFromSignup('driver', ctx.body.signupToken);
-      const user = service.createDriver(auth, phone, ctx.body);
+      const user = service.createDriver(auth, ctx.signupPhone, ctx.body);
       auth.startSession(ctx.res, user, 'driver', ctx.req);
       return { me: service.driverProfile(user) };
     },
-    { upload: true },
+    { upload: 'signup:driver' },
   );
   router.get('/api/driver/me', (ctx) => ({ me: service.driverProfile(need(ctx, 'driver')) }));
   router.post('/api/driver/online', (ctx) => service.setOnline(need(ctx, 'driver'), ctx.body.online === true));
@@ -204,6 +202,18 @@ export function createApp({ config, log = console, geo: geoOverride, sms: smsOve
     }
   }
 
+  const MAX_UPLOADS = 8;
+  let uploadsInFlight = 0;
+  async function readBody(req, upload) {
+    if (!upload) return readJson(req);
+    uploadsInFlight++;
+    try {
+      return await readJson(req, UPLOAD_BODY);
+    } finally {
+      uploadsInFlight--;
+    }
+  }
+
   async function handleApi(req, res, url) {
     const match = router.match(req.method, url.pathname);
     if (!match) throw new HttpError(404, 'not_found', 'Not found.');
@@ -211,9 +221,18 @@ export function createApp({ config, log = console, geo: geoOverride, sms: smsOve
     const ip = clientIp(req, config.trustProxy);
     // Cross-site requests may not change anything. Telemetry comes from devices with their own key.
     if (req.method !== 'GET' && url.pathname !== '/api/telemetry' && !sameOrigin(req)) throw new HttpError(403, 'cross_site', 'Request refused.');
-    // Bodies are small, except photo uploads; those from a session are checked before reading.
+    // Bodies are small, except photo uploads. Before reading one, the session or the
+    // sign-up token (sent as a header) and the rate limit are checked, and only a few
+    // uploads are read at once, so nobody can fill the memory without signing in.
     const upload = match.opts?.upload;
-    if (typeof upload === 'string' && !auth.sessionUser(req, upload)) throw new HttpError(401, 'signed_out', 'Please sign in again.');
+    let signupPhone = null;
+    if (upload?.startsWith?.('signup:')) {
+      limiter.check(`signup:${ipKey(ip)}`, 10, 60 * 60_000);
+      signupPhone = auth.phoneFromSignup(upload.slice(7), req.headers['x-signup-token']);
+    } else if (upload && !auth.sessionUser(req, upload)) {
+      throw new HttpError(401, 'signed_out', 'Please sign in again.');
+    }
+    if (upload && uploadsInFlight >= MAX_UPLOADS) throw new HttpError(503, 'busy', 'Many photos are being sent right now. Try again in a moment.');
     const ctx = {
       req,
       res,
@@ -221,7 +240,8 @@ export function createApp({ config, log = console, geo: geoOverride, sms: smsOve
       ip,
       query: url.searchParams,
       params: match.params,
-      body: req.method === 'POST' ? await readJson(req, upload ? UPLOAD_BODY : undefined) : {},
+      body: req.method === 'POST' ? await readBody(req, upload) : {},
+      signupPhone,
       /** Limit per caller address (IPv6 grouped by /64). */
       limiter: (name, max, windowMs, message) => limiter.check(`${name}:${ipKey(ip)}`, max, windowMs, message),
       /** Limit on an exact key, such as a user id. */

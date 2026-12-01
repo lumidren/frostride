@@ -111,13 +111,12 @@ async function signUpShipper(call, phone, name) {
 async function signUpDriver(call, phone, plate, capacity = 12) {
   await call('POST', '/api/driver/code', { phone });
   const v = await call('POST', '/api/driver/verify', { phone, code: lastCode(phone) });
-  const s = await call('POST', '/api/driver/signup', {
-    signupToken: v.data.signupToken,
-    name: 'Hany Saber',
-    plate,
-    capacity,
-    documents: { license: PHOTO, truck: PHOTO },
-  });
+  const s = await call(
+    'POST',
+    '/api/driver/signup',
+    { name: 'Hany Saber', plate, capacity, documents: { license: PHOTO, truck: PHOTO } },
+    { 'x-signup-token': v.data.signupToken },
+  );
   assert.equal(s.status, 200, JSON.stringify(s.data));
   return s.data.me;
 }
@@ -399,18 +398,13 @@ test('M1: a failed driver sign-up leaves no files behind, and a sign-up link cre
   const phone = '01005553310';
   await call('POST', '/api/driver/code', { phone });
   const v = await call('POST', '/api/driver/verify', { phone, code: lastCode(phone) });
-  const broken = await call('POST', '/api/driver/signup', {
-    signupToken: v.data.signupToken,
-    name: 'Samir Adel',
-    plate: 'GIZ 3310',
-    capacity: 8,
-    documents: { license: PHOTO, truck: 'data:image/jpeg;base64,AAAA' },
-  });
+  const token = { 'x-signup-token': v.data.signupToken };
+  const broken = await call('POST', '/api/driver/signup', { name: 'Samir Adel', plate: 'GIZ 3310', capacity: 8, documents: { license: PHOTO, truck: 'data:image/jpeg;base64,AAAA' } }, token);
   assert.equal(broken.status, 400);
   assert.equal(readdirSync(uploads).length, before, 'nothing written');
-  const ok = await call('POST', '/api/driver/signup', { signupToken: v.data.signupToken, name: 'Samir Adel', plate: 'GIZ 3310', capacity: 8, documents: { license: PHOTO, truck: PHOTO } });
+  const ok = await call('POST', '/api/driver/signup', { name: 'Samir Adel', plate: 'GIZ 3310', capacity: 8, documents: { license: PHOTO, truck: PHOTO } }, token);
   assert.equal(ok.status, 200);
-  const replay = await client()('POST', '/api/driver/signup', { signupToken: v.data.signupToken, name: 'Samir Adel', plate: 'GIZ 3311', capacity: 8, documents: { license: PHOTO, truck: PHOTO } });
+  const replay = await client()('POST', '/api/driver/signup', { name: 'Samir Adel', plate: 'GIZ 3311', capacity: 8, documents: { license: PHOTO, truck: PHOTO } }, token);
   assert.equal(replay.data.error.code, 'already_registered');
   for (const f of readdirSync(uploads)) assert.equal(readFileSync(path.join(uploads, f)).includes('GPSLatitude'), false);
 });

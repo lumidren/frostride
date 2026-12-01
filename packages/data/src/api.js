@@ -25,13 +25,13 @@ function emit(event) {
   }
 }
 
-async function send(method, url, body) {
+async function send(method, url, body, extraHeaders = {}) {
   let res;
   try {
     res = await fetch(url, {
       method,
       credentials: 'same-origin',
-      headers: body !== undefined ? { 'Content-Type': 'application/json' } : {},
+      headers: { ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...extraHeaders },
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
   } catch {
@@ -56,9 +56,9 @@ async function send(method, url, body) {
   return data;
 }
 
-const call = (method, path, body) => {
+const call = (method, path, body, headers) => {
   if (!app) throw new Error('api.setApp() was not called');
-  return send(method, `/api/${app}${path}`, body);
+  return send(method, `/api/${app}${path}`, body, headers);
 };
 
 function connect() {
@@ -106,7 +106,8 @@ export const api = {
   /** { me } for a known number, { isNew, signupToken } for a new one. */
   verifyCode: (phone, code) => call('POST', '/verify', { phone, code }),
   signUpShipper: (input) => call('POST', '/signup', input).then((r) => r.me),
-  signUpDriver: (input) => call('POST', '/signup', input).then((r) => r.me),
+  // The token travels in a header so the server can check it before reading the photos.
+  signUpDriver: (input) => call('POST', '/signup', input, { 'X-Signup-Token': input.signupToken }).then((r) => r.me),
   signInAdmin: (input) => call('POST', '/signin', input).then((r) => r.me),
   signOut: async () => {
     disconnect();
