@@ -246,6 +246,13 @@ export function openDatabase(dataDir, file = 'frostride.db') {
   const row = db.prepare('SELECT version FROM schema_version').get();
   let version = row ? row.version : 0;
   if (!row) db.prepare('INSERT INTO schema_version (version) VALUES (0)').run();
+  if (version > MIGRATIONS.length) {
+    db.close();
+    throw new Error(
+      `The database in ${dataDir} was upgraded by a newer version of Frostride (schema ${version}; this version knows ${MIGRATIONS.length}). ` +
+        'Run the newer version, or restore the backup taken before that upgrade (docs/RELEASING.md).',
+    );
+  }
   for (; version < MIGRATIONS.length; version++) {
     db.exec('BEGIN');
     try {

@@ -41,6 +41,14 @@ test('ENG-3: a database from the release before the security review upgrades and
   again.close();
 });
 
+test('ENG-3: a database made by a newer release is refused, not used half-understood', (t) => {
+  const dir = olderDatabase(t, MIGRATIONS.length);
+  const raw = new DatabaseSync(path.join(dir, 'frostride.db'));
+  raw.prepare('UPDATE schema_version SET version = ?').run(MIGRATIONS.length + 1);
+  raw.close();
+  assert.throws(() => openDatabase(dir), /newer version of Frostride/);
+});
+
 test('ENG-2: the daily drop count reads one driver\'s rows through an index, not the whole day', () => {
   const db = openDatabase(':memory:');
   // The same filter as the dispatch query and the accept/online checks in service.js.
