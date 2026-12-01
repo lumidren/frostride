@@ -50,6 +50,9 @@ erDiagram
     real last_lat
     real last_lng
     int last_seen
+    real anchor_lat "speed check, up to 10 min old"
+    real anchor_lng
+    int anchor_at
     text sensor_key_hash UK
   }
   driver_documents {
@@ -164,7 +167,7 @@ erDiagram
 | `payouts` | Settled driver weeks | Amount is earnings minus cash the driver kept. |
 | `audit_log` | Team actions and driver drops | Approvals, rejections, suspensions, sensor keys, payouts, invoice changes, pricing, cancellations. |
 | `geo_cache` | Address and route lookups | 7 to 30 days; keeps the map services' load and cost down. |
-| `sms_log` | When each sign-in code was texted, and to which number | Written only after the text was sent. `code` = a number with an account, `code:new` = a new number; only new numbers count toward the platform-wide limit, every number toward its own daily cap. Kept 30 days. |
+| `sms_log` | Sign-in codes texted, and wrong codes entered, per number | `code` = a text to a number with an account, `code:new` = a text to a new number (written before sending, removed if the send fails), `code:wrong` = a wrong code entered. Only `code:new` counts toward the platform-wide limit; every number has its own daily caps for texts and wrong codes. Kept 30 days. |
 | `schema_version` | The number of the last migration run | Migrations run in order at start, each in a transaction. |
 
 ## Indexes
