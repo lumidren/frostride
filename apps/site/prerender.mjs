@@ -1,13 +1,15 @@
 // Finishes the built site in dist/:
 // - puts the server-rendered page and its critical CSS into index.html, so the
 //   page is complete before anything else loads;
+// - drops the JavaScript: the page has no state and every button is a link, so
+//   it works the same without React (about 110 KB gzipped saved per visit);
 // - adds the search data (Organization, FAQPage, and LocalBusiness when the
 //   company address is set), robots.txt and, when the site's address is known,
 //   the canonical link, share image tags and sitemap.xml.
 // The site's address comes from VITE_SITE_URL or PUBLIC_URL (the repository's
 // .env, or the environment). Without it those tags are left out, never guessed.
 
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
@@ -77,8 +79,13 @@ let page = readFileSync(file, 'utf8');
 if (!page.includes('<div id="root"></div>')) throw new Error('dist/index.html has no empty #root to fill');
 page = page
   .replace('</head>', `    ${head}\n${styles}\n  </head>`)
-  .replace('<div id="root"></div>', `<div id="root">${html}</div>`);
+  .replace('<div id="root"></div>', `<div id="root">${html}</div>`)
+  // No JavaScript in the finished page (see the top of this file).
+  .replace(/\s*<script type="module"[^>]*><\/script>/g, '')
+  .replace(/\s*<link rel="modulepreload"[^>]*>/g, '');
+if (/<script(?![^>]*application\/ld\+json)/.test(page)) throw new Error('a script is still in dist/index.html');
 writeFileSync(file, page);
+for (const f of readdirSync(here('./dist/assets'))) if (f.endsWith('.js')) rmSync(here(`./dist/assets/${f}`));
 
 writeFileSync(
   here('./dist/robots.txt'),
@@ -91,4 +98,4 @@ if (site) {
   );
 }
 rmSync(here('./dist-ssr'), { recursive: true, force: true });
-console.log(`prerendered dist/index.html (${Math.round(html.length / 1024)} KB of HTML)${site ? `, sitemap for ${site}` : ', no site address: canonical, share image tags and sitemap left out'}`);
+console.log(`prerendered dist/index.html (${Math.round(html.length / 1024)} KB of HTML, no JavaScript)${site ? `, sitemap for ${site}` : ', no site address: canonical, share image tags and sitemap left out'}`);
