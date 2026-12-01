@@ -34,6 +34,11 @@ function devSecret(dataDir) {
   return secret;
 }
 
+/** The data folder alone, for tools such as the backup that need nothing else. */
+export function dataDirFrom(env = process.env) {
+  return path.resolve(env.DATA_DIR || path.join(repoRoot, 'data'));
+}
+
 export function loadConfig(env = process.env) {
   const production = env.NODE_ENV === 'production';
   const publicUrl = (env.PUBLIC_URL || (production ? '' : 'http://localhost:5301')).replace(/\/+$/, '');
@@ -43,7 +48,7 @@ export function loadConfig(env = process.env) {
     // Listen on this machine only unless told otherwise; the HTTPS proxy runs alongside.
     host: env.HOST || '127.0.0.1',
     publicUrl,
-    dataDir: path.resolve(env.DATA_DIR || path.join(repoRoot, 'data')),
+    dataDir: dataDirFrom(env),
     secret: env.APP_SECRET || '',
     trustProxy: hops(env.TRUST_PROXY, production ? 1 : 0),
     secureCookies: bool(env.SECURE_COOKIES, publicUrl.startsWith('https://')),

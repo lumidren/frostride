@@ -1,0 +1,152 @@
+// Tests for the findings in docs/REVIEW.md. Each one failed on the code
+// before its fix. Finding ids (S2, D2, F1...) match the report.
+
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { loadConfig } from '../src/config.js';
+import { openDatabase } from '../src/db.js';
+import { createApp } from '../src/app.js';
+import { hashPassword } from '../src/auth.js';
+import { haversineKm } from '@frostride/data/geo';
+
+const seg = (marker, payload) => {
+  const head = Buffer.from([0xff, marker, 0, 0]);
+  head.writeUInt16BE(payload.length + 2, 2);
+  return Buffer.concat([head, payload]);
+};
+const JPEG = Buffer.concat([Buffer.from('ffd8', 'hex'), seg(0xe0, Buffer.from('4a46494600010100000100010000', 'hex')), seg(0xdb, Buffer.alloc(65)), Buffer.from('ffda000c03010002110311003f00', 'hex'), Buffer.alloc(300, 0x55), Buffer.from('ffd9', 'hex')]);
+const PHOTO = `data:image/jpeg;base64,${JPEG.toString('base64')}`;
+
+const serverDir = fileURLToPath(new URL('..', import.meta.url));
+const OBOUR = { name: 'Obour Market', detail: 'Obour City', lat: 30.2236, lng: 31.4627 };
+const TANTA = { name: 'Tanta', detail: 'Gharbia', lat: 30.7865, lng: 31.0004 };
+
+const fakeGeo = {
+  async route(a, b) {
+    const points = Array.from({ length: 21 }, (_, i) => [a.lat + ((b.lat - a.lat) * i) / 20, a.lng + ((b.lng - a.lng) * i) / 20]);
+    const km = Math.round(haversineKm([a.lat, a.lng], [b.lat, b.lng]) * 1.25 * 10) / 10;
+    return { points, km, minutes: Math.round(km) };
+  },
+  async search() {
+    return [OBOUR];
+  },
+  async reverse(lat, lng) {
+    return { name: 'Pinned spot', detail: '', lat, lng };
+  },
+};
+
+let app;
+let base;
+let dir;
+const logs = [];
+const log = { info: (m) => logs.push(String(m)), warn: (m) => logs.push(String(m)), error: (m) => logs.push(String(m)), log: (m) => logs.push(String(m)) };
+
+before(async () => {
+  dir = mkdtempSync(path.join(tmpdir(), 'frostride-review-'));
+  const config = loadConfig({ NODE_ENV: 'test', DATA_DIR: dir, APP_SECRET: 'r'.repeat(40), SMS_PROVIDER: 'console', PUBLIC_URL: 'http://localhost:9999', TRUST_PROXY: '1' });
+  config.dispatch.offerSeconds = 2;
+  app = createApp({ config, log, geo: fakeGeo });
+  await new Promise((r) => app.server.listen(0, '127.0.0.1', r));
+  base = `http://127.0.0.1:${app.server.address().port}`;
+});
+
+after(() => {
+  app.close();
+  rmSync(dir, { recursive: true, force: true });
+});
+
+let nextIp = 1;
+function client(ip = `198.18.0.${nextIp++}`) {
+  const jar = new Map();
+  const call = async (method, url, body, headers = {}) => {
+    const res = await fetch(base + url, {
+      method,
+      headers: { ...(body ? { 'content-type': 'application/json' } : {}), cookie: [...jar].map(([k, v]) => `${k}=${v}`).join('; '), 'x-forwarded-for': ip, ...headers },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    for (const c of res.headers.getSetCookie()) {
+      const [pair] = c.split(';');
+      const [k, v] = pair.split('=');
+      if (v) jar.set(k, v);
+      else jar.delete(k);
+    }
+    const data = res.headers.get('content-type')?.includes('json') ? await res.json() : await res.text();
+    return { status: res.status, data, headers: res.headers };
+  };
+  call.ip = ip;
+  return call;
+}
+
+const lastCode = (phone) => [...app.sms.outbox].reverse().find((m) => m.to === phone && /is your Frostride code/.test(m.body))?.body.slice(0, 6);
+
+async function signUpShipper(phone, name = 'Review Co') {
+  const call = client();
+  await call('POST', '/api/shipper/code', { phone });
+  const v = await call('POST', '/api/shipper/verify', { phone, code: lastCode(phone) });
+  const s = await call('POST', '/api/shipper/signup', { signupToken: v.data.signupToken, name });
+  assert.equal(s.status, 200, JSON.stringify(s.data));
+  return { call, me: s.data.me };
+}
+
+async function signUpDriver(phone, plate, at, capacity = 24) {
+  const call = client();
+  await call('POST', '/api/driver/code', { phone });
+  const v = await call('POST', '/api/driver/verify', { phone, code: lastCode(phone) });
+  const s = await call(
+    'POST',
+    '/api/driver/signup',
+    { signupToken: v.data.signupToken, name: 'Review Driver', plate, capacity, documents: { license: PHOTO, truck: PHOTO } },
+    { 'x-signup-token': v.data.signupToken },
+  );
+  assert.equal(s.status, 200, JSON.stringify(s.data));
+  return { call, me: s.data.me };
+}
+
+let adminCall;
+async function admin() {
+  if (adminCall) return adminCall;
+  app.db.run(
+    "INSERT OR IGNORE INTO users (id, role, email, name, password_hash, disabled, created_at) VALUES ('review-admin', 'admin', 'review@example.com', 'Review', ?, 0, ?)",
+    hashPassword('a-long-review-password'),
+    Date.now(),
+  );
+  adminCall = client();
+  const r = await adminCall('POST', '/api/admin/signin', { email: 'review@example.com', password: 'a-long-review-password' });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  return adminCall;
+}
+
+/** An approved driver, online at a place. */
+async function onlineDriver(phone, plate, at) {
+  const a = await admin();
+  const d = await signUpDriver(phone, plate, at);
+  await a('POST', `/api/admin/drivers/${d.me.id}/review`, { decision: 'approve' });
+  await d.call('POST', '/api/driver/online', { online: true });
+  await d.call('POST', '/api/driver/location', at);
+  return d;
+}
+
+const book = (s, extra = {}) => s.call('POST', '/api/shipper/trips', { pickup: OBOUR, dropoff: TANTA, temp: 'chilled', cargo: 'dairy', pallets: 4, paymentMethod: 'cash', ...extra });
+
+// ---------------------------------------------------------------- system design
+
+test('D1: the backup command works with production settings', () => {
+  const data = mkdtempSync(path.join(tmpdir(), 'frostride-bk-data-'));
+  const out = mkdtempSync(path.join(tmpdir(), 'frostride-bk-out-'));
+  try {
+    openDatabase(data).close();
+    mkdirSync(path.join(data, 'uploads'));
+    const env = { ...process.env, NODE_ENV: 'production', PUBLIC_URL: 'https://frostride.example', APP_SECRET: 's'.repeat(40), DATA_DIR: data };
+    execFileSync(process.execPath, ['--disable-warning=ExperimentalWarning', 'bin/backup.js', '--to', out], { cwd: serverDir, env, stdio: 'pipe' });
+    const [folder] = readdirSync(out);
+    assert.ok(existsSync(path.join(out, folder, 'frostride.db')), 'database copied');
+  } finally {
+    rmSync(data, { recursive: true, force: true });
+    rmSync(out, { recursive: true, force: true });
+  }
+});
