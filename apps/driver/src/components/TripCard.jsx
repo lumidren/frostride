@@ -80,7 +80,7 @@ export function TripCard({ trip, onArrived, onLoaded, onDelivered, busy, error }
           <Typography sx={{ fontWeight: 600 }} noWrap>
             {trip.shipper.name}
           </Typography>
-          <Typography variant="body2" sx={{ color: 'text.secondary' }} noWrap>
+          <Typography variant="body2" sx={{ color: 'text.secondary' }}>
             {T.label} {T.range} · {trip.pallets} pallets · {cargoLabel(trip.cargo)}
           </Typography>
         </Box>
