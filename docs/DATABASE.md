@@ -28,6 +28,8 @@ erDiagram
     text email "admins, unique"
     text name
     text password_hash "admins, scrypt"
+    text totp_secret "admins, authenticator key"
+    int totp_last_step "blocks code reuse"
     int disabled
     int created_at
   }
@@ -136,13 +138,18 @@ erDiagram
     text value
     int created_at
   }
+  sms_log {
+    int at
+    text kind "code"
+    text phone
+  }
 ```
 
 ## Tables
 
 | Table | Holds | Notes |
 | --- | --- | --- |
-| `users` | Every account: shippers (company name), drivers, team members | Phone unique per role; email unique for admins. `disabled` closes an account. |
+| `users` | Every account: shippers (company name), drivers, team members | Phone unique per role; email unique for admins. `disabled` closes or blocks an account. Team accounts hold a scrypt password hash and an authenticator key. |
 | `shippers` | Company details | Usual pickup address, whether invoice payment is allowed. |
 | `drivers` | Truck and review state, last known position | `status` drives what the driver may do. Sensor key stored only as a SHA-256 hash. |
 | `driver_documents` | The two document photos per driver | Points to `files`. |
@@ -157,6 +164,7 @@ erDiagram
 | `payouts` | Settled driver weeks | Amount is earnings minus cash the driver kept. |
 | `audit_log` | Team actions and driver drops | Approvals, rejections, suspensions, sensor keys, payouts, invoice changes, pricing, cancellations. |
 | `geo_cache` | Address and route lookups | 7 to 30 days; keeps the map services' load and cost down. |
+| `sms_log` | When each sign-in code was texted, and to which number | Enforces the per-number and platform-wide text limits across restarts. Kept 30 days. |
 
 ## Trip status values
 
@@ -164,4 +172,14 @@ erDiagram
 
 ## Retention
 
-Nothing is deleted automatically except expired sessions and sign-in codes. Decide with the client how long to keep GPS tracks, photos and closed trips (for example: tracks 90 days, photos and receipts as long as tax rules require), and schedule a clean-up job accordingly.
+The server cleans up by itself:
+
+| Data | Kept | Setting |
+| --- | --- | --- |
+| Truck GPS points (`trip_track`) | 180 days | `KEEP_TRACKS_DAYS` |
+| Team action log (`audit_log`) | 365 days | `KEEP_LOGS_DAYS` |
+| Sign-in text log (`sms_log`) | 30 days | fixed |
+| Map lookups (`geo_cache`) | 30 days | fixed |
+| Sessions, sign-in codes | until they expire | fixed |
+
+Trips, receipts, readings and photos are kept, because they are the shipper's proof of delivery and the company's tax record. Decide with the client's accountant how long these must stay, and whether people who close their account should have their name and phone removed from old trips (see `SECURITY.md`, privacy).

@@ -50,7 +50,7 @@ A *place* is `{ name, detail, lat, lng }`; points outside Egypt are refused.
 | POST | `/trips/:id/accept` |  | Only with an open offer; first accept wins |
 | POST | `/trips/:id/decline` |  |  |
 | GET | `/trip` |  | The driver's trip in progress |
-| GET | `/trips/:id` |  | A trip the driver has or was offered |
+| GET | `/trips/:id` |  | The driver's own trip, or a load while its offer is open (then without phone numbers or photos) |
 | POST | `/trips/:id/arrived` |  | Within 3 km of the pickup |
 | POST | `/trips/:id/loaded` | `{ photo, temperature }` |  |
 | POST | `/trips/:id/delivered` | `{ photo, temperature, cashCollected }` | Within 3 km of the drop-off; cash trips need `cashCollected: true` |
@@ -61,7 +61,7 @@ A *place* is `{ name, detail, lat, lng }`; points outside Egypt are refused.
 
 | Method | Path | Body | Purpose |
 | --- | --- | --- | --- |
-| POST | `/signin` | `{ email, password }` | 10 tries per 15 min per IP, 5 per email |
+| POST | `/signin` | `{ email, password, code }` | `code` is the authenticator app code; `mfa_required` asks for it. 10 tries per 15 min per address, 5 per email and address, 30 per email per hour |
 | POST | `/signout` |  |  |
 | GET | `/me`, `/events` |  |  |
 | GET | `/trips` |  | Latest 1,000 trips |
@@ -75,6 +75,7 @@ A *place* is `{ name, detail, lat, lng }`; points outside Egypt are refused.
 | GET | `/shippers` |  | Companies with trips, spend, unpaid invoices |
 | POST | `/shippers/:id/invoice` | `{ enabled }` | Allow or stop invoice payment |
 | POST | `/shippers/:id/invoices-paid` |  | Marks all delivered invoice trips paid |
+| POST | `/shippers/:id/block` | `{ blocked }` | Blocks or unblocks a company: signs them out, cancels loads still waiting for a truck |
 | GET | `/pricing` |  |  |
 | POST | `/pricing` | `{ pricing: { ratePerKm, minimumFare, driverShare, extras: { frozen, chilled, cool } } }` | Validated; audited |
 

@@ -30,13 +30,15 @@ sudo -u frostride npm ci
 sudo -u frostride npm run build
 sudo -u frostride npm test           # optional, takes a few seconds
 
-# 4. First team account (prints a password once)
+# 4. First team account: prints a password and an authenticator key once.
+#    Add the key in an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password).
 sudo -u frostride npm run admin:create -- --email ops@your-domain --name "Operations"
 
 # 5. Service and HTTPS
 sudo cp deploy/frostride.service /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now frostride
 sudo cp deploy/Caddyfile /etc/caddy/Caddyfile   # set your domain first
-sudo systemctl reload caddy
+sudo caddy validate --config /etc/caddy/Caddyfile && sudo systemctl reload caddy
+sudo ufw allow 22,80,443/tcp && sudo ufw enable  # only SSH and web open; 8787 stays private
 curl https://your-domain/api/health
 ```
 
@@ -46,11 +48,17 @@ curl https://your-domain/api/health
 docker build -t frostride \
   --build-arg VITE_CONTACT_EMAIL=hello@your-domain \
   --build-arg VITE_CONTACT_PHONE="+20 2 0000 0000" .
-docker run -d --name frostride -p 8787:8787 -v frostride-data:/data --env-file .env --restart unless-stopped frostride
+docker run -d --name frostride -p 127.0.0.1:8787:8787 -v frostride-data:/data --env-file .env --restart unless-stopped frostride
 docker exec -it frostride node apps/server/bin/create-admin.js --email ops@your-domain --name "Operations"
 ```
 
-Put HTTPS in front (Caddy, a load balancer, or the host's TLS). Keep `TRUST_PROXY=on` only when a proxy sets `X-Forwarded-For`.
+Put HTTPS in front (Caddy, a load balancer, or the host's TLS) and never publish port 8787 to the internet. Set `TRUST_PROXY` to the number of proxies that add `X-Forwarded-For` (1 for Caddy alone).
+
+## Team accounts
+
+- `npm run admin:create -- --email … --name …` creates an account or resets one. It prints a new password and a new authenticator key once; hand both over in person or through a password manager.
+- `--keep-mfa` resets only the password. Resetting signs that person out everywhere.
+- To remove someone, reset their account and do not hand over the new password (a delete command is on the open-items list).
 
 ## The server refuses to start in production when
 
@@ -58,6 +66,8 @@ Put HTTPS in front (Caddy, a load balancer, or the host's TLS). Keep `TRUST_PROX
 - `PUBLIC_URL` is missing,
 - `SMS_PROVIDER` is not `twilio` or its credentials are incomplete,
 - the public OpenStreetMap geocoder is used without `GEOCODER_EMAIL`.
+
+It also refuses to start outside production when `PUBLIC_URL` is an `https://` address, so a live server cannot run with development settings by mistake.
 
 ## Updating
 
@@ -80,6 +90,8 @@ Copies the database consistently while running (`VACUUM INTO`) plus all uploaded
 - Uptime check on `GET /api/health`.
 - `journalctl -u frostride` for errors (5xx are logged with stack traces; SMS and map failures are logged as warnings).
 - Watch disk space in `DATA_DIR` (photos grow with trips: roughly 100 KB per delivered trip).
+- `Sign-in texts paused` in the log means the platform-wide SMS ceiling was reached. Look at Twilio's message log for unusual number ranges before raising `SMS_CODES_PER_HOUR`.
+- In Twilio, switch on Geo Permissions for Egypt only and set a spending alert.
 
 ## Limits of this setup
 
