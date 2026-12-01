@@ -2,7 +2,7 @@
 
 import http from 'node:http';
 import path from 'node:path';
-import { HttpError, clientIp, createRouter, readJson, securityHeaders, sendJson, serveStatic } from './http.js';
+import { HttpError, UPLOAD_BODY, clientIp, createRouter, ipKey, readJson, securityHeaders, sendJson, serveStatic } from './http.js';
 import { openDatabase } from './db.js';
 import { createAuth } from './auth.js';
 import { createSms } from './sms.js';
@@ -18,8 +18,8 @@ export function createApp({ config, log = console, geo: geoOverride, sms: smsOve
   const db = openDatabase(config.dataDir);
   const limiter = createLimiter();
   const sms = smsOverride ?? createSms(config, log);
-  const auth = createAuth({ db, config, sms, limiter });
-  const hub = createHub();
+  const auth = createAuth({ db, config, sms, limiter, log });
+  const hub = createHub({ alive: (session) => auth.sessionAlive(session) });
   const files = createFiles({ db, config, hmac: auth.hmac });
   const geo = geoOverride ?? createGeo({ db, config, log });
   const service = createService({ db, config, hub, files, geo, sms, log });
@@ -30,6 +30,20 @@ export function createApp({ config, log = console, geo: geoOverride, sms: smsOve
     if (!user) throw new HttpError(401, 'signed_out', 'Please sign in again.');
     return user;
   };
+
+  function signOut(ctx, role) {
+    const user = auth.sessionUser(ctx.req, role);
+    const session = auth.tokenHash(ctx.req, role);
+    auth.endSession(ctx.req, ctx.res, role);
+    if (user) hub.drop(user.id, session);
+    return { ok: true };
+  }
+
+  /** Signs a user out everywhere and closes their live streams. */
+  function endEverywhere(userId) {
+    auth.endAllSessions(userId);
+    hub.drop(userId);
+  }
 
   // ------------------------------------------------------------ public
   router.get('/api/health', () => ({ ok: true, version: VERSION }));
@@ -57,17 +71,15 @@ export function createApp({ config, log = console, geo: geoOverride, sms: smsOve
       }
       return res;
     });
-    router.post(`/api/${role}/signout`, (ctx) => {
-      auth.endSession(ctx.req, ctx.res, role);
-      return { ok: true };
-    });
+    router.post(`/api/${role}/signout`, (ctx) => signOut(ctx, role));
     router.get(`/api/${role}/events`, (ctx) => {
-      hub.attach(ctx.req, ctx.res, need(ctx, role), role);
+      hub.attach(ctx.req, ctx.res, need(ctx, role), role, auth.tokenHash(ctx.req, role));
     });
   }
 
   // ------------------------------------------------------------ shipper
   router.post('/api/shipper/signup', (ctx) => {
+    ctx.limiter('signup', 10, 60 * 60_000);
     const phone = auth.phoneFromSignup('shipper', ctx.body.signupToken);
     const user = service.createShipper(auth, phone, ctx.body);
     auth.startSession(ctx.res, user, 'shipper', ctx.req);
@@ -77,12 +89,12 @@ export function createApp({ config, log = console, geo: geoOverride, sms: smsOve
   router.post('/api/shipper/me/address', (ctx) => ({ me: service.setShipperAddress(need(ctx, 'shipper'), ctx.body.address) }));
   router.get('/api/shipper/places/search', async (ctx) => {
     const user = need(ctx, 'shipper');
-    ctx.limiter(`geo:${user.id}`, 60, 60_000);
+    ctx.limit(`geo:${user.id}`, 60, 60_000);
     return { results: await geo.search(ctx.query.get('q')) };
   });
   router.get('/api/shipper/places/reverse', async (ctx) => {
     const user = need(ctx, 'shipper');
-    ctx.limiter(`geo:${user.id}`, 60, 60_000);
+    ctx.limit(`geo:${user.id}`, 60, 60_000);
     return { place: await geo.reverse(Number(ctx.query.get('lat')), Number(ctx.query.get('lng'))) };
   });
   router.get('/api/shipper/places/suggestions', (ctx) => service.suggestions(need(ctx, 'shipper')));
@@ -93,12 +105,12 @@ export function createApp({ config, log = console, geo: geoOverride, sms: smsOve
   });
   router.post('/api/shipper/quote', async (ctx) => {
     const user = need(ctx, 'shipper');
-    ctx.limiter(`quote:${user.id}`, 60, 60_000);
+    ctx.limit(`quote:${user.id}`, 60, 60_000);
     return service.quote(ctx.body);
   });
   router.post('/api/shipper/trips', async (ctx) => {
     const user = need(ctx, 'shipper');
-    ctx.limiter(`book:${user.id}`, 20, 60 * 60_000, 'Too many bookings in an hour. Call Frostride if you need more trucks.');
+    ctx.limit(`book:${user.id}`, 20, 60 * 60_000, 'Too many bookings in an hour. Call Frostride if you need more trucks.');
     return { trip: await service.book(user, ctx.body) };
   });
   router.get('/api/shipper/trips', (ctx) => ({ trips: service.shipperTrips(need(ctx, 'shipper')) }));
@@ -106,17 +118,22 @@ export function createApp({ config, log = console, geo: geoOverride, sms: smsOve
   router.post('/api/shipper/trips/:id/cancel', (ctx) => ({ trip: service.cancel(need(ctx, 'shipper'), 'shipper', ctx.params.id) }));
 
   // ------------------------------------------------------------ driver
-  router.post('/api/driver/signup', (ctx) => {
-    const phone = auth.phoneFromSignup('driver', ctx.body.signupToken);
-    const user = service.createDriver(auth, phone, ctx.body);
-    auth.startSession(ctx.res, user, 'driver', ctx.req);
-    return { me: service.driverProfile(user) };
-  });
+  router.post(
+    '/api/driver/signup',
+    (ctx) => {
+      ctx.limiter('signup', 10, 60 * 60_000);
+      const phone = auth.phoneFromSignup('driver', ctx.body.signupToken);
+      const user = service.createDriver(auth, phone, ctx.body);
+      auth.startSession(ctx.res, user, 'driver', ctx.req);
+      return { me: service.driverProfile(user) };
+    },
+    { upload: true },
+  );
   router.get('/api/driver/me', (ctx) => ({ me: service.driverProfile(need(ctx, 'driver')) }));
   router.post('/api/driver/online', (ctx) => service.setOnline(need(ctx, 'driver'), ctx.body.online === true));
   router.post('/api/driver/location', (ctx) => {
     const user = need(ctx, 'driver');
-    ctx.limiter(`loc:${user.id}`, 60, 60_000);
+    ctx.limit(`loc:${user.id}`, 60, 60_000);
     return service.reportLocation(user, ctx.body);
   });
   router.get('/api/driver/offer', (ctx) => ({ offer: service.currentOffer(need(ctx, 'driver')) }));
@@ -125,27 +142,25 @@ export function createApp({ config, log = console, geo: geoOverride, sms: smsOve
   router.post('/api/driver/trips/:id/accept', async (ctx) => ({ trip: await service.accept(need(ctx, 'driver'), ctx.params.id) }));
   router.post('/api/driver/trips/:id/decline', (ctx) => service.decline(need(ctx, 'driver'), ctx.params.id));
   router.post('/api/driver/trips/:id/arrived', (ctx) => ({ trip: service.arrived(need(ctx, 'driver'), ctx.params.id) }));
-  router.post('/api/driver/trips/:id/loaded', (ctx) => ({ trip: service.loaded(need(ctx, 'driver'), ctx.params.id, ctx.body) }));
-  router.post('/api/driver/trips/:id/delivered', (ctx) => ({ trip: service.delivered(need(ctx, 'driver'), ctx.params.id, ctx.body) }));
+  // Photo steps accept larger bodies, but only from a signed-in driver.
+  router.post('/api/driver/trips/:id/loaded', (ctx) => ({ trip: service.loaded(need(ctx, 'driver'), ctx.params.id, ctx.body) }), { upload: 'driver' });
+  router.post('/api/driver/trips/:id/delivered', (ctx) => ({ trip: service.delivered(need(ctx, 'driver'), ctx.params.id, ctx.body) }), { upload: 'driver' });
   router.post('/api/driver/trips/:id/abandon', (ctx) => service.abandon(need(ctx, 'driver'), ctx.params.id));
   router.get('/api/driver/earnings', (ctx) => service.earnings(need(ctx, 'driver')));
 
   // ------------------------------------------------------------ admin
   router.post('/api/admin/signin', (ctx) => {
-    const user = auth.adminLogin(ctx.body.email, ctx.body.password, ctx.ip);
+    const user = auth.adminLogin(ctx.body.email, ctx.body.password, ctx.ip, ctx.body.code);
     auth.startSession(ctx.res, user, 'admin', ctx.req);
     return { me: { id: user.id, email: user.email, name: user.name } };
   });
-  router.post('/api/admin/signout', (ctx) => {
-    auth.endSession(ctx.req, ctx.res, 'admin');
-    return { ok: true };
-  });
+  router.post('/api/admin/signout', (ctx) => signOut(ctx, 'admin'));
   router.get('/api/admin/me', (ctx) => {
     const u = need(ctx, 'admin');
     return { me: { id: u.id, email: u.email, name: u.name } };
   });
   router.get('/api/admin/events', (ctx) => {
-    hub.attach(ctx.req, ctx.res, need(ctx, 'admin'), 'admin');
+    hub.attach(ctx.req, ctx.res, need(ctx, 'admin'), 'admin', auth.tokenHash(ctx.req, 'admin'));
   });
   router.get('/api/admin/trips', (ctx) => (need(ctx, 'admin'), { trips: service.adminTrips() }));
   router.get('/api/admin/trips/:id', (ctx) => (need(ctx, 'admin'), { trip: service.adminTrip(ctx.params.id) }));
@@ -155,13 +170,19 @@ export function createApp({ config, log = console, geo: geoOverride, sms: smsOve
   router.post('/api/admin/drivers/:id/review', (ctx) => {
     const admin = need(ctx, 'admin');
     const driver = service.review(admin, ctx.params.id, ctx.body.decision, ctx.body.note);
-    if (ctx.body.decision === 'suspend' || ctx.body.decision === 'reject') auth.endAllSessions(ctx.params.id);
+    if (ctx.body.decision === 'suspend' || ctx.body.decision === 'reject') endEverywhere(ctx.params.id);
     return { driver };
   });
   router.post('/api/admin/drivers/:id/sensor-key', (ctx) => service.newSensorKey(need(ctx, 'admin'), ctx.params.id));
   router.post('/api/admin/drivers/:id/payouts', (ctx) => ({ driver: service.markPaid(need(ctx, 'admin'), ctx.params.id, ctx.body.weekStart) }));
   router.get('/api/admin/shippers', (ctx) => (need(ctx, 'admin'), { shippers: service.adminShippers() }));
   router.post('/api/admin/shippers/:id/invoice', (ctx) => ({ shipper: service.setInvoice(need(ctx, 'admin'), ctx.params.id, ctx.body.enabled === true) }));
+  router.post('/api/admin/shippers/:id/block', (ctx) => {
+    const blocked = ctx.body.blocked === true;
+    const shipper = service.setShipperBlocked(need(ctx, 'admin'), ctx.params.id, blocked);
+    if (blocked) endEverywhere(ctx.params.id);
+    return { shipper };
+  });
   router.post('/api/admin/shippers/:id/invoices-paid', (ctx) => ({ shipper: service.invoicesPaid(need(ctx, 'admin'), ctx.params.id) }));
   router.get('/api/admin/pricing', (ctx) => (need(ctx, 'admin'), { pricing: service.pricing() }));
   router.post('/api/admin/pricing', (ctx) => ({ pricing: service.updatePricing(ctx.body.pricing, need(ctx, 'admin')) }));
@@ -190,6 +211,9 @@ export function createApp({ config, log = console, geo: geoOverride, sms: smsOve
     const ip = clientIp(req, config.trustProxy);
     // Cross-site requests may not change anything. Telemetry comes from devices with their own key.
     if (req.method !== 'GET' && url.pathname !== '/api/telemetry' && !sameOrigin(req)) throw new HttpError(403, 'cross_site', 'Request refused.');
+    // Bodies are small, except photo uploads; those from a session are checked before reading.
+    const upload = match.opts?.upload;
+    if (typeof upload === 'string' && !auth.sessionUser(req, upload)) throw new HttpError(401, 'signed_out', 'Please sign in again.');
     const ctx = {
       req,
       res,
@@ -197,8 +221,11 @@ export function createApp({ config, log = console, geo: geoOverride, sms: smsOve
       ip,
       query: url.searchParams,
       params: match.params,
-      body: req.method === 'POST' ? await readJson(req) : {},
-      limiter: (name, max, windowMs, message) => limiter.check(`${name}:${ip}`, max, windowMs, message),
+      body: req.method === 'POST' ? await readJson(req, upload ? UPLOAD_BODY : undefined) : {},
+      /** Limit per caller address (IPv6 grouped by /64). */
+      limiter: (name, max, windowMs, message) => limiter.check(`${name}:${ipKey(ip)}`, max, windowMs, message),
+      /** Limit on an exact key, such as a user id. */
+      limit: (key, max, windowMs, message) => limiter.check(key, max, windowMs, message),
     };
     const out = await match.handler(ctx);
     if (out !== undefined && !res.headersSent) sendJson(res, 200, out);
@@ -235,6 +262,7 @@ export function createApp({ config, log = console, geo: geoOverride, sms: smsOve
 
   return {
     server,
+    config,
     db,
     auth,
     service,
