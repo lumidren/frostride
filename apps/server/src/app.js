@@ -1,6 +1,7 @@
 // Wires everything together: routes, auth checks, live events, static apps.
 
 import http from 'node:http';
+import { randomBytes } from 'node:crypto';
 import path from 'node:path';
 import { HttpError, UPLOAD_BODY, clientIp, createRouter, ipKey, readJson, securityHeaders, sendJson, serveStatic } from './http.js';
 import { openDatabase } from './db.js';
@@ -293,6 +294,10 @@ export function createApp({ config, log = console, geo: geoOverride, sms: smsOve
 
   async function handle(req, res) {
     const url = new URL(req.url, 'http://localhost');
+    // A short reference for this request: in the log line of a fault and in the
+    // answer, so support can find what happened from what the user reads out.
+    const ref = randomBytes(4).toString('hex');
+    res.setHeader('X-Request-Id', ref);
     securityHeaders(res, { imgHosts: config.imgHosts, https: config.secureCookies });
     try {
       if (url.pathname.startsWith('/api/')) return await handleApi(req, res, url);
@@ -301,9 +306,12 @@ export function createApp({ config, log = console, geo: geoOverride, sms: smsOve
     } catch (err) {
       const status = err instanceof HttpError ? err.status : 500;
       // Expected refusals (sms_paused, geo_busy...) get one line; real faults get the stack.
-      if (status >= 500) log.error?.(err instanceof HttpError ? `${req.method} ${url.pathname} answered ${status} ${err.code}` : `${req.method} ${url.pathname} failed: ${err.stack ?? err}`);
+      if (status >= 500) log.error?.(err instanceof HttpError ? `[${ref}] ${req.method} ${url.pathname} answered ${status} ${err.code}` : `[${ref}] ${req.method} ${url.pathname} failed: ${err.stack ?? err}`);
       if (res.headersSent) return res.end();
-      const body = { error: { code: err.code ?? 'server_error', message: status >= 500 && !(err instanceof HttpError) ? 'Something went wrong on our side. Try again.' : err.message } };
+      const fault = status >= 500 && !(err instanceof HttpError);
+      const message = fault ? `Something went wrong on our side. Try again. If it keeps happening, call Frostride and give Ref ${ref}.` : err.message;
+      const body = { error: { code: err.code ?? 'server_error', message } };
+      if (status >= 500) body.error.ref = ref;
       if (err.fields) body.error.fields = err.fields;
       const headers = err.retryAfter ? { 'Retry-After': String(err.retryAfter) } : {};
       sendJson(res, status, body, headers);

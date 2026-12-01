@@ -442,3 +442,27 @@ test('M6: the receipt says when the only temperature readings were typed by the 
   const receipt = (await s.call('GET', `/api/shipper/trips/${t.id}`)).data.trip;
   assert.equal(receipt.tempSummary?.source, 'driver', JSON.stringify(receipt.tempSummary));
 });
+
+test('ENG-13: an unexpected fault gives the user a reference that finds the log line', async () => {
+  const s = await signUp('shipper', '01066672001');
+  const real = app.service.suggestions;
+  app.service.suggestions = () => {
+    throw new Error('boom in suggestions');
+  };
+  try {
+    const res = await fetch(`${base}/api/shipper/places/suggestions`, { headers: { cookie: s.call.cookie(), 'x-forwarded-for': s.call.ip } });
+    const body = await res.json();
+    assert.equal(res.status, 500);
+    const ref = res.headers.get('x-request-id');
+    assert.match(ref ?? '', /^[0-9a-f]{8}$/);
+    assert.equal(body.error.code, 'server_error');
+    assert.equal(body.error.ref, ref);
+    assert.match(body.error.message, new RegExp(`Ref ${ref}`));
+    assert.doesNotMatch(body.error.message, /boom/, 'no internals in the answer');
+    const line = logs.find((l) => l.includes(ref));
+    assert.ok(line, 'the log line carries the reference');
+    assert.match(line, /boom in suggestions/);
+  } finally {
+    app.service.suggestions = real;
+  }
+});
