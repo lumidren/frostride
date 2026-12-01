@@ -29,23 +29,30 @@ export function formatRange(min, max) {
   return `${f(min)} to ${f(max)}°C`;
 }
 
-const timeFmt = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' });
-const dayFmt = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
-const dateFmt = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+// Frostride runs on Cairo time: trips, pay weeks and receipts read the same on
+// every device, including a team laptop whose clock is set to another zone.
+const timeZone = 'Africa/Cairo';
+const timeFmt = new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const dayFmt = new Intl.DateTimeFormat('en-GB', { timeZone, weekday: 'short', day: 'numeric', month: 'short' });
+const dateFmt = new Intl.DateTimeFormat('en-GB', { timeZone, day: 'numeric', month: 'short', year: 'numeric' });
+const ymdFmt = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' });
+
+/** Days since 1970 of the Cairo calendar date at `ms`. */
+function cairoDay(ms) {
+  const [y, m, d] = ymdFmt.format(new Date(ms)).split('-').map(Number);
+  return Date.UTC(y, m - 1, d) / 86_400_000;
+}
 
 export function formatTime(ms) {
   return timeFmt.format(new Date(ms));
 }
 
 export function formatDay(ms, now = Date.now()) {
-  const d = new Date(ms);
-  const today = new Date(now);
-  const startOf = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
-  const diff = Math.round((startOf(d) - startOf(today)) / 86400000);
+  const diff = cairoDay(ms) - cairoDay(now);
   if (diff === 0) return 'Today';
   if (diff === -1) return 'Yesterday';
   if (diff === 1) return 'Tomorrow';
-  return dayFmt.format(d);
+  return dayFmt.format(new Date(ms));
 }
 
 export function formatDayTime(ms, now = Date.now()) {

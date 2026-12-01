@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULT_PRICING, TEMPS, TEMP_IDS, driverPay, priceFor, validatePricing } from '../src/pricing.js';
-import { formatEGP, formatTemp, isValidPhone, normalizePhone, normalizePlate } from '../src/format.js';
+import { formatDate, formatDay, formatEGP, formatTemp, formatTime, isValidPhone, normalizePhone, normalizePlate } from '../src/format.js';
 import { cumulative, locateOnPath, restOfPath, simplifyPath, slicePath } from '../src/geo.js';
 import { matchPlaces } from '../src/places.js';
 
@@ -45,6 +45,17 @@ test('ENG-10: pricing settings that are percentages or fares must be whole numbe
   assert.ok(validatePricing({ ...DEFAULT_PRICING, minimumFare: 1499.5 }).minimumFare);
   assert.ok(validatePricing({ ...DEFAULT_PRICING, extras: { ...DEFAULT_PRICING.extras, frozen: 35.5 } }).frozen);
   assert.deepEqual(validatePricing({ ...DEFAULT_PRICING, ratePerKm: 22.5 }), {}, 'a rate per km may have decimals');
+});
+
+test('ENG-11: times and days are shown in Cairo time, whatever the device clock zone', () => {
+  assert.equal(formatTime(Date.UTC(2026, 0, 15, 10, 5)), '12:05', 'winter, UTC+2');
+  assert.equal(formatTime(Date.UTC(2026, 6, 15, 10, 5)), '13:05', 'summer, UTC+3');
+  // 00:30 on 16 January in Cairo is still 15 January in UTC.
+  const justAfterMidnight = Date.UTC(2026, 0, 15, 22, 30);
+  assert.equal(formatDate(justAfterMidnight), '16 Jan 2026');
+  assert.equal(formatDay(justAfterMidnight, Date.UTC(2026, 0, 16, 8)), 'Today');
+  assert.equal(formatDay(justAfterMidnight, Date.UTC(2026, 0, 17, 8)), 'Yesterday');
+  assert.equal(formatDay(Date.UTC(2026, 9, 23, 22, 30), Date.UTC(2026, 10, 1, 8)), 'Sat 24 Oct', 'a pay week start');
 });
 
 test('driver pay uses the configured share', () => {
