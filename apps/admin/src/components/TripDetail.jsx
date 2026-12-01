@@ -11,6 +11,12 @@ export function tone(status) {
   return 'neutral';
 }
 
+/** How long a truck on a trip has sent no position, e.g. "14 min" or "3 h". */
+export function silentFor(since) {
+  const min = Math.max(10, Math.round((Date.now() - since) / 60_000));
+  return min < 120 ? `${min} min` : `${Math.round(min / 60)} h`;
+}
+
 function Step({ label, at }) {
   return (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, py: 0.5 }}>
@@ -81,10 +87,11 @@ export function TripDetail({ trip, onClose }) {
             <Step label="At pickup" at={t.arrivedAt} />
             <Step label="Loaded, on the road" at={t.loadedAt} />
             <Step label="Delivered" at={t.deliveredAt} />
-            {trip.live && !trip.position && (
-              <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                No location from the driver's phone in the last 10 minutes.
-              </Typography>
+            {trip.silentSince != null && (
+              <Alert severity="error" sx={{ mt: 1 }}>
+                No location from the truck since {formatDayTime(trip.silentSince)}. Call the driver
+                {trip.driver ? ` on ${formatPhone(trip.driver.phone)}` : ''}.
+              </Alert>
             )}
           </Box>
         )}

@@ -438,6 +438,22 @@ test('E1: invoice trips need the team to allow them, and can be marked paid', as
   assert.equal((await a('GET', '/api/admin/shippers')).data.shippers.find((x) => x.id === s.me.id).unpaid, 0);
 });
 
+test('D12: the team sees a live trip whose truck has sent nothing for 10 minutes', async () => {
+  const a = await admin();
+  const s = await signUpShipper('01001115901');
+  const d = await onlineDriver('01005555901', 'RVW 5901', { lat: OBOUR.lat, lng: OBOUR.lng });
+  const { data } = await book(s);
+  app.service.dispatch();
+  assert.equal((await d.call('POST', `/api/driver/trips/${data.trip.id}/accept`)).status, 200);
+  const listed = async () => (await a('GET', '/api/admin/trips')).data.trips.find((t) => t.id === data.trip.id);
+  assert.equal((await listed()).silentSince, null, 'a truck that sent a position just now is not silent');
+  const lastFix = Date.now() - 11 * 60_000;
+  app.db.run('UPDATE drivers SET last_seen = ? WHERE user_id = ?', lastFix, d.me.id);
+  assert.equal((await listed()).silentSince, lastFix);
+  assert.equal((await a('GET', `/api/admin/trips/${data.trip.id}`)).data.trip.silentSince, lastFix);
+  assert.equal((await s.call('GET', `/api/shipper/trips/${data.trip.id}`)).data.trip.silentSince, undefined, 'only the team sees it');
+});
+
 test('E1: the team can cancel a trip on the road', async () => {
   const s = await signUpShipper('01001115201');
   const d = await onlineDriver('01005555201', 'RVW 5201', { lat: OBOUR.lat, lng: OBOUR.lng });

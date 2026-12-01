@@ -258,6 +258,9 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
       photos: { pickup: files.link(t.pickup_photo), delivery: files.link(t.delivery_photo) },
     });
     if (role === 'shipper' || role === 'admin') out.shareUrl = shareUrl(t);
+    // The team needs to know when a truck on a trip goes quiet (phone off, app
+    // closed): with cold cargo, someone should call the driver.
+    if (role === 'admin') out.silentSince = driver && live && !fresh ? (driver.last_seen ?? t.accepted_at) : null;
     if (role === 'driver') out.price = { total: t.price_total };
     if (list) {
       delete out.route;

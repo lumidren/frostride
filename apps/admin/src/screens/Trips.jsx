@@ -6,7 +6,7 @@ import { FitBounds, MapView, RouteLine, TripLayers, TruckMarker } from '@frostri
 import { PLACES, api, formatDayTime, formatEGP } from '@frostride/data';
 import { useQuery } from '@frostride/data/react';
 import { Header, matches } from '../components/Header.jsx';
-import { TripDetail, tone } from '../components/TripDetail.jsx';
+import { TripDetail, silentFor, tone } from '../components/TripDetail.jsx';
 
 const EGYPT = PLACES.map((p) => [p.lat, p.lng]);
 
@@ -37,7 +37,9 @@ export function Trips() {
   }, [all]);
   const list = all
     .filter((t) => group(t) === filter)
-    .filter((t) => matches(search, t.ref, t.pickup.name, t.dropoff.name, t.shipper?.name, t.driver?.name, t.driver?.plate));
+    .filter((t) => matches(search, t.ref, t.pickup.name, t.dropoff.name, t.shipper?.name, t.driver?.name, t.driver?.plate))
+    // Trucks that went silent mid-trip come first: someone should call them.
+    .sort((a, b) => (b.silentSince != null) - (a.silentSince != null));
   // The list has no route lines; the map waits for the trip's own data.
   const selected = id && detail?.id === id ? detail : null;
   const live = all.filter((t) => t.live && t.position);
@@ -83,6 +85,7 @@ export function Trips() {
                   <Typography variant="body2" sx={{ fontWeight: 600, flex: 1, minWidth: 0 }} noWrap>
                     {t.pickup.name} to {t.dropoff.name}
                   </Typography>
+                  {t.silentSince != null && <StatusChip label={`No signal ${silentFor(t.silentSince)}`} tone="danger" />}
                   <StatusChip label={t.statusLabel} tone={tone(t.status)} />
                 </Box>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mt: 0.25 }}>
