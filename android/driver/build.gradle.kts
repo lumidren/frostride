@@ -4,6 +4,8 @@ plugins {
 }
 
 val frostrideUrl: String by rootProject.extra
+val frostrideVersion: String by rootProject.extra
+val frostrideVersionCode: Int by rootProject.extra
 val frostrideNetworkConfig: String by rootProject.extra
 
 // The release key comes from the environment, never from git (android/README.md,
@@ -33,8 +35,8 @@ android {
         minSdk = 29
         // 34 keeps the status bar outside the page; 35 would draw the page under it.
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = frostrideVersionCode
+        versionName = frostrideVersion
         buildConfigField("String", "SERVER_URL", "\"$frostrideUrl\"")
     }
 

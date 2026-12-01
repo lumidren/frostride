@@ -17,6 +17,18 @@ fun publicUrlFromEnv(): String? {
         ?.takeIf { it.isNotEmpty() }
 }
 
+// The release version lives in one place: the repository's root package.json
+// (docs/RELEASING.md). versionCode follows from it: 1.2.3 is 10203, so every
+// release installs over the one before.
+val frostrideVersion: String by extra(
+    Regex("\"version\"\\s*:\\s*\"(\\d+\\.\\d+\\.\\d+)\"")
+        .find(rootDir.resolve("../package.json").readText())?.groupValues?.get(1)
+        ?: throw GradleException("No x.y.z version in the repository's package.json."),
+)
+val frostrideVersionCode: Int by extra(
+    frostrideVersion.split('.').map { it.toInt() }.let { (major, minor, patch) -> major * 10_000 + minor * 100 + patch },
+)
+
 val frostrideUrl: String by extra(
     run {
         val url = ((findProperty("frostrideUrl") as String?)?.trim()?.takeIf { it.isNotEmpty() } ?: publicUrlFromEnv())

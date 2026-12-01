@@ -43,3 +43,19 @@ test('ENG-1: npm run dev keeps the server running while it writes its database',
   await exited;
   assert.equal(restarts, 0, `the dev server restarted ${restarts} times in 3 s without any source change`);
 });
+
+test('ENG-14: one release version, from the root package.json, everywhere', async () => {
+  const root = JSON.parse(readFileSync(path.join(repoRoot, 'package.json'), 'utf8')).version;
+  assert.match(root, /^\d+\.\d+\.\d+$/);
+  const workspaces = ['apps/server', 'apps/shipper', 'apps/driver', 'apps/admin', 'apps/site', 'packages/data', 'packages/ui'];
+  for (const w of workspaces) {
+    assert.equal(JSON.parse(readFileSync(path.join(repoRoot, w, 'package.json'), 'utf8')).version, root, `${w}/package.json`);
+  }
+  const { VERSION } = await import('../src/app.js');
+  assert.equal(VERSION, root, 'the server reports the root version');
+  for (const app of ['shipper', 'driver']) {
+    const gradle = readFileSync(path.join(repoRoot, 'android', app, 'build.gradle.kts'), 'utf8');
+    assert.doesNotMatch(gradle, /versionName\s*=\s*"/, `android/${app} types its own version`);
+    assert.match(gradle, /versionName\s*=\s*frostrideVersion/, `android/${app} reads the root version`);
+  }
+});

@@ -2,6 +2,7 @@
 
 import http from 'node:http';
 import { randomBytes } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { HttpError, UPLOAD_BODY, clientIp, createRouter, ipKey, readJson, securityHeaders, sendJson, serveStatic } from './http.js';
 import { openDatabase } from './db.js';
@@ -13,7 +14,8 @@ import { createFiles } from './files.js';
 import { createGeo } from './geo.js';
 import { createService } from './service.js';
 
-export const VERSION = '1.0.0';
+// The release version lives in one place: the root package.json (docs/RELEASING.md).
+export const VERSION = JSON.parse(readFileSync(new URL('../../../package.json', import.meta.url), 'utf8')).version;
 
 export function createApp({ config, log = console, geo: geoOverride, sms: smsOverride }) {
   const db = openDatabase(config.dataDir);
