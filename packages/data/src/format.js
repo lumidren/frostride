@@ -6,10 +6,6 @@ export function formatEGP(amount) {
   return `EGP ${egp.format(Math.round(amount ?? 0))}`;
 }
 
-export function formatKm(km) {
-  return `${Math.round(km)} km`;
-}
-
 export function formatDuration(minutes) {
   const m = Math.max(0, Math.round(minutes));
   if (m < 60) return `${m} min`;

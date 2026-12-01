@@ -72,8 +72,6 @@ export function createFiles({ db, config, hmac }) {
     return id;
   }
 
-  const saveImage = (dataUrl, meta) => store(check(dataUrl), meta);
-
   /** Removes photos whose database work was rolled back. */
   function discard(ids) {
     for (const id of ids) {
@@ -114,5 +112,5 @@ export function createFiles({ db, config, hmac }) {
     sendFile(file, res);
   }
 
-  return { check, store, saveImage, discard, link, serve };
+  return { check, store, discard, link, serve };
 }
