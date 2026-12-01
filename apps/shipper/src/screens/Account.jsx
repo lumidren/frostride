@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Box, Button, Typography } from '@mui/material';
 import { InfoRow, Page, SectionLabel, colors } from '@frostride/ui';
-import { api, formatPhone } from '@frostride/data';
+import { APP_VERSION, api, formatPhone } from '@frostride/data';
 import { useSession } from '../session.jsx';
 import { PlacePicker } from '../components/PlacePicker.jsx';
 
@@ -34,6 +34,9 @@ export function Account() {
       <Button variant="outlined" fullWidth size="large" onClick={signOut}>
         Sign out
       </Button>
+      <Typography variant="caption" component="p" sx={{ color: 'text.secondary', textAlign: 'center', mt: 1.5 }}>
+        Frostride {APP_VERSION}
+      </Typography>
 
       <PlacePicker
         open={picking}

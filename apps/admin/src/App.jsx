@@ -4,6 +4,7 @@ import LocalShippingOutlined from '@mui/icons-material/LocalShippingOutlined';
 import BadgeOutlined from '@mui/icons-material/BadgeOutlined';
 import StorefrontOutlined from '@mui/icons-material/StorefrontOutlined';
 import SellOutlined from '@mui/icons-material/SellOutlined';
+import { APP_VERSION } from '@frostride/data';
 import { Logo, colors } from '@frostride/ui';
 import { SessionProvider, useSession } from './session.jsx';
 import { SignIn } from './screens/SignIn.jsx';
@@ -52,6 +53,9 @@ function Menu() {
         <Button variant="outlined" size="small" onClick={signOut}>
           Sign out
         </Button>
+        <Typography variant="caption" component="p" sx={{ color: 'text.secondary', mt: 1 }}>
+          Frostride {APP_VERSION}
+        </Typography>
       </Box>
     </Box>
   );

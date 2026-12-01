@@ -1,11 +1,15 @@
 // Vite settings shared by every app in the repo.
 
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 
 // One .env at the repo root for everything. Only VITE_* values reach the browser.
 const envDir = fileURLToPath(new URL('.', import.meta.url));
+
+// The release version, from the root package.json, for the apps to show.
+const VERSION = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version;
 
 const SHARED = ['react', 'react-dom', '@mui/material', '@emotion/react', '@emotion/styled', 'leaflet', 'react-leaflet'];
 
@@ -67,6 +71,7 @@ export function appConfig({ pwa = false, pwaFiles = [] } = {}) {
     base: './',
     envDir,
     plugins: [react(), pwa && serviceWorker(pwaFiles)].filter(Boolean),
+    define: { __FROSTRIDE_VERSION__: JSON.stringify(VERSION) },
     server: { proxy },
     preview: { proxy },
     resolve: { dedupe: SHARED },
