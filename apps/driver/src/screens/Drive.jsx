@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, Box, Button, Typography } from '@mui/material';
 import { BottomSheet, ConfirmDialog, TAB_BAR_HEIGHT } from '@frostride/ui';
 import { FitBounds, MapView, TripLayers, TruckMarker } from '@frostride/ui/map';
@@ -57,7 +57,8 @@ export function Drive() {
 
   const { data: active, reload: reloadActive } = useQuery(() => api.activeTrip(), [], { refreshMs: 20_000 });
   const gps = useGps(approved && (online || Boolean(active)));
-  const looking = approved && online && !active && !delivered;
+  // Requests keep coming while the "Delivered" summary is still on screen.
+  const looking = approved && online && !active;
   const { data: offer, reload: reloadOffer } = useQuery(() => (looking ? api.openRequest() : Promise.resolve(null)), [looking], { refreshMs: looking ? 4000 : 0 });
   const [declinedId, setDeclinedId] = useState(null);
   const now = useNow(500);
@@ -84,6 +85,12 @@ export function Drive() {
   const secondsLeft = offer ? Math.max(0, Math.ceil((offer.expiresAt - now) / 1000)) : 0;
   // A declined load disappears at once (REVIEW F3), not at the next poll.
   const request = offer && secondsLeft > 0 && !decline.pending && offer.id !== declinedId ? offer : null;
+
+  // A new request replaces the summary of the last delivery, which the driver may not have
+  // closed yet; otherwise a request that rang the phone would open onto nothing.
+  useEffect(() => {
+    if (request) setDelivered(null);
+  }, [request?.id]);
 
   const here = gps.fix ? [gps.fix.lat, gps.fix.lng] : me.position ? [me.position.lat, me.position.lng] : null;
   const padding = { top: 48, bottom: sheetH + 24, left: 40, right: 40 };
