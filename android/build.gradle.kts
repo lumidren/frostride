@@ -58,3 +58,12 @@ val frostrideNetworkConfig: String by extra(
         }
     },
 )
+
+// A production build (https) must be signed with the release key: phones only take
+// updates signed with the same key, and this PC's debug key is not one to ship.
+gradle.taskGraph.whenReady {
+    val releasing = allTasks.any { t -> t.name.endsWith("Release") && (t.name.startsWith("assemble") || t.name.startsWith("bundle") || t.name.startsWith("package")) }
+    if (releasing && frostrideUrl.startsWith("https://") && System.getenv("FROSTRIDE_KEYSTORE").isNullOrBlank()) {
+        throw GradleException("A release build for $frostrideUrl needs the release key: set FROSTRIDE_KEYSTORE and FROSTRIDE_KEYSTORE_PASSWORD (android/README.md, \"Release key\").")
+    }
+}
