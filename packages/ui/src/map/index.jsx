@@ -21,10 +21,24 @@ export function MapView({ center = CAIRO, zoom = 10, children, zoomControl = fal
         <TileLayer url={TILES} attribution={ATTRIBUTION} className="fr-tiles" maxZoom={19} />
         <AttributionControl position="topright" prefix={false} />
         {zoomControl && <ZoomControl position="bottomright" />}
+        <KeepSized />
         {children}
       </MapContainer>
     </Box>
   );
+}
+
+/** Tells Leaflet when its box changes size, so tiles always fill it. */
+function KeepSized() {
+  const map = useMap();
+  useEffect(() => {
+    const el = map.getContainer();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const ro = new ResizeObserver(() => map.invalidateSize({ pan: false }));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [map]);
+  return null;
 }
 
 /**
@@ -138,12 +152,24 @@ export function TripLayers({ trip, padding, fit = true, showTruck = true }) {
 }
 
 /** The truck seen from above, turned to face where it is going. */
-export function TruckMarker({ position, bearing = 0, title = 'Truck' }) {
+export function TruckMarker({ position, bearing = 0, title = 'Truck', onClick }) {
   const icon = useMemo(
     () => L.divIcon({ className: 'fr-marker fr-truck', iconSize: [44, 44], iconAnchor: [22, 22], html: truckHtml(bearing) }),
     // Round so tiny heading changes do not rebuild the icon every second.
     [Math.round(bearing / 5)],
   );
+  const handlers = useMemo(() => (onClick ? { click: onClick, keypress: (e) => e.originalEvent?.key === 'Enter' && onClick() } : undefined), [onClick]);
   if (!position) return null;
-  return <Marker position={position} icon={icon} title={title} alt={title} keyboard={false} zIndexOffset={1000} />;
+  return (
+    <Marker
+      position={position}
+      icon={icon}
+      title={title}
+      alt={title}
+      keyboard={Boolean(onClick)}
+      interactive={Boolean(onClick)}
+      eventHandlers={handlers}
+      zIndexOffset={1000}
+    />
+  );
 }
