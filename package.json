@@ -1,26 +1,30 @@
 {
   "name": "frostride",
+  "version": "1.0.0",
   "private": true,
-  "description": "Refrigerated trucks on demand: shipper app, driver app, admin panel and brand site.",
+  "description": "Refrigerated trucks on demand: server, shipper app, driver app, admin panel and brand site.",
   "type": "module",
   "workspaces": [
     "packages/*",
     "apps/*"
   ],
   "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:server": "npm run dev --workspace @frostride/server",
     "dev:shipper": "npm run dev --workspace @frostride/shipper",
     "dev:driver": "npm run dev --workspace @frostride/driver",
     "dev:admin": "npm run dev --workspace @frostride/admin",
     "dev:site": "npm run dev --workspace @frostride/site",
-    "dev:kit": "npm run kit --workspace @frostride/ui",
-    "build": "npm run build --workspaces --if-present",
-    "test": "node --test packages/data/test/*.test.js"
+    "build": "npm run build --workspace @frostride/shipper --workspace @frostride/driver --workspace @frostride/admin --workspace @frostride/site",
+    "start": "npm run start --workspace @frostride/server",
+    "admin:create": "npm run admin:create --workspace @frostride/server --",
+    "test": "node --test packages/data/test/*.test.js && npm test --workspace @frostride/server"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^6.3.0",
     "vite": "^8.4.0"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22.13"
   }
 }

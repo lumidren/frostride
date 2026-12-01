@@ -2,7 +2,6 @@
 
 import { createHash } from 'node:crypto';
 import react from '@vitejs/plugin-react';
-import { frostrideRelay } from './packages/data/vite-relay.js';
 
 const SHARED = ['react', 'react-dom', '@mui/material', '@emotion/react', '@emotion/styled', 'leaflet', 'react-leaflet'];
 
@@ -39,7 +38,7 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;
+  if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
   if (req.mode === 'navigate') {
     event.respondWith(fetch(req).catch(() => caches.match('./index.html')));
     return;
@@ -52,13 +51,19 @@ self.addEventListener('fetch', (event) => {
   };
 }
 
+// In development the apps call the API through Vite, so cookies stay same-origin.
+const API = process.env.FROSTRIDE_API || 'http://127.0.0.1:8787';
+const proxy = { '/api': { target: API, changeOrigin: false } };
+
 /**
- * @param {{ relay?: boolean, pwa?: boolean, pwaFiles?: string[] }} options
+ * @param {{ pwa?: boolean, pwaFiles?: string[] }} options
  */
-export function appConfig({ relay = true, pwa = false, pwaFiles = [] } = {}) {
+export function appConfig({ pwa = false, pwaFiles = [] } = {}) {
   return {
     base: './',
-    plugins: [react(), relay && frostrideRelay(), pwa && serviceWorker(pwaFiles)].filter(Boolean),
+    plugins: [react(), pwa && serviceWorker(pwaFiles)].filter(Boolean),
+    server: { proxy },
+    preview: { proxy },
     resolve: { dedupe: SHARED },
     build: { target: 'es2022', chunkSizeWarningLimit: 1200 },
   };

@@ -1,8 +1,8 @@
 // Road routes between known places, built by joining highway links.
 
-import { PLACES, placeById } from './places.js';
+import { PLACES, placeById } from '../../packages/data/src/places.js';
 import { ROADS } from './roads.generated.js';
-import { cumulative, haversineKm, slicePath } from './geo.js';
+import { cumulative, haversineKm, slicePath } from '../../packages/data/src/geo.js';
 
 const AVERAGE_KMH = 55;
 const HANDLING_MIN = 20;

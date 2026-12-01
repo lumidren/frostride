@@ -1,41 +1,31 @@
-// React hooks over the API: data reloads on every change, from any tab.
+// React hooks over the API.
 
 import { createContext, createElement, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { api } from './api.js';
 
 /**
- * Session for one app ('shipper', 'driver' or 'admin'): who is signed in.
- * Re-reads the user whenever data changes, so admin decisions show at once.
+ * Runs `load` and keeps the result fresh: it re-runs when `deps` change, when
+ * the server sends a live update, and every `refreshMs` as a fallback.
+ * Keeps showing the last result while reloading.
  */
-export function createSession(app) {
-  const Ctx = createContext(null);
-
-  function SessionProvider({ children }) {
-    const [version, setVersion] = useState(0);
-    const { data: me, loading } = useQuery(() => api.me(app), [version]);
-    const refresh = useCallback(() => setVersion((v) => v + 1), []);
-    const signOut = useCallback(() => {
-      api.signOut(app);
-      refresh();
-    }, [refresh]);
-    return createElement(Ctx.Provider, { value: { me, loading, refresh, signOut } }, children);
-  }
-
-  const useSession = () => useContext(Ctx);
-  return { SessionProvider, useSession };
-}
-
-/**
- * Runs `load` and keeps the result fresh. Re-runs when `deps` change or the
- * data changes anywhere. Keeps showing the last result while reloading.
- */
-export function useQuery(load, deps = []) {
+export function useQuery(load, deps = [], { refreshMs = 0, live = true } = {}) {
   const [state, setState] = useState({ data: undefined, error: null, loading: true });
   const [version, setVersion] = useState(0);
   const loadRef = useRef(load);
   loadRef.current = load;
 
-  useEffect(() => api.subscribe(() => setVersion((v) => v + 1)), []);
+  useEffect(() => {
+    if (!live) return undefined;
+    return api.subscribe((e) => {
+      if (e.type !== 'signed_out') setVersion((v) => v + 1);
+    });
+  }, [live]);
+
+  useEffect(() => {
+    if (!refreshMs) return undefined;
+    const t = setInterval(() => setVersion((v) => v + 1), refreshMs);
+    return () => clearInterval(t);
+  }, [refreshMs]);
 
   useEffect(() => {
     let alive = true;
@@ -58,8 +48,8 @@ export function useQuery(load, deps = []) {
 export function useNow(ms = 1000) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), ms);
-    return () => clearInterval(id);
+    const t = setInterval(() => setNow(Date.now()), ms);
+    return () => clearInterval(t);
   }, [ms]);
   return now;
 }
@@ -83,4 +73,36 @@ export function useAction(fn) {
     }
   }, []);
   return { run, pending, error, setError };
+}
+
+/**
+ * Who is signed in to this app. Opens the live update stream once signed in
+ * and drops back to the sign-in screen if the server ends the session.
+ */
+export function createSession(app) {
+  api.setApp(app);
+  const Ctx = createContext(null);
+
+  function SessionProvider({ children }) {
+    const [version, setVersion] = useState(0);
+    const { data: me, loading, error } = useQuery(() => api.me(), [version], { live: false });
+    const refresh = useCallback(() => setVersion((v) => v + 1), []);
+    const signOut = useCallback(async () => {
+      await api.signOut();
+      refresh();
+    }, [refresh]);
+
+    useEffect(() => {
+      if (!me) return undefined;
+      api.connect();
+      return api.subscribe((e) => {
+        if (e.type === 'signed_out' || e.type === 'me') refresh();
+      });
+    }, [me?.id, refresh]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    return createElement(Ctx.Provider, { value: { me, loading, error, refresh, signOut } }, children);
+  }
+
+  const useSession = () => useContext(Ctx);
+  return { SessionProvider, useSession };
 }

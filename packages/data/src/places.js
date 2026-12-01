@@ -1,5 +1,5 @@
-// Pickup and drop-off points the demo knows about. Coordinates are real places
-// in Egypt; the road shapes between them live in roads.generated.js.
+// Well-known pickup and drop-off places, offered as quick picks next to address search.
+// Coordinates are real places in Egypt.
 
 export const REGIONS = ['Cairo', 'Alexandria', 'Delta', 'Canal', 'Upper Egypt'];
 

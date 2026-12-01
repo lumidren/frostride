@@ -6,7 +6,7 @@
 
 import { writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { PLACES, ROAD_LINKS } from '../src/places.js';
+import { PLACES, ROAD_LINKS } from '../../packages/data/src/places.js';
 
 const OSRM = 'https://router.project-osrm.org/route/v1/driving';
 const TOLERANCE = 0.0003; // degrees, about 30 m
@@ -64,7 +64,7 @@ for (const [from, to] of ROAD_LINKS) {
   await sleep(1100);
 }
 
-const file = fileURLToPath(new URL('../src/roads.generated.js', import.meta.url));
+const file = fileURLToPath(new URL('./roads.generated.js', import.meta.url));
 const lines = Object.entries(out).map(
   ([key, { km, points }]) => `  '${key}': { km: ${km}, points: ${JSON.stringify(points)} },`,
 );
