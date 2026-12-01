@@ -210,6 +210,19 @@ test('S5: impossible location jumps are refused, and Loaded needs the truck at t
   await (await admin())('POST', `/api/admin/trips/${data.trip.id}/cancel`);
 });
 
+test('S12: a driver name cannot carry a phone number or other text into SMS', async () => {
+  const call = client();
+  const phone = '01005554121';
+  await call('POST', '/api/driver/code', { phone });
+  const v = await call('POST', '/api/driver/verify', { phone, code: lastCode(phone) });
+  const token = { 'x-signup-token': v.data.signupToken };
+  const body = (name) => ({ name, plate: 'RVW 4121', capacity: 8, documents: { license: PHOTO, truck: PHOTO } });
+  const bad = await call('POST', '/api/driver/signup', body('Call 0100 000 0000'), token);
+  assert.equal(bad.data.error?.code, 'bad_name');
+  const arabic = await call('POST', '/api/driver/signup', body('محمود عادل'), token);
+  assert.equal(arabic.status, 200, 'Arabic names are fine');
+});
+
 test('S13: an odd temperature name is refused, not a server error', async () => {
   const s = await signUpShipper('01001114131');
   const r = await book(s, { temp: 'constructor' });

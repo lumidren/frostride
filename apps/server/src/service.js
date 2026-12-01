@@ -587,6 +587,8 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
   function createDriver(auth, phone, input) {
     const name = str(input?.name, 80, 'name');
     if (name.split(/\s+/).length < 2) throw bad('short_name', 'Enter your full name.');
+    // The name goes into texts to shippers, so letters only (Arabic or Latin), no numbers or links.
+    if (!/^\p{L}[\p{L}\p{M} .'-]*$/u.test(name)) throw bad('bad_name', 'Use letters only in your name.');
     const plate = normalizePlate(input?.plate);
     if (!plate) throw bad('bad_plate', 'Enter the plate like CAI 1234.');
     if (db.one('SELECT 1 FROM drivers WHERE plate = ?', plate)) throw bad('plate_taken', 'A driver with this plate is already registered. Call Frostride if this is your truck.');
