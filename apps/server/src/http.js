@@ -156,6 +156,7 @@ export function securityHeaders(res, { imgHosts, https }) {
     ].join('; '),
   );
   res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY'); // for browsers older than CSP frame-ancestors
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('Permissions-Policy', 'geolocation=(self), camera=(self), microphone=()');
   res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');

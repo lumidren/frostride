@@ -210,6 +210,11 @@ test('S5: impossible location jumps are refused, and Loaded needs the truck at t
   await (await admin())('POST', `/api/admin/trips/${data.trip.id}/cancel`);
 });
 
+test('S14: pages cannot be framed, also in older browsers', async () => {
+  const res = await fetch(`${base}/api/health`);
+  assert.equal(res.headers.get('x-frame-options'), 'DENY');
+});
+
 // ---------------------------------------------------------------- functionality
 
 test('F1: a booking is refused when the price shown is not the price charged', async () => {
