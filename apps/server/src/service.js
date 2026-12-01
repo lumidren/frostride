@@ -556,12 +556,17 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
       db.run('DELETE FROM trip_track WHERE at < ?', now - config.retention.trackDays * 86_400_000);
       db.run('DELETE FROM audit_log WHERE at < ?', now - config.retention.logDays * 86_400_000);
       geo.prune?.();
+      // Per-trip throttles are only needed while a trip is live.
+      for (const map of [lastTrack, lastLocationEvent]) for (const id of map.keys()) if (!isLive(getTrip(id)?.status)) map.delete(id);
     } catch (err) {
       log.error?.(`clean-up failed: ${err.stack ?? err}`);
     }
   }
   const cleaner = setInterval(cleanUp, 6 * HOUR);
   cleaner.unref();
+  // Also once shortly after start, so frequent restarts do not skip it.
+  const firstClean = setTimeout(cleanUp, 5000);
+  firstClean.unref();
 
   // -------------------------------------------------------------- drivers
 
@@ -1111,6 +1116,7 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
     stop: () => {
       clearInterval(loop);
       clearInterval(cleaner);
+      clearTimeout(firstClean);
     },
   };
 }
