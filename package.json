@@ -22,6 +22,7 @@
     "backup": "npm run backup --workspace @frostride/server --",
     "figures": "vite --config scripts/figures/vite.config.js",
     "phone": "node scripts/phone.mjs",
+    "apk-test": "node --disable-warning=ExperimentalWarning scripts/apk-test.mjs",
     "sign-in:clear": "npm run sign-in:clear --workspace @frostride/server --"
   },
   "devDependencies": {
