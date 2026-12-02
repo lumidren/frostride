@@ -466,6 +466,7 @@ await step('Phone locked, screen off: a new load wakes it over the lock screen',
   await waitFor('New load', 60);
   if (!/mWakefulness=Awake/.test(adb('shell', 'dumpsys', 'power'))) throw new Error('the screen did not wake');
   if (!/showing=true/.test(adb('shell', 'dumpsys', 'window'))) throw new Error('the phone was unlocked, so this proves nothing');
+  shot('new-load-over-the-lock-screen');
   await tap('Decline');
   adb('shell', 'wm', 'dismiss-keyguard');
 });
