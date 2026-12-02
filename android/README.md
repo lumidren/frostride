@@ -7,7 +7,7 @@ Two apps, built from one Gradle project:
 | Frostride | `shipper` | `com.lumidren.frostride.shipper` | `<server>/shipper/` |
 | Frostride Driver | `driver` | `com.lumidren.frostride.driver` | `<server>/driver/` |
 
-The APKs at the top of the repository, `Frostride-1.0.0.apk` and `Frostride-Driver-1.0.0.apk`, are **test builds**. They open `http://10.106.68.177:8787`, a development PC on its Wi-Fi, without encryption, and are signed with that PC's debug key. Never give them to real drivers or shippers: on a shared network anyone could read their sign-in. For launch, build them for your https server with the release key (below).
+The APKs at the top of the repository, `Frostride-1.0.0.apk` and `Frostride-Driver-1.0.0.apk`, are **test builds**. They need a Frostride server running on a PC on the same Wi-Fi (`npm run phone`, below): there is no public server yet, so on their own they have nothing to open. They start with `http://192.168.1.12:8787`, the address of the PC they were built on. On any other network they show **Can't reach the test server** with the address in a box: type the address `npm run phone` prints and tap Connect, once. They use no encryption and are signed with that PC's debug key, so never give them to real drivers or shippers: on a shared network anyone could read their sign-in. For launch, build them for your https server with the release key (below).
 
 | Request rings | Over the lock screen | Camera photo | No connection |
 | --- | --- | --- | --- |
@@ -63,7 +63,27 @@ npm run phone                # a phone on the same Wi-Fi as this PC
 npm run phone -- --emulator  # the Android emulator (the PC is 10.0.2.2 there)
 ```
 
-`npm run phone` runs the server with the built apps on it, as in production. It prints the address to build the APKs with. Sign-in codes appear in its output; development servers do not send texts.
+`npm run phone` runs the server with the built apps on it, as in production. It prints the address to type in the apps (or to build them with). Sign-in codes appear in its output; development servers do not send texts. Windows asks once whether Node may use private networks: allow it, or phones cannot connect.
+
+**What the apps show while connecting.** If the phone's Android System WebView is older than version 109 (2023), an *Update Android System WebView* screen with a button to Google Play, instead of a page it cannot run. Otherwise a *Connecting…* screen until the page loads. If the server does not answer within 12 seconds, or refuses, a release build says *No connection* with *Try again*. A test build says *Can't reach the test server*, shows the address it tried, and lets you type another one (only private Wi-Fi addresses like 192.168.x.x or 10.x.x.x). The app remembers it.
+
+## Test them end to end before giving them to anyone
+
+```sh
+npm run build
+npm run apk-test               # the APKs at the top of the repository
+npm run apk-test -- --built    # the APKs just built in android/*/build
+```
+
+It needs the Android emulator running. It starts its own server with an empty database, reinstalls both apps (wiping their data) and goes through them on the screen like a person would:
+- the "can't reach" screen with no server, then typing the address;
+- a new shipper signing up and booking with the keyboard open;
+- a new driver signing up with two camera photos and being approved;
+- the load ringing in, accept, arrived, loaded and delivered with photos and temperatures;
+- the shipper's receipt;
+- a new load waking a locked phone.
+
+It saves a screenshot of every step and prints the folder. Run it for every APK you hand out.
 
 ## Release key (not made yet)
 
@@ -90,7 +110,15 @@ What happens to phones when the key changes:
 
 ## Tested
 
-On the emulator (`Medium_Phone_API_37.0`) against the local server, on 1 December 2026:
+On 2 December 2026, the root APKs on the emulator (`Medium_Phone_API_37.0`, Android System WebView 157) with `npm run apk-test`: all 13 steps passed, twice in a row. Before that, a manual run of the same trip found two problems, both fixed:
+- the apps showed a blank white page for minutes when the server was not reachable;
+- with the keyboard open, the tab bar covered the step's Confirm button.
+
+The "Update Android System WebView" screen was checked with a build whose minimum was set above the emulator's version; its button opens Google Play.
+
+<p align="center"><img src="../docs/screenshots/apk-test-run.jpg" alt="The 13 steps of npm run apk-test on the emulator" width="100%" /></p>
+
+Earlier, on 1 December 2026, by hand:
 
 - Sign-in with a code from the server log, for both apps. The sign-in survives closing the app.
 - Shipper: My location (permission asked once), address search, quote, booking, back button on a sheet and on a trip page.

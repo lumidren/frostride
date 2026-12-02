@@ -535,7 +535,19 @@ The server refuses to start in production without HTTPS, secure cookies, a long 
   - the camera and gallery for photos;
   - phone links that open the dialler.
 
-The APKs here are **test builds**: they open a development PC over plain http (`npm run phone`) and use a debug key. Never give them to real drivers or shippers. For launch, build them for your https server with the release key, as described in [android/README.md](android/README.md). Most releases need no new APK, because the phones load the new web app from the server.
+**To try them:** run `npm run build` and then `npm run phone` on a PC, with the phone on the same Wi-Fi. There is no public Frostride server yet, so the apps need that PC to open anything. The APKs start with the address of the PC they were built on. On another network they say **Can't reach the test server** and let you type the address `npm run phone` prints, once.
+
+They are **test builds**: plain http and a debug key. Never give them to real drivers or shippers. For launch, build them for your https server with the release key, as described in [android/README.md](android/README.md). Most releases need no new APK, because the phones load the new web app from the server.
+
+**Before handing out any APK**, run `npm run apk-test` with the Android emulator open. It installs both apps and goes through everything on screen:
+- sign-up for both apps;
+- booking;
+- the load ringing in;
+- every trip step, with camera photos;
+- the receipt;
+- the lock-screen ring.
+
+It saves a screenshot of every step.
 
 ## Quality: tests, reviews, CI
 

@@ -70,8 +70,9 @@ The Android apps open the web apps from the server, so most releases do not need
    ```
 
 2. Check the version inside each APK: `aapt2 dump badging android/shipper/build/outputs/apk/release/shipper-release.apk | head -1`. The `aapt2` tool is in the Android SDK's build-tools folder.
-3. Install it over the current version on a test phone. Then sign in, accept a load and check that the lock-screen ring still works.
-4. Give the APKs to drivers and shippers: [client to fill: Play Store listing or direct download page].
+3. Run `npm run apk-test -- --built` with the Android emulator open. It goes through both apps on screen: sign-up, booking, the load ringing in, every trip step with camera photos, the receipt and the lock-screen ring. Do not hand out an APK that has not passed it.
+4. Install it over the current version on a real phone too. Then sign in, accept a load and check that the lock-screen ring works.
+5. Give the APKs to drivers and shippers: [client to fill: Play Store listing or direct download page].
 
 The release key never goes into the repository or CI. Losing it means every phone must uninstall the app and install it again.
 

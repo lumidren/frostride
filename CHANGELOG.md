@@ -33,3 +33,6 @@ The first release. Everything below is in it.
 - An engineering review (docs/ENGINEERING.md): CI, a release process, pay weeks correct across daylight-saving changes, an index that keeps dispatch fast, a reference on every server fault, and one version everywhere.
 - Migrations 1 to 6. The server refuses a database made by a newer release.
 - Android: two Kotlin apps around the web apps, built offline with Gradle 8.10.2. The APKs at the top of the repository are test builds for a development PC; build launch APKs with the release key (android/README.md).
+- The apps never show a blank page: a Connecting screen while loading, a clear message when the server does not answer within 12 seconds, and an "Update Android System WebView" screen on phones whose WebView is too old. Test builds take the PC's address on that screen, so a new Wi-Fi needs no rebuild.
+- With the phone keyboard open, the tab bar steps aside, so the Book truck and Confirm buttons stay in view and a tap on them lands.
+- `npm run apk-test` goes through both APKs on the Android emulator, from sign-up to the receipt and the lock-screen ring, with a screenshot of every step.
