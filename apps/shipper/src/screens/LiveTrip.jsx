@@ -223,7 +223,7 @@ export function LiveTrip() {
           {trip.ref}
         </Typography>
       </Glass>
-      <BottomSheet label="Trip status" bottom={TAB_BAR_HEIGHT} onHeight={setSheetH} peek={peek} maxHeight={`calc(100dvh - ${TAB_BAR_HEIGHT + 110}px)`}>
+      <BottomSheet label="Trip status" bottom={TAB_BAR_HEIGHT} onHeight={setSheetH} peek={peek} maxHeight={`calc(var(--fr-vh) - ${TAB_BAR_HEIGHT + 110}px)`}>
         {cancel.error && (
           <Alert severity="error" sx={{ mb: 1.5 }}>
             {cancel.error.message}

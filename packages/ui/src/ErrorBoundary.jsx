@@ -19,7 +19,7 @@ export class ErrorBoundary extends Component {
   render() {
     if (!this.state.error) return this.props.children;
     return (
-      <Box role="alert" sx={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', p: 3, textAlign: 'center' }}>
+      <Box role="alert" sx={{ minHeight: 'var(--fr-vh)', display: 'grid', placeItems: 'center', p: 3, textAlign: 'center' }}>
         <Box>
           <Typography variant="h3" component="h1" sx={{ mb: 1 }}>
             Something went wrong

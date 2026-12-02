@@ -31,6 +31,10 @@ export const theme = createTheme({
     MuiCssBaseline: {
       styleOverrides: {
         html: { WebkitTextSizeAdjust: '100%' },
+        // The screen height that follows the phone's own bars and keyboard (dvh) where the
+        // browser has it, else the plain height: without this, a 2021 WebView drew a white page.
+        ':root': { '--fr-vh': '100vh' },
+        '@supports (height: 100dvh)': { ':root': { '--fr-vh': '100dvh' } },
         body: { backgroundColor: colors.background, WebkitFontSmoothing: 'antialiased', MozOsxFontSmoothing: 'grayscale' },
         '::selection': { backgroundColor: colors.ice },
       },

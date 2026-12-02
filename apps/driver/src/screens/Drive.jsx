@@ -162,7 +162,7 @@ export function Drive() {
           </>
         )}
       </MapView>
-      <BottomSheet label="Driving" bottom={TAB_BAR_HEIGHT} onHeight={setSheetH} foldable={false} maxHeight={`calc(100dvh - ${TAB_BAR_HEIGHT + 100}px)`}>
+      <BottomSheet label="Driving" bottom={TAB_BAR_HEIGHT} onHeight={setSheetH} foldable={false} maxHeight={`calc(var(--fr-vh) - ${TAB_BAR_HEIGHT + 100}px)`}>
         {card}
       </BottomSheet>
       <ConfirmDialog

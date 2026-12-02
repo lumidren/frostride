@@ -62,13 +62,13 @@ export function Glass({ children, sx, radius: r = radius.card, component = 'div'
  */
 export function MobileShell({ children, tabs }) {
   return (
-    <Box sx={{ minHeight: '100dvh', display: 'flex', justifyContent: 'center', bgcolor: { xs: 'background.default', sm: colors.surface } }}>
+    <Box sx={{ minHeight: 'var(--fr-vh)', display: 'flex', justifyContent: 'center', bgcolor: { xs: 'background.default', sm: colors.surface } }}>
       <Box
         sx={{
           position: 'relative',
           width: '100%',
           maxWidth: 480,
-          height: '100dvh',
+          height: 'var(--fr-vh)',
           overflow: 'hidden',
           bgcolor: 'background.default',
           boxShadow: { sm: `0 0 0 1px ${colors.line}` },
@@ -179,12 +179,12 @@ export function Page({ title, onBack, action, children, sx }) {
  * Glass sheet over a full-screen map. Tap the handle to fold it down so the
  * map shows; `peek` is what stays visible when folded.
  */
-export function BottomSheet({ children, peek, bottom: aboveTabs = 0, maxHeight = '72dvh', foldable = true, onHeight, label, sx }) {
+export function BottomSheet({ children, peek, bottom: aboveTabs = 0, maxHeight = 'calc(var(--fr-vh) * 0.72)', foldable = true, onHeight, label, sx }) {
   const [folded, setFolded] = useState(false);
   // With the keyboard open the tab bar is gone: use its space, and all the height there is.
   const keyboard = useKeyboardOpen();
   const bottom = keyboard ? 0 : aboveTabs;
-  if (keyboard) maxHeight = 'calc(100dvh - 16px)';
+  if (keyboard) maxHeight = 'calc(var(--fr-vh) - 16px)';
   const canFold = foldable && peek != null;
   const ref = useRef(null);
   const heightCb = useRef(onHeight);

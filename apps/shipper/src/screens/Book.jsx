@@ -131,7 +131,7 @@ export function Book() {
       <BottomSheet
         label="Book a truck"
         bottom={TAB_BAR_HEIGHT}
-        maxHeight={`calc(100dvh - ${TAB_BAR_HEIGHT + 120}px)`}
+        maxHeight={`calc(var(--fr-vh) - ${TAB_BAR_HEIGHT + 120}px)`}
         onHeight={setSheetH}
         peek={
           <Typography sx={{ fontWeight: 600, pb: 0.5 }}>
