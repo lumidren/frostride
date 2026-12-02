@@ -52,20 +52,18 @@ val frostrideUrl: String by extra(
     },
 )
 
-// Plain http is allowed only for a dev build, and only to that one address.
+// Plain http is allowed only in a test build (see below); a release build allows none.
 val frostrideNetworkConfig: String by extra(
     run {
-        val host = frostrideUrl.substringAfter("://").substringBefore(":")
         val http = frostrideUrl.startsWith("http://")
+        // A release build (https) allows no plain http at all. A test build (http) must reach
+        // whichever private address `npm run phone` prints on the day, which a list of hosts
+        // cannot know ahead, so it allows plain http; the app itself only ever opens private
+        // Wi-Fi addresses (ServerAddress.kt), and links to other sites go to the browser.
         buildString {
             appendLine("""<?xml version="1.0" encoding="utf-8"?>""")
             appendLine("<network-security-config>")
-            appendLine("""    <base-config cleartextTrafficPermitted="false" />""")
-            if (http) {
-                appendLine("""    <domain-config cleartextTrafficPermitted="true">""")
-                appendLine("""        <domain includeSubdomains="false">$host</domain>""")
-                appendLine("    </domain-config>")
-            }
+            appendLine("""    <base-config cleartextTrafficPermitted="$http" />""")
             appendLine("</network-security-config>")
         }
     },

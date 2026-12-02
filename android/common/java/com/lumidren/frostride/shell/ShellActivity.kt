@@ -13,8 +13,12 @@ import android.graphics.drawable.GradientDrawable
 import android.location.Location
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.MediaStore
+import android.text.InputType
 import android.view.Gravity
+import android.view.inputmethod.EditorInfo
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
@@ -29,8 +33,10 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import org.json.JSONObject
@@ -42,8 +48,12 @@ import org.json.JSONObject
  * when there is no connection. Each app sets its address in a subclass.
  */
 abstract class ShellActivity : Activity() {
-    /** The server origin, like https://frostride.example (no path). */
-    protected abstract val serverUrl: String
+    /** The server origin the app was built with, like https://frostride.example (no path). */
+    protected abstract val builtInServerUrl: String
+
+    /** The server origin in use: the built-in one, or for a test build the one typed in. */
+    protected val serverUrl get() = ServerAddress.current(this, builtInServerUrl)
+    private val testBuild get() = ServerAddress.isTestBuild(builtInServerUrl)
 
     /** Where this app lives on the server, like /driver/. */
     protected abstract val startPath: String
@@ -53,23 +63,40 @@ abstract class ShellActivity : Activity() {
 
     protected lateinit var web: WebView
     private lateinit var offline: View
+    private lateinit var loading: View
     private lateinit var retryButton: Button
+    private lateinit var offlineTitle: TextView
+    private lateinit var offlineBody: TextView
+    private var addressField: EditText? = null
     private var pageFailed = false
+
+    // A server that does not answer at all (a PC that is off, an address on another Wi-Fi)
+    // can keep the page loading for minutes. After this long the app says so instead.
+    private val ui = Handler(Looper.getMainLooper())
+    private var loadingMain = false
+    private val giveUp = Runnable {
+        if (loadingMain) {
+            showOffline()
+            web.stopLoading()
+        }
+    }
     private var chooser: ValueCallback<Array<Uri>>? = null
     private var photo: Uri? = null
     private val waitingForLocation = mutableListOf<(Boolean) -> Unit>()
 
     protected val home get() = serverUrl + startPath
-    private val server by lazy { Uri.parse(serverUrl) }
+    private val server get() = Uri.parse(serverUrl)
 
     override fun onCreate(saved: Bundle?) {
         super.onCreate(saved)
         web = WebView(this)
         offline = offlineView()
         offline.visibility = View.GONE
+        loading = loadingView()
         setContentView(
             FrameLayout(this).apply {
                 addView(web, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+                addView(loading, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
                 addView(offline, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
             },
         )
@@ -91,6 +118,7 @@ abstract class ShellActivity : Activity() {
     }
 
     override fun onDestroy() {
+        ui.removeCallbacks(giveUp)
         web.destroy()
         super.onDestroy()
     }
@@ -115,12 +143,19 @@ abstract class ShellActivity : Activity() {
 
             override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
                 pageFailed = false
+                loadingMain = true
+                ui.removeCallbacks(giveUp)
+                ui.postDelayed(giveUp, LOAD_TIMEOUT_MS)
             }
 
             override fun onPageFinished(view: WebView, url: String?) {
-                retryButton.isEnabled = true
-                retryButton.text = "Try again"
-                if (!pageFailed) offline.visibility = View.GONE
+                loadingMain = false
+                ui.removeCallbacks(giveUp)
+                resetRetryButton()
+                if (!pageFailed) {
+                    offline.visibility = View.GONE
+                    loading.visibility = View.GONE
+                }
             }
 
             // Called for screen changes inside the page too (#/earnings and the like).
@@ -173,21 +208,84 @@ abstract class ShellActivity : Activity() {
 
     private fun showOffline() {
         pageFailed = true
+        loadingMain = false
+        ui.removeCallbacks(giveUp)
+        if (testBuild) {
+            offlineTitle.text = "Can't reach the test server"
+            offlineBody.text = "This test app opens Frostride on a PC on your Wi-Fi, at the address below. " +
+                "On that PC, run npm run phone. It shows the address to use here."
+            addressField?.setText(serverUrl)
+        }
+        loading.visibility = View.GONE
         offline.visibility = View.VISIBLE
+        resetRetryButton()
+    }
+
+    private fun resetRetryButton() {
         retryButton.isEnabled = true
-        retryButton.text = "Try again"
+        retryButton.text = if (testBuild) "Connect" else "Try again"
+    }
+
+    /** Try again; in a test build, first take the address typed in. */
+    private fun retry() {
+        addressField?.let { field ->
+            val url = ServerAddress.parse(field.text.toString())
+            if (url == null) {
+                field.error = "Type the address npm run phone shows, like 192.168.1.12:8787"
+                return
+            }
+            ServerAddress.save(this, url)
+        }
+        retryButton.isEnabled = false
+        retryButton.text = "Connecting…"
+        offline.visibility = View.GONE
+        loading.visibility = View.VISIBLE
+        val url = web.url
+        if (url != null && onServer(Uri.parse(url))) web.reload() else web.loadUrl(home)
+    }
+
+    /** What shows while the first page loads, instead of a blank white screen. */
+    private fun loadingView(): View {
+        val dp = resources.displayMetrics.density
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setBackgroundColor(Color.WHITE)
+            isClickable = true
+            addView(
+                TextView(context).apply {
+                    text = "Frostride"
+                    textSize = 24f
+                    setTypeface(typeface, Typeface.BOLD)
+                    setTextColor(0xFF0B1F33.toInt())
+                    gravity = Gravity.CENTER
+                },
+                LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT),
+            )
+            addView(ProgressBar(context).apply { isIndeterminate = true }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = (20 * dp).toInt() })
+            addView(
+                TextView(context).apply {
+                    text = "Connecting…"
+                    textSize = 15f
+                    setTextColor(0xFF536377.toInt())
+                    gravity = Gravity.CENTER
+                    setPadding(0, (12 * dp).toInt(), 0, 0)
+                },
+                LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT),
+            )
+        }
     }
 
     private fun offlineView(): View {
         val dp = resources.displayMetrics.density
-        val title = TextView(this).apply {
+        offlineTitle = TextView(this).apply {
             text = "No connection"
             textSize = 22f
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(0xFF0B1F33.toInt())
             gravity = Gravity.CENTER
         }
-        val body = TextView(this).apply {
+        offlineBody = TextView(this).apply {
             text = "Check that mobile data or Wi-Fi is on, then try again."
             textSize = 16f
             setTextColor(0xFF536377.toInt())
@@ -205,11 +303,20 @@ abstract class ShellActivity : Activity() {
                 cornerRadius = 12 * dp
             }
             setPadding((32 * dp).toInt(), 0, (32 * dp).toInt(), 0)
-            setOnClickListener {
-                isEnabled = false
-                text = "Trying…"
-                val url = web.url
-                if (url != null && onServer(Uri.parse(url))) web.reload() else web.loadUrl(home)
+            setOnClickListener { retry() }
+        }
+        if (testBuild) {
+            addressField = EditText(this).apply {
+                setText(serverUrl)
+                hint = "192.168.1.12:8787"
+                isSingleLine = true
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+                imeOptions = EditorInfo.IME_ACTION_GO
+                gravity = Gravity.CENTER
+                setOnEditorActionListener { _, action, _ ->
+                    if (action == EditorInfo.IME_ACTION_GO) retry()
+                    action == EditorInfo.IME_ACTION_GO
+                }
             }
         }
         return LinearLayout(this).apply {
@@ -219,8 +326,9 @@ abstract class ShellActivity : Activity() {
             isClickable = true
             val pad = (32 * dp).toInt()
             setPadding(pad, pad, pad, pad)
-            addView(title, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-            addView(body, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+            addView(offlineTitle, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+            addView(offlineBody, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+            addressField?.let { addView(it, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = (16 * dp).toInt() }) }
             addView(retryButton, LinearLayout.LayoutParams(WRAP_CONTENT, (48 * dp).toInt()))
         }
     }
@@ -370,6 +478,7 @@ abstract class ShellActivity : Activity() {
     private fun appVersion(): String = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: "?"
 
     companion object {
+        private const val LOAD_TIMEOUT_MS = 12_000L
         private const val REQ_PHOTO = 41
         private const val REQ_LOCATION = 42
 

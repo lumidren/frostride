@@ -54,7 +54,9 @@ const env = {
   PUBLIC_URL: url,
 };
 console.log(`Apps at ${url}/shipper/ and ${url}/driver/`);
-console.log(`Matching APKs: cd android && ./gradlew assembleRelease --offline -PfrostrideUrl=${url}`);
+console.log(`In the test APKs, use this address: ${address}:${port}`);
+console.log('(If an APK was built for another address, it shows a "Can\'t reach the test server" screen: type the address there once.)');
+console.log(`Or build APKs for it: cd android && ./gradlew assembleRelease --offline -PfrostrideUrl=${url}`);
 if (!emulator) console.log('Windows may ask whether Node may use private networks: allow it, or phones cannot connect.');
 
 const server = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', '--env-file-if-exists=.env', 'apps/server/src/main.js'], { cwd: root, env, stdio: 'inherit' });

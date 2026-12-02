@@ -19,7 +19,7 @@ class DriverActivity : ShellActivity() {
         private const val REQ_NOTIFY = 51
     }
 
-    override val serverUrl = BuildConfig.SERVER_URL
+    override val builtInServerUrl = BuildConfig.SERVER_URL
     override val startPath = "/driver/"
     override val debuggable = BuildConfig.DEBUG
 
@@ -102,7 +102,7 @@ class DriverActivity : ShellActivity() {
 
     private fun prepare() {
         DriverService.lastFix?.let(::sendFix)
-        DriverService.needed { state ->
+        DriverService.needed(this) { state ->
             when {
                 state == null -> Unit // Server not reachable; the page will ask again.
                 !state.needed -> DriverService.stop(this)

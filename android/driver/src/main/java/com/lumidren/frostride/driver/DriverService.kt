@@ -54,17 +54,18 @@ class DriverService : Service() {
         }
 
         /** Whether the driver needs the service now; null when the server cannot be reached. */
-        fun needed(then: (Api.State?) -> Unit) {
+        fun needed(c: Context, then: (Api.State?) -> Unit) {
             val main = Handler(Looper.getMainLooper())
+            val api = Api.forApp(c.applicationContext)
             thread(name = "frostride-state") {
-                val state = Api().state()
+                val state = api.state()
                 main.post { then(state) }
             }
         }
     }
 
     private val main = Handler(Looper.getMainLooper())
-    private val api = Api()
+    private val api by lazy { Api.forApp(this) }
     private var io: ScheduledExecutorService? = null
     private var stream: HttpURLConnection? = null
     private var onTrip = false

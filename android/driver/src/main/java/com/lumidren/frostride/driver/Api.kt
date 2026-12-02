@@ -1,8 +1,10 @@
 package com.lumidren.frostride.driver
 
+import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.webkit.CookieManager
+import com.lumidren.frostride.shell.ServerAddress
 import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -14,7 +16,12 @@ import java.util.concurrent.TimeUnit
  * The few server calls the service makes on its own, with the page's sign-in cookie. Call
  * from a background thread.
  */
-class Api(private val base: String = BuildConfig.SERVER_URL) {
+class Api(private val base: String) {
+    companion object {
+        /** The server the app uses now: a test build may have been given another address. */
+        fun forApp(c: Context) = Api(ServerAddress.current(c, BuildConfig.SERVER_URL))
+    }
+
     /** What the service should do: run while online or on a trip, stop when signed out. */
     data class State(val signedIn: Boolean, val online: Boolean, val onTrip: Boolean) {
         val needed get() = signedIn && (online || onTrip)
