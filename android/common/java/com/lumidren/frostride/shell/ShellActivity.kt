@@ -102,7 +102,33 @@ abstract class ShellActivity : Activity() {
         )
         setUp()
         PhotoProvider.clean(this)
+        // The screens need a WebView from 2023 or later. An older one loads the page and then
+        // cannot run it, which looks like a white page: say what to update instead.
+        val engine = WebView.getCurrentWebViewPackage()
+        val major = engine?.versionName?.substringBefore('.')?.toIntOrNull()
+        if (engine != null && major != null && major < MIN_WEBVIEW) {
+            showWebViewTooOld(engine.packageName, engine.versionName ?: "$major")
+            return
+        }
         web.loadUrl(home)
+    }
+
+    private fun showWebViewTooOld(pkg: String, version: String) {
+        loading.visibility = View.GONE
+        offlineTitle.text = "Update Android System WebView"
+        offlineBody.text = "Frostride shows its screens with a part of Android called Android System WebView. " +
+            "This phone has version $version, and Frostride needs $MIN_WEBVIEW or newer. Update it in Google Play, then open Frostride again."
+        addressField?.visibility = View.GONE
+        retryButton.text = "Open Google Play"
+        retryButton.setOnClickListener {
+            val store = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$pkg"))
+            try {
+                startActivity(store)
+            } catch (_: ActivityNotFoundException) {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=$pkg")))
+            }
+        }
+        offline.visibility = View.VISIBLE
     }
 
     override fun onResume() {
@@ -479,6 +505,8 @@ abstract class ShellActivity : Activity() {
 
     companion object {
         private const val LOAD_TIMEOUT_MS = 12_000L
+        // The UI library's oldest supported Chrome; the WebView shares Chrome's version numbers.
+        private const val MIN_WEBVIEW = 109
         private const val REQ_PHOTO = 41
         private const val REQ_LOCATION = 42
 
