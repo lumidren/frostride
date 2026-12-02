@@ -57,6 +57,8 @@ console.log(`Apps at ${url}/shipper/ and ${url}/driver/`);
 console.log(`In the test APKs, use this address: ${address}:${port}`);
 console.log('(If an APK was built for another address, it shows a "Can\'t reach the test server" screen: type the address there once.)');
 console.log(`Or build APKs for it: cd android && ./gradlew assembleRelease --offline -PfrostrideUrl=${url}`);
+console.log('Sign-in codes are printed below as "[sms to 01…] 123456 is your Frostride code".');
+console.log(`A new driver needs approving: open ${url}/admin/ on this PC (no team account yet? npm run admin:create -- --email you@example.com --name "You" --no-mfa).`);
 if (!emulator) console.log('Windows may ask whether Node may use private networks: allow it, or phones cannot connect.');
 
 const server = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', '--env-file-if-exists=.env', 'apps/server/src/main.js'], { cwd: root, env, stdio: 'inherit' });
