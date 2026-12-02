@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { BottomNavigation, BottomNavigationAction, Box, IconButton, Typography } from '@mui/material';
 import ArrowBackRounded from '@mui/icons-material/ArrowBackRounded';
 import { glass, glassBar } from './glass.js';
@@ -8,6 +8,44 @@ export const TAB_BAR_HEIGHT = 64;
 export const TOP_BAR_HEIGHT = 56;
 const SAFE_BOTTOM = 'env(safe-area-inset-bottom, 0px)';
 const SAFE_TOP = 'env(safe-area-inset-top, 0px)';
+
+// ------------------------------------------------------------ the phone keyboard
+
+// On a phone the keyboard pushes the bottom of the page up. The tab bar then sat on
+// top of the keyboard and covered whatever was just above it, such as a step's
+// Confirm button. While a text field has focus on a touch screen, the tab bar
+// steps aside and bottom sheets take its place.
+const keyboardListeners = new Set();
+let keyboardOpen = false;
+const isTextField = (el) =>
+  el instanceof HTMLElement && (el.isContentEditable || el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !['button', 'checkbox', 'radio', 'submit', 'file', 'range', 'color'].includes(el.type)));
+function setKeyboard(open) {
+  if (open === keyboardOpen) return;
+  keyboardOpen = open;
+  for (const l of keyboardListeners) l();
+}
+if (typeof document !== 'undefined' && typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches) {
+  document.addEventListener('focusin', (e) => setKeyboard(isTextField(e.target)));
+  document.addEventListener('focusout', () => setTimeout(() => setKeyboard(isTextField(document.activeElement)), 0));
+  // A tap on a button would first take the focus from the text field, the keyboard
+  // would close and the page would jump down under the finger, and the tap missed the
+  // button. Keeping the focus where it is until the click lands keeps everything still.
+  document.addEventListener(
+    'mousedown',
+    (e) => {
+      if (!keyboardOpen || !(e.target instanceof Element)) return;
+      const control = e.target.closest('button, [role="button"], a[href]');
+      if (control && !isTextField(control)) e.preventDefault();
+    },
+    true,
+  );
+}
+const subscribeKeyboard = (l) => (keyboardListeners.add(l), () => keyboardListeners.delete(l));
+
+/** True while the phone's keyboard is likely open: a text field has focus on a touch screen. */
+export function useKeyboardOpen() {
+  return useSyncExternalStore(subscribeKeyboard, () => keyboardOpen, () => false);
+}
 
 /** A surface that floats above other content. */
 export function Glass({ children, sx, radius: r = radius.card, component = 'div', ...rest }) {
@@ -58,12 +96,15 @@ export function MobileShell({ children, tabs }) {
 /** Bottom tabs. Three at most. */
 export function TabBar({ items, value, onChange }) {
   if (import.meta.env?.DEV && items.length > 3) console.warn('TabBar: use three tabs at most.');
+  const keyboard = useKeyboardOpen();
   return (
     <Box
       component="nav"
       aria-label="Main"
+      hidden={keyboard}
       sx={{
         ...glassBar,
+        display: keyboard ? 'none' : 'block',
         position: 'absolute',
         left: 0,
         right: 0,
@@ -138,8 +179,12 @@ export function Page({ title, onBack, action, children, sx }) {
  * Glass sheet over a full-screen map. Tap the handle to fold it down so the
  * map shows; `peek` is what stays visible when folded.
  */
-export function BottomSheet({ children, peek, bottom = 0, maxHeight = '72dvh', foldable = true, onHeight, label, sx }) {
+export function BottomSheet({ children, peek, bottom: aboveTabs = 0, maxHeight = '72dvh', foldable = true, onHeight, label, sx }) {
   const [folded, setFolded] = useState(false);
+  // With the keyboard open the tab bar is gone: use its space, and all the height there is.
+  const keyboard = useKeyboardOpen();
+  const bottom = keyboard ? 0 : aboveTabs;
+  if (keyboard) maxHeight = 'calc(100dvh - 16px)';
   const canFold = foldable && peek != null;
   const ref = useRef(null);
   const heightCb = useRef(onHeight);

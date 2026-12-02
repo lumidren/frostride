@@ -25,8 +25,10 @@ function ReadingField({ value, onChange, negativeFirst }) {
       label="Temperature on the cooling unit"
       value={digits}
       onChange={(e) => emit(negative, e.target.value.replace(/[^\d.]/g, '').slice(0, 5))}
+      // The keyboard's Done key closes the keyboard, so the Confirm button is in view.
+      onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.querySelector('input')?.blur()}
       slotProps={{
-        htmlInput: { inputMode: 'decimal', 'aria-label': 'Temperature in degrees Celsius' },
+        htmlInput: { inputMode: 'decimal', enterKeyHint: 'done', 'aria-label': 'Temperature in degrees Celsius' },
         input: {
           startAdornment: (
             <InputAdornment position="start">
