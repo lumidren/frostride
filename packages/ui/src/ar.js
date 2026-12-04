@@ -1,0 +1,36 @@
+// Arabic for the shared components (see packages/data/src/ar.js for the words used).
+
+import { addStrings } from '@frostride/data/i18n';
+
+addStrings('ar', {
+  Map: 'الخريطة',
+  Truck: 'العربية',
+  Main: 'القائمة الرئيسية',
+  Back: 'رجوع',
+  'Show details': 'اعرض التفاصيل',
+  'Hide details': 'اخفي التفاصيل',
+  'Trip progress': 'مراحل النقلة',
+  'Cargo temperature': 'حرارة الشحنة',
+  '{label} out of range': '{label} برّه الحدود',
+  'Allowed {range}': 'المسموح {range}',
+  'Fewer {unit}': 'قلّل {unit}',
+  'More {unit}': 'زوّد {unit}',
+  Search: 'بحث',
+  'This file is not a photo.': 'الملف ده مش صورة.',
+  'Take photo': 'صوّر',
+  Retake: 'صوّر تاني',
+  'Go back': 'رجوع',
+  'Something went wrong': 'حصلت مشكلة',
+  'Reload the page to carry on. Your bookings are safe.': 'حمّل الصفحة تاني وكمّل. حجوزاتك محفوظة.',
+  Reload: 'حمّل تاني',
+  'Sign in': 'تسجيل الدخول',
+  'Enter the code': 'اكتب الكود',
+  'We will text a code to your mobile number. New here? The same code creates your account.': 'هنبعت لك كود في رسالة على موبايلك. أول مرة؟ نفس الكود بيعمل لك حساب.',
+  'We sent a 6-digit code to {phone}. It can take a minute.': 'بعتنا كود من 6 أرقام على {phone}. ممكن ياخد دقيقة.',
+  'Mobile number': 'رقم الموبايل',
+  Code: 'الكود',
+  'Please wait…': 'لحظة…',
+  'Send code': 'ابعت الكود',
+  Continue: 'كمّل',
+  'Change the number or send the code again': 'غيّر الرقم أو ابعت الكود تاني',
+});

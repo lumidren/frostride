@@ -1,12 +1,16 @@
 import { useState } from 'react';
 import { Alert, Box, Button, TextField, Typography } from '@mui/material';
+import { t } from '@frostride/data/i18n';
 import { Logo } from './bits.jsx';
 
 /**
  * Two-step sign in: phone number, then the code sent by SMS.
  * `requestCode(phone)` and `verify(phone, code)` are async and throw on error.
  */
-export function PhoneSignIn({ appName, requestCode, verify, hint, formatPhone = (p) => p }) {
+/**
+ * `langSwitch` is shown next to the logo: the LanguageSwitch, so the first screen can be read in either language.
+ */
+export function PhoneSignIn({ appName, requestCode, verify, hint, formatPhone = (p) => p, langSwitch = null }) {
   const [step, setStep] = useState('phone');
   const [phone, setPhone] = useState('');
   const [code, setCode] = useState('');
@@ -34,41 +38,44 @@ export function PhoneSignIn({ appName, requestCode, verify, hint, formatPhone = 
 
   return (
     <Box component="form" onSubmit={submit} noValidate sx={{ px: 3, pt: 'calc(env(safe-area-inset-top, 0px) + 48px)', pb: 4, display: 'flex', flexDirection: 'column', gap: 2.5, minHeight: '100%' }}>
-      <Logo size={36} sub={appName} />
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
+        <Logo size={36} sub={appName} />
+        {langSwitch}
+      </Box>
       <Box sx={{ mt: 3 }}>
         <Typography variant="h1" sx={{ mb: 1 }}>
-          {step === 'phone' ? 'Sign in' : 'Enter the code'}
+          {step === 'phone' ? t('Sign in') : t('Enter the code')}
         </Typography>
         <Typography variant="body1" sx={{ color: 'text.secondary' }}>
-          {step === 'phone' ? 'We will text a code to your mobile number. New here? The same code creates your account.' : `We sent a 6-digit code to ${formatPhone(phone)}. It can take a minute.`}
+          {step === 'phone' ? t('We will text a code to your mobile number. New here? The same code creates your account.') : t('We sent a 6-digit code to {phone}. It can take a minute.', { phone: formatPhone(phone) })}
         </Typography>
       </Box>
 
       {step === 'phone' ? (
         <TextField
           key="phone"
-          label="Mobile number"
+          label={t('Mobile number')}
           value={phone}
           onChange={(e) => setPhone(e.target.value)}
           placeholder="010 1234 5678"
           autoFocus
-          slotProps={{ htmlInput: { inputMode: 'tel', autoComplete: 'tel', maxLength: 16 } }}
+          slotProps={{ htmlInput: { inputMode: 'tel', autoComplete: 'tel', maxLength: 16, dir: 'ltr' } }}
         />
       ) : (
         <TextField
           key="code"
-          label="Code"
+          label={t('Code')}
           value={code}
           onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
           autoFocus
-          slotProps={{ htmlInput: { inputMode: 'numeric', autoComplete: 'one-time-code', maxLength: 6, style: { letterSpacing: '0.3em', fontSize: '1.25rem', fontWeight: 600 } } }}
+          slotProps={{ htmlInput: { inputMode: 'numeric', autoComplete: 'one-time-code', maxLength: 6, dir: 'ltr', style: { letterSpacing: '0.3em', fontSize: '1.25rem', fontWeight: 600 } } }}
         />
       )}
 
       {error && <Alert severity="error">{error}</Alert>}
 
       <Button type="submit" variant="contained" size="large" disabled={busy || (step === 'phone' ? phone.trim().length < 6 : code.length !== 6)}>
-        {busy ? 'Please wait…' : step === 'phone' ? 'Send code' : 'Continue'}
+        {busy ? t('Please wait…') : step === 'phone' ? t('Send code') : t('Continue')}
       </Button>
 
       {step === 'code' && (
@@ -80,7 +87,7 @@ export function PhoneSignIn({ appName, requestCode, verify, hint, formatPhone = 
             setError('');
           }}
         >
-          Change the number or send the code again
+          {t('Change the number or send the code again')}
         </Button>
       )}
 

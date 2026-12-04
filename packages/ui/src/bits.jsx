@@ -1,4 +1,5 @@
 import { Box, Chip, IconButton, InputAdornment, TextField, Typography } from '@mui/material';
+import { t } from '@frostride/data/i18n';
 import AddRounded from '@mui/icons-material/AddRounded';
 import RemoveRounded from '@mui/icons-material/RemoveRounded';
 import SearchRounded from '@mui/icons-material/SearchRounded';
@@ -20,13 +21,14 @@ export function LogoMark({ size = 32, tile = colors.primary }) {
 }
 
 export function Logo({ size = 28, label = 'Frostride', sub }) {
+  // The brand stays in Latin letters, as on the trucks; the app's name after it follows the page.
   return (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
       <LogoMark size={size} />
       <Typography component="span" sx={{ fontWeight: 700, fontSize: size * 0.68, letterSpacing: '-0.02em', color: 'text.primary' }}>
         {label}
         {sub && (
-          <Box component="span" sx={{ color: 'primary.main', fontWeight: 600, ml: 0.75 }}>
+          <Box component="span" sx={{ color: 'primary.main', fontWeight: 600, ml: 0.75, letterSpacing: 0 }}>
             {sub}
           </Box>
         )}
@@ -53,7 +55,7 @@ export function LiveDot({ size = 8 }) {
 export function StatusSteps({ steps, current, dense = false }) {
   const index = steps.findIndex((s) => s.key === current);
   return (
-    <Box component="ol" aria-label="Trip progress" sx={{ listStyle: 'none', m: 0, p: 0, display: 'grid', gridTemplateColumns: `repeat(${steps.length}, 1fr)`, gap: 0.5 }}>
+    <Box component="ol" aria-label={t('Trip progress')} sx={{ listStyle: 'none', m: 0, p: 0, display: 'grid', gridTemplateColumns: `repeat(${steps.length}, 1fr)`, gap: 0.5 }}>
       {steps.map((s, i) => {
         const done = i <= index;
         const now = i === index;
@@ -75,7 +77,7 @@ export function StatusSteps({ steps, current, dense = false }) {
 }
 
 /** Current cargo temperature with its allowed range. Turns red when out of range. */
-export function TempReading({ value, rangeLabel, ok = true, label = 'Cargo temperature', size = 'medium' }) {
+export function TempReading({ value, rangeLabel, ok = true, label = t('Cargo temperature'), size = 'medium' }) {
   const big = size === 'large';
   return (
     <Box
@@ -94,10 +96,10 @@ export function TempReading({ value, rangeLabel, ok = true, label = 'Cargo tempe
     >
       <Box sx={{ minWidth: 0 }}>
         <Typography variant="caption" sx={{ display: 'block', color: ok ? 'text.secondary' : colors.danger, fontWeight: ok ? 500 : 650 }}>
-          {ok ? label : `${label} out of range`}
+          {ok ? label : t('{label} out of range', { label })}
         </Typography>
         <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-          Allowed {rangeLabel}
+          {t('Allowed {range}', { range: rangeLabel })}
         </Typography>
       </Box>
       <Typography sx={{ fontSize: big ? '1.75rem' : '1.375rem', fontWeight: 700, letterSpacing: '-0.02em', color: ok ? colors.primaryDark : colors.danger, fontVariantNumeric: 'tabular-nums' }}>
@@ -115,13 +117,13 @@ export function CountStepper({ value, onChange, min = 1, max = 99, label, unit }
         {label}
       </Typography>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, border: `1px solid ${colors.line}`, borderRadius: '12px', bgcolor: 'background.paper' }}>
-        <IconButton aria-label={`Fewer ${unit}`} onClick={() => onChange(Math.max(min, value - 1))} disabled={value <= min} size="small" sx={{ width: 40, height: 40 }}>
+        <IconButton aria-label={t('Fewer {unit}', { unit })} onClick={() => onChange(Math.max(min, value - 1))} disabled={value <= min} size="small" sx={{ width: 40, height: 40 }}>
           <RemoveRounded fontSize="small" />
         </IconButton>
         <Typography aria-live="polite" sx={{ minWidth: 28, textAlign: 'center', fontWeight: 650, fontVariantNumeric: 'tabular-nums' }}>
           {value}
         </Typography>
-        <IconButton aria-label={`More ${unit}`} onClick={() => onChange(Math.min(max, value + 1))} disabled={value >= max} size="small" sx={{ width: 40, height: 40 }}>
+        <IconButton aria-label={t('More {unit}', { unit })} onClick={() => onChange(Math.min(max, value + 1))} disabled={value >= max} size="small" sx={{ width: 40, height: 40 }}>
           <AddRounded fontSize="small" />
         </IconButton>
       </Box>
@@ -175,14 +177,14 @@ export function StatusChip({ label, tone = 'neutral', sx }) {
   return <Chip size="small" label={label} sx={{ ...TONES[tone], fontWeight: 600, ...sx }} />;
 }
 
-/** Label on the left, value on the right. */
+/** Label at the start of the line, value at the end. */
 export function InfoRow({ label, value, strong = false, sx }) {
   return (
     <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 2, py: 0.75, ...sx }}>
       <Typography variant="body2" sx={{ color: 'text.secondary', flexShrink: 0 }}>
         {label}
       </Typography>
-      <Typography variant="body2" sx={{ fontWeight: strong ? 700 : 500, textAlign: 'right', minWidth: 0, overflowWrap: 'anywhere' }}>
+      <Typography variant="body2" sx={{ fontWeight: strong ? 700 : 500, textAlign: 'end', minWidth: 0, overflowWrap: 'anywhere' }}>
         {value}
       </Typography>
     </Box>
@@ -212,7 +214,7 @@ export function EmptyState({ title, children }) {
   );
 }
 
-export function SearchField({ value, onChange, placeholder = 'Search', sx }) {
+export function SearchField({ value, onChange, placeholder = t('Search'), sx }) {
   return (
     <TextField
       value={value}

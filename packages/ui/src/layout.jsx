@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { t } from '@frostride/data/i18n';
 import { BottomNavigation, BottomNavigationAction, Box, IconButton, Typography } from '@mui/material';
 import ArrowBackRounded from '@mui/icons-material/ArrowBackRounded';
 import { glass, glassBar } from './glass.js';
@@ -100,7 +101,7 @@ export function TabBar({ items, value, onChange }) {
   return (
     <Box
       component="nav"
-      aria-label="Main"
+      aria-label={t('Main')}
       hidden={keyboard}
       sx={{
         ...glassBar,
@@ -152,8 +153,8 @@ export function TopBar({ title, onBack, action, sx }) {
     >
       <Box sx={{ height: TOP_BAR_HEIGHT, display: 'flex', alignItems: 'center', gap: 0.5, px: onBack ? 0.5 : 2 }}>
         {onBack && (
-          <IconButton aria-label="Back" onClick={onBack} sx={{ color: 'text.primary' }}>
-            <ArrowBackRounded />
+          <IconButton aria-label={t('Back')} onClick={onBack} sx={{ color: 'text.primary' }}>
+            <ArrowBackRounded className="fr-flip" />
           </IconButton>
         )}
         <Typography component="h1" variant="h3" noWrap sx={{ flex: 1, minWidth: 0 }}>
@@ -222,7 +223,7 @@ export function BottomSheet({ children, peek, bottom: aboveTabs = 0, maxHeight =
           component="button"
           type="button"
           onClick={() => setFolded((f) => !f)}
-          aria-label={folded ? 'Show details' : 'Hide details'}
+          aria-label={folded ? t('Show details') : t('Hide details')}
           aria-expanded={!folded}
           sx={{ all: 'unset', cursor: 'pointer', display: 'flex', justifyContent: 'center', py: 1.25, '&:focus-visible': { outline: `2px solid ${colors.primary}`, borderRadius: 2 } }}
         >

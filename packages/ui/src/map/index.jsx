@@ -1,4 +1,5 @@
 import 'leaflet/dist/leaflet.css';
+import { t } from '@frostride/data/i18n';
 import './map.css';
 import { useEffect, useMemo } from 'react';
 import L from 'leaflet';
@@ -13,12 +14,12 @@ const ATTRIBUTION = import.meta.env?.VITE_TILE_ATTRIBUTION || '&copy; <a href="h
 const CAIRO = [30.05, 31.3];
 
 /** Full-bleed OpenStreetMap map. Children are layers (routes, markers). */
-export function MapView({ center = CAIRO, zoom = 10, children, zoomControl = false, interactive = true, sx, label = 'Map' }) {
+export function MapView({ center = CAIRO, zoom = 10, children, zoomControl = false, interactive = true, sx, label = t('Map') }) {
   const still = interactive
     ? {}
     : { dragging: false, scrollWheelZoom: false, doubleClickZoom: false, touchZoom: false, boxZoom: false, keyboard: false };
   return (
-    <Box className="fr-map" role="region" aria-label={label} sx={{ position: 'absolute', inset: 0, zIndex: 0, ...sx }}>
+    <Box className="fr-map" dir="ltr" role="region" aria-label={label} sx={{ position: 'absolute', inset: 0, zIndex: 0, ...sx }}>
       <MapContainer
         center={center}
         zoom={zoom}
@@ -155,7 +156,7 @@ export function TripLayers({ trip, padding, fit = true, showTruck = true }) {
       <PlaceMarker position={route.points[0]} kind="pickup" title={`Pickup: ${trip.pickup.name}`} />
       <PlaceMarker position={route.points.at(-1)} kind="dropoff" title={`Drop-off: ${trip.dropoff.name}`} />
       {showTruck && live && position && (
-        <TruckMarker position={[position.lat, position.lng]} bearing={position.bearing} title={trip.driver ? `${trip.driver.name}, ${trip.driver.plate}` : 'Truck'} />
+        <TruckMarker position={[position.lat, position.lng]} bearing={position.bearing} title={trip.driver ? `${trip.driver.name}, ${trip.driver.plate}` : t('Truck')} />
       )}
       {fit && <FitBounds points={fitPoints} fitKey={`${trip.id}|${status}|${Math.round((padding?.bottom ?? 0) / 60)}`} padding={padding} maxZoom={14} />}
     </>
@@ -163,7 +164,7 @@ export function TripLayers({ trip, padding, fit = true, showTruck = true }) {
 }
 
 /** The truck seen from above, turned to face where it is going. */
-export function TruckMarker({ position, bearing = 0, title = 'Truck', onClick }) {
+export function TruckMarker({ position, bearing = 0, title = t('Truck'), onClick }) {
   const icon = useMemo(
     () => L.divIcon({ className: 'fr-marker fr-truck', iconSize: [44, 44], iconAnchor: [22, 22], html: truckHtml(bearing) }),
     // Round so tiny heading changes do not rebuild the icon every second.

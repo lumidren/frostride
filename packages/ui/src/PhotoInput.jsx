@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { t } from '@frostride/data/i18n';
 import { Box, Button, Typography } from '@mui/material';
 import PhotoCameraOutlined from '@mui/icons-material/PhotoCameraOutlined';
 import { colors } from './tokens.js';
@@ -10,7 +11,7 @@ export async function shrinkPhoto(file, maxSide = 640, quality = 0.72) {
     const img = await new Promise((resolve, reject) => {
       const el = new Image();
       el.onload = () => resolve(el);
-      el.onerror = () => reject(new Error('This file is not a photo.'));
+      el.onerror = () => reject(new Error(t('This file is not a photo.')));
       el.src = url;
     });
     const scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
@@ -25,7 +26,7 @@ export async function shrinkPhoto(file, maxSide = 640, quality = 0.72) {
 }
 
 /** Opens the camera on phones (file picker elsewhere) and shows the photo taken. */
-export function PhotoInput({ value, onChange, label = 'Take photo', name }) {
+export function PhotoInput({ value, onChange, label = t('Take photo'), name }) {
   const ref = useRef(null);
   const [error, setError] = useState('');
 
@@ -53,7 +54,7 @@ export function PhotoInput({ value, onChange, label = 'Take photo', name }) {
             onClick={() => ref.current?.click()}
             sx={{ position: 'absolute', right: 8, bottom: 8, bgcolor: 'rgba(255,255,255,0.9)', color: 'text.primary', '&:hover': { bgcolor: '#fff' } }}
           >
-            Retake
+            {t('Retake')}
           </Button>
         </Box>
       ) : (

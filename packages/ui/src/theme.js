@@ -2,7 +2,15 @@ import { createTheme } from '@mui/material/styles';
 import { colors, fontFamily, radius } from './tokens.js';
 import { glass } from './glass.js';
 
-export const theme = createTheme({
+// Arabic letters join up, so they get no letter spacing, and a little more line height for
+// their taller shapes.
+const tight = (spacing, lineHeight, ar) => (ar ? { letterSpacing: 0, lineHeight: lineHeight + 0.2 } : { letterSpacing: spacing, lineHeight });
+
+/** The theme for a language: 'ar' lays out from the right (with the RTL style cache in provider.jsx). */
+export function makeTheme(lang = 'en') {
+  const ar = lang === 'ar';
+  return createTheme({
+  direction: ar ? 'rtl' : 'ltr',
   palette: {
     mode: 'light',
     primary: { main: colors.primary, dark: colors.primaryDark, light: colors.accent, contrastText: '#FFFFFF' },
@@ -17,10 +25,10 @@ export const theme = createTheme({
   shape: { borderRadius: radius.control },
   typography: {
     fontFamily,
-    h1: { fontSize: '2rem', fontWeight: 700, letterSpacing: '-0.02em', lineHeight: 1.15 },
-    h2: { fontSize: '1.5rem', fontWeight: 700, letterSpacing: '-0.015em', lineHeight: 1.2 },
-    h3: { fontSize: '1.25rem', fontWeight: 650, letterSpacing: '-0.01em', lineHeight: 1.25 },
-    h4: { fontSize: '1.0625rem', fontWeight: 650, lineHeight: 1.3 },
+    h1: { fontSize: '2rem', fontWeight: 700, ...tight('-0.02em', 1.15, ar) },
+    h2: { fontSize: '1.5rem', fontWeight: 700, ...tight('-0.015em', 1.2, ar) },
+    h3: { fontSize: '1.25rem', fontWeight: 650, ...tight('-0.01em', 1.25, ar) },
+    h4: { fontSize: '1.0625rem', fontWeight: 650, lineHeight: ar ? 1.45 : 1.3 },
     body1: { fontSize: '1rem', lineHeight: 1.5 },
     body2: { fontSize: '0.9375rem', lineHeight: 1.45 },
     caption: { fontSize: '0.8125rem', lineHeight: 1.4 },
@@ -37,6 +45,8 @@ export const theme = createTheme({
         '@supports (height: 100dvh)': { ':root': { '--fr-vh': '100dvh' } },
         body: { backgroundColor: colors.background, WebkitFontSmoothing: 'antialiased', MozOsxFontSmoothing: 'grayscale' },
         '::selection': { backgroundColor: colors.ice },
+        // Arrows and chevrons point the way the page reads: add className="fr-flip".
+        '[dir="rtl"] .fr-flip': { transform: 'scaleX(-1)' },
       },
     },
     MuiButtonBase: { defaultProps: { disableRipple: false } },
@@ -113,3 +123,7 @@ export const theme = createTheme({
     },
   },
 });
+}
+
+/** The English theme (the admin panel and older imports). */
+export const theme = makeTheme('en');

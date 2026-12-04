@@ -1,7 +1,8 @@
 import { Box, Button, Dialog, Typography } from '@mui/material';
+import { t } from '@frostride/data/i18n';
 
 /** Asks before something that cannot be undone. */
-export function ConfirmDialog({ open, title, children, confirmLabel, cancelLabel = 'Go back', onConfirm, onClose, busy = false }) {
+export function ConfirmDialog({ open, title, children, confirmLabel, cancelLabel = t('Go back'), onConfirm, onClose, busy = false }) {
   return (
     <Dialog open={open} onClose={busy ? undefined : onClose} aria-labelledby="confirm-title" maxWidth="xs" fullWidth slotProps={{ paper: { sx: { m: 2 } } }}>
       <Box sx={{ p: 3 }}>

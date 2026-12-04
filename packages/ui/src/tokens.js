@@ -25,5 +25,6 @@ export const radius = {
   pill: 999,
 };
 
+// Inter has no Arabic letters: the browser takes those from IBM Plex Sans Arabic (fonts/arabic.css).
 export const fontFamily =
-  '"Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+  '"Inter Variable", Inter, "IBM Plex Sans Arabic", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';

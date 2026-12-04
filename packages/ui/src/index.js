@@ -1,7 +1,10 @@
+import './ar.js';
 export { colors, radius, fontFamily } from './tokens.js';
 export { glass, glassBar } from './glass.js';
-export { theme } from './theme.js';
-export { FrostrideProvider } from './provider.jsx';
+export { theme, makeTheme } from './theme.js';
+export { FrostrideProvider, createRtlCache } from './provider.jsx';
+export { LanguageSwitch } from './LanguageSwitch.jsx';
+export { rtlPlugin } from './rtl.js';
 export { Glass, MobileShell, TabBar, TopBar, Page, BottomSheet, TAB_BAR_HEIGHT, TOP_BAR_HEIGHT, useKeyboardOpen } from './layout.jsx';
 export {
   Logo,
