@@ -11,7 +11,8 @@
     "./pricing": "./src/pricing.js",
     "./places": "./src/places.js",
     "./geo": "./src/geo.js",
-    "./status": "./src/status.js"
+    "./status": "./src/status.js",
+    "./i18n": "./src/i18n.js"
   },
   "scripts": {
     "test": "node --test test/*.test.js"

@@ -1,6 +1,10 @@
 // HTTP client for the Frostride server. Each app calls api.setApp() once with
 // its role ('shipper', 'driver' or 'admin'); requests then go to /api/<role>/.
 // Sessions live in HttpOnly cookies set by the server, never in JavaScript.
+// Each request says the app's language (Accept-Language: ar or en), so the server answers
+// errors in it and sends the person's texts in it.
+
+import { getLang, t } from './i18n.js';
 
 export class ApiError extends Error {
   constructor(code, message, status = 0, fields = null) {
@@ -31,11 +35,11 @@ async function send(method, url, body, extraHeaders = {}) {
     res = await fetch(url, {
       method,
       credentials: 'same-origin',
-      headers: { ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...extraHeaders },
+      headers: { 'Accept-Language': getLang(), ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...extraHeaders },
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
   } catch {
-    throw new ApiError('offline', 'No connection. Check your internet and try again.');
+    throw new ApiError('offline', t('No connection. Check your internet and try again.'));
   }
   let data = null;
   try {
@@ -46,7 +50,7 @@ async function send(method, url, body, extraHeaders = {}) {
   if (!res.ok) {
     const err = new ApiError(
       data?.error?.code ?? `http_${res.status}`,
-      data?.error?.message ?? 'Something went wrong. Try again.',
+      data?.error?.message ?? t('Something went wrong. Try again.'),
       res.status,
       data?.error?.fields ?? null,
     );

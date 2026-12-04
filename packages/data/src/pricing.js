@@ -1,5 +1,7 @@
 // Temperature presets, cargo types and fares.
 
+import { ltr, t } from './i18n.js';
+
 export const TEMPS = {
   frozen: { id: 'frozen', label: 'Frozen', range: '−18°C', min: -22, max: -15, target: -18 },
   chilled: { id: 'chilled', label: 'Chilled', range: '2–8°C', min: 2, max: 8, target: 4.6 },
@@ -31,8 +33,21 @@ export const DEFAULT_PRICING = {
 
 const round10 = (n) => Math.round(n / 10) * 10;
 
+/** The cargo type's name in the current language. */
 export function cargoLabel(id) {
-  return CARGO_TYPES.find((c) => c.id === id)?.label ?? 'Other';
+  return t(CARGO_TYPES.find((c) => c.id === id)?.label ?? 'Other');
+}
+
+/** A temperature preset's name in the current language: Frozen, Chilled, Cool. Takes the id or the preset. */
+export function tempLabel(idOrPreset) {
+  const T = typeof idOrPreset === 'string' ? TEMPS[idOrPreset] : idOrPreset;
+  return T ? t(T.label) : '';
+}
+
+/** A temperature preset's range as shown in text (−18°C, 2–8°C), kept in one piece inside Arabic. */
+export function tempRange(idOrPreset) {
+  const T = typeof idOrPreset === 'string' ? TEMPS[idOrPreset] : idOrPreset;
+  return T ? ltr(T.range) : '';
 }
 
 /**

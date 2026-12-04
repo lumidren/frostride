@@ -1,5 +1,7 @@
 // Trip steps and their names, shared by the server and the apps.
 
+import { t } from './i18n.js';
+
 export const STEPS = [
   { key: 'accepted', label: 'Accepted' },
   { key: 'at_pickup', label: 'At pickup' },
@@ -30,4 +32,14 @@ export function tripTime(t) {
 
 export function isLive(status) {
   return LIVE_STATUSES.includes(status);
+}
+
+/** A trip status's name in the current language. */
+export function statusLabel(status) {
+  return t(STATUS_LABELS[status] ?? status);
+}
+
+/** The four trip steps with their names in the current language, for StatusSteps. */
+export function stepsLabelled() {
+  return STEPS.map((s) => ({ ...s, label: t(s.label) }));
 }
