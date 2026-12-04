@@ -1,0 +1,11 @@
+/* The brand site's type: Readex Pro (SIL Open Font License, Readex-Pro-LICENSE.txt) for Latin
+   letters and digits, one variable file for every weight. Arabic letters come from IBM Plex Sans
+   Arabic (packages/ui/src/fonts), which the browser downloads only for a page with Arabic. */
+@font-face {
+  font-family: 'Readex Pro';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 160 700;
+  src: url(./readex-pro-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2212, U+2215, U+FEFF;
+}

@@ -23,7 +23,6 @@ addStrings('ar', {
   'Frostride home': 'فروست رايد، أول الصفحة',
   Sections: 'أقسام الصفحة',
   'How it works': 'بتشتغل إزاي',
-  'Shippers and drivers': 'أصحاب البضاعة والسواقين',
   Questions: 'أسئلة',
   Contact: 'كلمنا',
   'Book a truck': 'احجز عربية',
@@ -33,13 +32,8 @@ addStrings('ar', {
   'Refrigerated trucks, on demand.': 'عربيات ثلاجة وقت ما تحتاجها.',
   'For businesses moving chilled and frozen cargo in Egypt. See the price first, follow the truck, and get the temperature on the receipt.':
     'لشركات الأغذية والأدوية اللي بتنقل بضاعة مبردة أو مجمدة في مصر. اعرف السعر قبل ما تحجز، تابع العربية على الخريطة، ودرجة الحرارة مكتوبة في الإيصال.',
-  'Own a reefer truck? Get loads near you and see the pay before you accept.': 'عندك عربية ثلاجة؟ نقلات قريبة منك، وتعرف هتاخد كام قبل ما توافق.',
   'Map of a trip from Obour Market to Alexandria Port': 'خريطة نقلة من سوق العبور لميناء الإسكندرية',
-  'On the road': 'في الطريق',
-  'Arrives 16:40': `توصل الساعة ${L('16:40')}`,
   'Obour Market to Alexandria Port': 'من سوق العبور لميناء الإسكندرية',
-  'Cargo, allowed 2 to 8°C': `الشحنة، المسموح ${L('2°C')} إلى ${L('8°C')}`,
-  '4.6°C': L('4.6°C'),
 
   // ---------------------------------------------------------------- how it works
   'Post your load': 'اكتب تفاصيل الشحنة',
@@ -52,21 +46,15 @@ addStrings('ar', {
     'العربية على الخريطة لحد التسليم. الحرارة بتتسجل عند التحميل والتسليم، ولحظة بلحظة من العربيات اللي فيها حساس. وكله في الإيصال.',
 
   // ---------------------------------------------------------------- for shippers and drivers
-  'For shippers and for drivers': 'لأصحاب البضاعة وللسواقين',
   'For shippers': 'لأصحاب البضاعة',
   'For drivers': 'للسواقين',
   'Frozen (−18°C), chilled (2 to 8°C) or cool (12 to 18°C), from one pallet to 24.': `مجمّد (${L('−18°C')})، مبرّد (${L('2°C')} إلى ${L('8°C')}) أو بارد (${L('12°C')} إلى ${L('18°C')})، من بالتة واحدة لحد 24 بالتة.`,
   'The price in EGP before you book. You pay that price.': 'السعر بالجنيه قبل ما تحجز، وده اللي بتدفعه.',
-  'A temperature record and a receipt with photos for every delivery.': 'سجل للحرارة وإيصال بالصور لكل نقلة.',
   'Pay the driver in cash, or by invoice once your company is set up.': 'ادفع للسواق كاش، أو بفاتورة بعد ما نفعّل حساب شركتك.',
-  'Loads near you, with your pay shown before you accept.': 'نقلات قريبة منك، وهتاخد كام مكتوب قبل ما توافق.',
-  'Go online when it suits you. Each load gives you 20 seconds to accept or pass.': 'ابدأ الشغل وقت ما يناسبك. كل طلب قدامك 20 ثانية تقبله أو تعدّيه.',
-  'The Android app rings for a new load, even with the screen off.': 'تطبيق أندرويد بيرن لما ييجي طلب جديد، حتى لو الشاشة مقفولة.',
   'Your week runs Saturday to Friday. On cash trips you keep the cash and settle Frostride’s share.':
     'الأسبوع من السبت للجمعة. في النقلات الكاش الفلوس معاك وبتسدد نسبة فروست رايد.',
 
   // ---------------------------------------------------------------- cities
-  Cities: 'المدن',
   'Book between any two places in Egypt you can reach by road. Common pickups and drop-offs:': 'احجز بين أي مكانين في مصر توصلهم العربية بالطريق. أشهر أماكن التحميل والتسليم:',
   Cairo: 'القاهرة',
   'Obour, Nasr City, 6th of October, 10th of Ramadan': 'العبور، مدينة نصر، 6 أكتوبر، العاشر من رمضان',
@@ -110,8 +98,6 @@ addStrings('ar', {
 
   // ---------------------------------------------------------------- contact and footer
   'Questions about a load, a truck or a partnership.': 'عندك سؤال عن شحنة أو عربية أو شراكة؟',
-  'Book or sign up as a driver in the apps.': 'احجز أو سجّل كسواق من التطبيقات.',
-  'Get the app': 'نزّل التطبيق',
   "Shippers: open the app in your phone's browser and add it to your home screen.": 'لأصحاب البضاعة: افتح التطبيق من متصفح الموبايل وضيفه على الشاشة الرئيسية.',
   'Drivers: use the Android app, so new loads ring even when the screen is off and the shipper can follow your truck.':
     'للسواقين: استخدم تطبيق أندرويد، عشان الطلبات الجديدة ترن حتى لو الشاشة مقفولة، وصاحب البضاعة يقدر يتابع عربيتك.',
@@ -120,4 +106,89 @@ addStrings('ar', {
   'Driver app for Android': 'تطبيق السواق لأندرويد',
   '© {year} {name}. Refrigerated trucks on demand in Egypt.': '© {year} {name}. عربيات ثلاجة للايجار في مصر، وقت ما تحتاجها.',
   'Commercial register {number}': 'سجل تجاري {number}',
+
+  // ---------------------------------------------------------------- the 2026-12 page: sections and launch status
+  Shippers: 'أصحاب البضاعة',
+  Drivers: 'السواقين',
+  Temperature: 'الحرارة',
+  Launch: 'الإطلاق',
+  'Opening soon': 'بنفتح قريب',
+  'Launching soon in Egypt': 'بنبدأ قريب في مصر',
+  'Refrigerated trucks in Egypt': 'عربيات ثلاجة في مصر',
+  'See how it works': 'شوف بتشتغل إزاي',
+  'Own a reefer truck?': 'عندك عربية ثلاجة؟',
+  'The apps are built and tested. We open to shippers and drivers soon, starting with one route: Greater Cairo to Alexandria.':
+    'التطبيقات جاهزة ومتجرّبة. هنفتح لأصحاب البضاعة والسواقين قريب، ونبدأ بطريق واحد: من القاهرة الكبرى للإسكندرية.',
+  'Cargo at 4.6°C, allowed 2 to 8°C': `الشحنة ${L('4.6°C')}، والمسموح ${L('2°C')} إلى ${L('8°C')}`,
+  'Three steps, the same for every load, whether it is two pallets of dairy or a full truck of frozen chicken.':
+    'تلات خطوات، هي هي في كل نقلة، سواء بالتتين ألبان أو عربية كاملة فراخ مجمدة.',
+  'Food and medicine companies, wholesalers and exporters moving chilled or frozen cargo by road.':
+    'شركات الأغذية والأدوية وتجار الجملة والمصدّرين اللي بينقلوا بضاعة مبردة أو مجمدة على الطريق.',
+  Temperatures: 'درجات الحرارة',
+  Price: 'السعر',
+  Booking: 'الحجز',
+  Tracking: 'المتابعة',
+  Receipt: 'الإيصال',
+  Payment: 'الدفع',
+  Language: 'اللغة',
+  'Now, or at a set time from 30 minutes to 30 days ahead. If no truck takes the load within 10 minutes, the booking ends and you pay nothing.':
+    'دلوقتي، أو في ميعاد تحدده من بعد 30 دقيقة لحد 30 يوم. لو محدش قبل الشحنة خلال 10 دقايق، الحجز بيتلغي ومش بتدفع حاجة.',
+  'The truck on the map from the moment a driver accepts until delivery, with a link you can send to the person receiving the cargo.':
+    'العربية على الخريطة من أول ما السواق يقبل لحد التسليم، ومعاها لينك تبعته للي هيستلم البضاعة.',
+  'Photos at loading and at delivery, every temperature reading and where it came from, the route and the times.':
+    'صور عند التحميل وعند التسليم، وكل قراءة حرارة وجت منين، والطريق والمواعيد.',
+  'The app is in Arabic and English, on any phone, in the browser.': 'التطبيق بالعربي والإنجليزي، على أي موبايل، من المتصفح.',
+  'Payment by InstaPay and mobile wallets': 'الدفع بإنستاباي والمحافظ الإلكترونية',
+  'Official e-invoices through the Egyptian Tax Authority': 'فواتير إلكترونية رسمية من منظومة مصلحة الضرائب',
+  'Trip updates on WhatsApp': 'تحديثات النقلة على واتساب',
+  'An iPhone app. Until then the web app works on iPhone.': 'تطبيق آيفون. لحد ما ينزل، تطبيق الويب شغال على الآيفون.',
+  'Owners and drivers of refrigerated trucks. Loads near you, at a price you see before you say yes.':
+    'أصحاب وسواقين عربيات التبريد. نقلات قريبة منك، بسعر بتشوفه قبل ما توافق.',
+  Joining: 'الاشتراك',
+  Trucks: 'العربيات',
+  Loads: 'النقلات',
+  'The app': 'التطبيق',
+  'Your week': 'أسبوعك',
+  'No fee. Send your driving licence and truck licence; the Frostride team checks them before your first load.':
+    'من غير رسوم. ابعت رخصة القيادة ورخصة العربية، وفريق فروست رايد بيراجعها قبل أول نقلة.',
+  'Any reefer truck, from a quarter truck to a jumbo, carrying 1 to 24 pallets.': 'أي عربية ثلاجة، من ربع نقل لحد جامبو، بتشيل من 1 لحد 24 بالتة.',
+  'Loads near you, with your pay shown before you accept. Each load gives you 20 seconds to accept or pass.':
+    'نقلات قريبة منك، وهتاخد كام مكتوب قبل ما توافق. كل طلب قدامك 20 ثانية تقبله أو تعدّيه.',
+  'The Android app rings for a new load, even with the screen off or the phone locked, and guides each step of the trip.':
+    'تطبيق أندرويد بيرن لما ييجي طلب جديد، حتى لو الشاشة مطفية أو الموبايل مقفول، وبيمشّيك خطوة بخطوة في النقلة.',
+  'Settling Frostride’s share inside the app': 'تسدّد نسبة فروست رايد من جوه التطبيق',
+  'Weekly payouts to your bank account or wallet': 'فلوسك كل أسبوع على حسابك في البنك أو محفظتك',
+  'Proof the cargo stayed cold': 'إثبات إن البضاعة فضلت ساقعة',
+  'Cold cargo is only as good as its record. Every Frostride trip keeps one.': 'البضاعة المبردة قيمتها في سجل حرارتها. وكل نقلة مع فروست رايد ليها سجل.',
+  'On every trip': 'في كل نقلة',
+  'Trucks with a sensor': 'العربيات اللي فيها حساس',
+  'Out of range': 'لو الحرارة خرجت عن الحدود',
+  'On the receipt': 'في الإيصال',
+  'The driver types the reading on the cooling unit at loading and at delivery, each with a photo of the cargo.':
+    'السواق بيكتب القراءة اللي على جهاز التبريد عند التحميل وعند التسليم، ومع كل قراءة صورة للبضاعة.',
+  'The sensor sends a reading every few minutes on the way, and the shipper sees it live.': 'الحساس بيبعت قراءة كل كام دقيقة طول الطريق، وصاحب البضاعة بيشوفها لحظة بلحظة.',
+  'If the cargo leaves its range, the shipper gets a text with the reading and the allowed range.': 'لو البضاعة خرجت عن حدودها، صاحب البضاعة بيوصله رسالة فيها القراءة والحدود المسموحة.',
+  'Every reading, how long the cargo was out of range, and whether each reading came from a sensor or the driver.':
+    'كل القراءات، والبضاعة فضلت برّه الحدود قد إيه، وكل قراءة جت من الحساس ولا من السواق.',
+  'Temperature sensors fitted in the first partner trucks, for a live record on every trip': 'حساسات حرارة في أول عربيات شريكة، عشان سجل لحظة بلحظة في كل نقلة',
+  Where: 'فين',
+  'At launch, trucks start on one route, Greater Cairo (Obour and 10th of Ramadan) to Alexandria. More routes open as more trucks join.':
+    'عند الإطلاق، العربيات هتبدأ على طريق واحد: من القاهرة الكبرى (العبور والعاشر من رمضان) للإسكندرية. وطرق تانية هتفتح كل ما عربيات أكتر تنضم.',
+  'Where Frostride stands': 'فروست رايد وصلت لفين',
+  'What is built and tested today, and what comes next.': 'اللي اتعمل واتجرّب النهارده، واللي جاي بعده.',
+  'Shipper app, in the browser on any phone': 'تطبيق أصحاب البضاعة، من المتصفح على أي موبايل',
+  'Arabic and English': 'عربي وإنجليزي',
+  'Live tracking, temperature records and receipts': 'المتابعة على الخريطة وسجل الحرارة والإيصالات',
+  'Opening route: Greater Cairo to Alexandria': 'أول طريق: من القاهرة الكبرى للإسكندرية',
+  'Temperature sensors in partner trucks': 'حساسات حرارة في العربيات الشريكة',
+  'InstaPay and mobile wallets': 'إنستاباي والمحافظ الإلكترونية',
+  'E-invoices': 'الفواتير الإلكترونية',
+  'WhatsApp updates': 'تحديثات على واتساب',
+  'iPhone app': 'تطبيق آيفون',
+  'Built and tested': 'جاهز ومتجرّب',
+  'Coming soon': 'قريبًا',
+  'A phone number and email for shippers and drivers will be here at launch.': 'رقم تليفون وإيميل لأصحاب البضاعة والسواقين هيكونوا هنا عند الإطلاق.',
+  'Opens at launch': 'بيفتح عند الإطلاق',
+  'Open the shipper app': 'افتح تطبيق أصحاب البضاعة',
+  'Open the driver app': 'افتح تطبيق السواق',
 });

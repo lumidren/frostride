@@ -13,7 +13,7 @@ import { REGIONS } from '../src/places.js';
 import { formatDuration, formatEGP, formatPhone, formatRange, formatTemp, outOfRangeLabel } from '../src/format.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
-const APPS = ['shipper', 'driver'];
+const APPS = ['shipper', 'driver', 'site'];
 const SHARED = ['packages/ui/src', 'packages/data/src'];
 
 function files(dir) {
@@ -33,7 +33,7 @@ function keysIn(file) {
   // Comments may show examples; blank them out, keeping the line numbers.
   const src = readFileSync(path.join(root, file), 'utf8').replace(/^\s*(\/\/|\*|\/\*).*$/gm, '');
   const keys = [];
-  const re = /\bt\(\s*(?:'((?:\\.|[^'\\])*)'|"((?:\\.|[^"\\])*)"|`((?:\\.|[^`\\])*)`)/g;
+  const re = /\b(?:t|msg)\(\s*(?:'((?:\\.|[^'\\])*)'|"((?:\\.|[^"\\])*)"|`((?:\\.|[^`\\])*)`)/g;
   for (const m of src.matchAll(re)) {
     const line = src.slice(0, m.index).split('\n').length;
     if (m[3] != null && m[3].includes('${')) assert.fail(`${file}:${line} t() with \${…}: use t('… {name} …', { name })`);

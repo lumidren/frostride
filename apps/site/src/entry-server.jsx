@@ -6,7 +6,7 @@ import { CacheProvider } from '@emotion/react';
 import createEmotionServer from '@emotion/server/create-instance';
 import { FrostrideProvider } from '@frostride/ui';
 import { t, withLang } from '@frostride/data/i18n';
-import { App } from './App.jsx';
+import { App, SITE_FONT } from './App.jsx';
 import { createEmotionCache } from './emotion.js';
 import { PAGE, QUESTIONS } from './content.js';
 
@@ -21,7 +21,7 @@ export function render(lang = 'en') {
     const { extractCriticalToChunks, constructStyleTagsFromChunks } = createEmotionServer(cache);
     const html = renderToString(
       <CacheProvider value={cache}>
-        <FrostrideProvider lang={lang} ownCache>
+        <FrostrideProvider lang={lang} ownCache font={SITE_FONT}>
           <App />
         </FrostrideProvider>
       </CacheProvider>,

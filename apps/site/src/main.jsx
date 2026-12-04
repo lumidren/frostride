@@ -6,7 +6,7 @@ import { createRoot, hydrateRoot } from 'react-dom/client';
 import { CacheProvider } from '@emotion/react';
 import { FrostrideProvider } from '@frostride/ui';
 import { setLang } from '@frostride/data/i18n';
-import { App } from './App.jsx';
+import { App, SITE_FONT } from './App.jsx';
 import { createEmotionCache } from './emotion.js';
 
 const lang = /^\/ar(\/|$)/.test(location.pathname) || new URLSearchParams(location.search).get('lang') === 'ar' ? 'ar' : 'en';
@@ -19,7 +19,7 @@ if (lang === 'ar') {
 const tree = (
   <StrictMode>
     <CacheProvider value={createEmotionCache(lang)}>
-      <FrostrideProvider lang={lang} ownCache>
+      <FrostrideProvider lang={lang} ownCache font={SITE_FONT}>
         <App />
       </FrostrideProvider>
     </CacheProvider>

@@ -16,7 +16,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 if (existsSync(here('../../.env'))) process.loadEnvFile(here('../../.env'));
 const siteUrl = (process.env.VITE_SITE_URL || process.env.PUBLIC_URL || '').trim().replace(/\/+$/, '');
-const site = /^https?:\/\/[^/\s]+$/.test(siteUrl) ? siteUrl : '';
+// A host, and optionally a folder on it (GitHub Pages serves the site at /frostride).
+const site = /^https?:\/\/[^/\s]+(\/[^\s?#]*)?$/.test(siteUrl) ? siteUrl : '';
 
 const { render, CONTACT, COMPANY, PAGE } = await import(pathToFileURL(here('./dist-ssr/entry-server.js')).href);
 

@@ -9,6 +9,8 @@
 //   VITE_ANDROID_DRIVER_URL                  where drivers get the Android app (Google Play link)
 //   VITE_ANDROID_SHIPPER_URL                 where shippers get the Android app (Google Play link)
 //   VITE_SHIPPER_URL, VITE_DRIVER_URL        where the buttons go (default: /shipper/ and /driver/ on this site)
+//   VITE_PRELAUNCH                           1 (the default) before launch: the page says the apps open soon
+//                                            instead of sending people to them; set 0 on launch day
 
 const env = import.meta.env;
 const dev = env.DEV;
@@ -16,6 +18,9 @@ const value = (v) => (v || '').trim();
 
 export const SHIPPER_URL = env.VITE_SHIPPER_URL || (dev ? 'http://localhost:5301/' : '/shipper/');
 export const DRIVER_URL = env.VITE_DRIVER_URL || (dev ? 'http://localhost:5302/' : '/driver/');
+
+/** Before launch: no app buttons, "opening soon" instead, and the launch status section says what is left. */
+export const PRELAUNCH = value(env.VITE_PRELAUNCH) !== '0';
 
 const phone = value(env.VITE_CONTACT_PHONE);
 
