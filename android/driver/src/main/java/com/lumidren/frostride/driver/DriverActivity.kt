@@ -100,6 +100,11 @@ class DriverActivity : ShellActivity() {
 
     override fun bridge(): Any = DriverBridge()
 
+    override fun onLanguage() {
+        Alerts.channels(this)
+        DriverService.relabel(this)
+    }
+
     private fun prepare() {
         DriverService.lastFix?.let(::sendFix)
         DriverService.needed(this) { state ->

@@ -32,6 +32,7 @@ class DriverService : Service() {
     companion object {
         private const val ACTION_CHECK = "check"
         private const val ACTION_STOP = "stop"
+        private const val ACTION_RELABEL = "relabel"
         private const val SEND_EVERY_MS = 10_000L
         private const val SEND_AFTER_M = 100f
 
@@ -51,6 +52,11 @@ class DriverService : Service() {
 
         fun stop(c: Context) {
             if (running) c.startService(Intent(c, DriverService::class.java).setAction(ACTION_STOP))
+        }
+
+        /** After the driver changes the app's language: the notification and its channels follow. */
+        fun relabel(c: Context) {
+            if (running) c.startService(Intent(c, DriverService::class.java).setAction(ACTION_RELABEL))
         }
 
         /** Whether the driver needs the service now; null when the server cannot be reached. */
@@ -83,6 +89,10 @@ class DriverService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> shutDown()
+            ACTION_RELABEL -> if (running) {
+                Alerts.channels(this)
+                getSystemService(android.app.NotificationManager::class.java).notify(Alerts.ONLINE_ID, Alerts.online(this, onTrip))
+            }
             else -> {
                 if (!running) begin()
                 checkSoon()

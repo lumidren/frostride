@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
 import android.media.RingtoneManager
+import com.lumidren.frostride.shell.Lang
 import org.json.JSONObject
 import java.text.NumberFormat
 import java.util.Locale
@@ -39,14 +40,14 @@ object Alerts {
     fun channels(c: Context) {
         val nm = c.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
-            NotificationChannel(ONLINE, "While you're online", NotificationManager.IMPORTANCE_LOW).apply {
-                description = "Shows that Frostride Driver shares your location and listens for loads."
+            NotificationChannel(ONLINE, Lang.t(c, "While you're online", "وإنت متاح"), NotificationManager.IMPORTANCE_LOW).apply {
+                description = Lang.t(c, "Shows that Frostride Driver shares your location and listens for loads.", "بيبيّن إن تطبيق السواق بيشارك مكانك ومستني طلبات النقلات.")
                 setShowBadge(false)
             },
         )
         nm.createNotificationChannel(
-            NotificationChannel(REQUESTS, "Load requests", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "Rings when a load near you is offered to you."
+            NotificationChannel(REQUESTS, Lang.t(c, "Load requests", "طلبات النقلات"), NotificationManager.IMPORTANCE_HIGH).apply {
+                description = Lang.t(c, "Rings when a load near you is offered to you.", "بيرن لما نقلة قريبة منك تتعرض عليك.")
                 setSound(
                     RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE),
                     AudioAttributes.Builder()
@@ -65,8 +66,14 @@ object Alerts {
         Notification.Builder(c, ONLINE)
             .setSmallIcon(R.drawable.ic_notify)
             .setColor(BLUE)
-            .setContentTitle(if (onTrip) "On a trip" else "You're online")
-            .setContentText(if (onTrip) "Your location is shared with the shipper." else "New requests ring, even with the screen off.")
+            .setContentTitle(if (onTrip) Lang.t(c, "On a trip", "في نقلة") else Lang.t(c, "You're online", "إنت متاح"))
+            .setContentText(
+                if (onTrip) {
+                    Lang.t(c, "Your location is shared with the shipper.", "مكانك ظاهر لصاحب الشحنة.")
+                } else {
+                    Lang.t(c, "New requests ring, even with the screen off.", "الطلبات الجديدة بترن، حتى والشاشة مقفولة.")
+                },
+            )
             .setContentIntent(open(c, request = false))
             .setOngoing(true)
             .setShowWhen(false)
@@ -75,10 +82,12 @@ object Alerts {
     /** Rings until the driver opens it or the offer runs out. Full screen when the phone is locked. */
     fun request(c: Context, offer: JSONObject?) {
         val nm = c.getSystemService(NotificationManager::class.java)
-        val route = offer?.let { "${it.optJSONObject("pickup")?.optString("name")} to ${it.optJSONObject("dropoff")?.optString("name")}" }
-        val pay = offer?.optLong("pay", -1)?.takeIf { it >= 0 }
+        val from = offer?.optJSONObject("pickup")?.optString("name")
+        val to = offer?.optJSONObject("dropoff")?.optString("name")
+        val route = offer?.let { Lang.t(c, "$from to $to", "من $from لـ$to") }
+        val pay = offer?.optLong("pay", -1)?.takeIf { it >= 0 }?.let { NumberFormat.getIntegerInstance(Locale.US).format(it) }
         val km = offer?.optDouble("distanceKm", -1.0)?.takeIf { it >= 0 }?.let { Math.round(it) }
-        val detail = listOfNotNull(km?.let { "$it km" }, pay?.let { "you earn EGP ${NumberFormat.getIntegerInstance(Locale.US).format(it)}" })
+        val detail = listOfNotNull(km?.let { Lang.t(c, "$it km", "$it كم") }, pay?.let { Lang.t(c, "you earn EGP $it", "هتاخد $it جنيه") })
             .joinToString(" · ")
         // How long the offer lasts, from the server's own times: the phone's clock may be wrong.
         val left = offer?.let { it.optLong("expiresAt", 0) - it.optLong("offeredAt", 0) }?.takeIf { it > 0 } ?: 20_000L
@@ -86,8 +95,14 @@ object Alerts {
         val n = Notification.Builder(c, REQUESTS)
             .setSmallIcon(R.drawable.ic_notify)
             .setColor(BLUE)
-            .setContentTitle(route ?: "New load request")
-            .setContentText(if (detail.isNotEmpty()) "$detail. Open to accept." else "Open to see the load and accept it.")
+            .setContentTitle(route ?: Lang.t(c, "New load request", "طلب نقلة جديد"))
+            .setContentText(
+                if (detail.isNotEmpty()) {
+                    Lang.t(c, "$detail. Open to accept.", "$detail. افتح عشان تقبل.")
+                } else {
+                    Lang.t(c, "Open to see the load and accept it.", "افتح عشان تشوف النقلة وتقبلها.")
+                },
+            )
             .setCategory(Notification.CATEGORY_CALL)
             .setContentIntent(tap)
             .setFullScreenIntent(tap, true)
@@ -99,8 +114,8 @@ object Alerts {
                 Notification.Builder(c, REQUESTS)
                     .setSmallIcon(R.drawable.ic_notify)
                     .setColor(BLUE)
-                    .setContentTitle("New load request")
-                    .setContentText("Open it to see the load and accept.")
+                    .setContentTitle(Lang.t(c, "New load request", "طلب نقلة جديد"))
+                    .setContentText(Lang.t(c, "Open it to see the load and accept.", "افتحه عشان تشوف النقلة وتقبلها."))
                     .build(),
             )
             .build()

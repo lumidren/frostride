@@ -95,6 +95,7 @@ abstract class ShellActivity : Activity() {
         loading = loadingView()
         setContentView(
             FrameLayout(this).apply {
+                layoutDirection = Lang.direction(this@ShellActivity)
                 addView(web, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
                 addView(loading, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
                 addView(offline, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
@@ -115,11 +116,15 @@ abstract class ShellActivity : Activity() {
 
     private fun showWebViewTooOld(pkg: String, version: String) {
         loading.visibility = View.GONE
-        offlineTitle.text = "Update Android System WebView"
-        offlineBody.text = "Frostride shows its screens with a part of Android called Android System WebView. " +
-            "This phone has version $version, and Frostride needs $MIN_WEBVIEW or newer. Update it in Google Play, then open Frostride again."
+        offlineTitle.text = tr("Update Android System WebView", "حدّث Android System WebView")
+        offlineBody.text = tr(
+            "Frostride shows its screens with a part of Android called Android System WebView. " +
+                "This phone has version $version, and Frostride needs $MIN_WEBVIEW or newer. Update it in Google Play, then open Frostride again.",
+            "فروست رايد بتعرض شاشاتها بجزء من أندرويد اسمه Android System WebView. " +
+                "الموبايل ده عليه نسخة $version، وفروست رايد محتاجة $MIN_WEBVIEW أو أحدث. حدّثه من Google Play، وبعدين افتح فروست رايد تاني.",
+        )
         addressField?.visibility = View.GONE
-        retryButton.text = "Open Google Play"
+        retryButton.text = tr("Open Google Play", "افتح Google Play")
         retryButton.setOnClickListener {
             val store = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$pkg"))
             try {
@@ -225,7 +230,7 @@ abstract class ShellActivity : Activity() {
         try {
             startActivity(intent)
         } catch (_: ActivityNotFoundException) {
-            toast("No app on this phone can open that.")
+            toast(tr("No app on this phone can open that.", "مفيش تطبيق على الموبايل ده يقدر يفتح ده."))
         }
         return true
     }
@@ -237,9 +242,13 @@ abstract class ShellActivity : Activity() {
         loadingMain = false
         ui.removeCallbacks(giveUp)
         if (testBuild) {
-            offlineTitle.text = "Can't reach the test server"
-            offlineBody.text = "This test app opens Frostride on a PC on your Wi-Fi, at the address below. " +
-                "On that PC, run npm run phone. It shows the address to use here."
+            offlineTitle.text = tr("Can't reach the test server", "مش قادرين نوصل لسيرفر التجربة")
+            offlineBody.text = tr(
+                "This test app opens Frostride on a PC on your Wi-Fi, at the address below. " +
+                    "On that PC, run npm run phone. It shows the address to use here.",
+                "نسخة التجربة دي بتفتح فروست رايد من كمبيوتر على نفس الواي فاي، على العنوان اللي تحت. " +
+                    "على الكمبيوتر ده شغّل npm run phone، وهيظهر لك العنوان اللي تكتبه هنا.",
+            )
             addressField?.setText(serverUrl)
         }
         loading.visibility = View.GONE
@@ -249,7 +258,7 @@ abstract class ShellActivity : Activity() {
 
     private fun resetRetryButton() {
         retryButton.isEnabled = true
-        retryButton.text = if (testBuild) "Connect" else "Try again"
+        retryButton.text = if (testBuild) tr("Connect", "اتصل") else tr("Try again", "جرّب تاني")
     }
 
     /** Try again; in a test build, first take the address typed in. */
@@ -257,13 +266,13 @@ abstract class ShellActivity : Activity() {
         addressField?.let { field ->
             val url = ServerAddress.parse(field.text.toString())
             if (url == null) {
-                field.error = "Type the address npm run phone shows, like 192.168.1.12:8787"
+                field.error = tr("Type the address npm run phone shows, like 192.168.1.12:8787", "اكتب العنوان اللي بيظهره npm run phone، زي 192.168.1.12:8787")
                 return
             }
             ServerAddress.save(this, url)
         }
         retryButton.isEnabled = false
-        retryButton.text = "Connecting…"
+        retryButton.text = tr("Connecting…", "بنتصل…")
         offline.visibility = View.GONE
         loading.visibility = View.VISIBLE
         val url = web.url
@@ -291,7 +300,7 @@ abstract class ShellActivity : Activity() {
             addView(ProgressBar(context).apply { isIndeterminate = true }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = (20 * dp).toInt() })
             addView(
                 TextView(context).apply {
-                    text = "Connecting…"
+                    text = tr("Connecting…", "بنتصل…")
                     textSize = 15f
                     setTextColor(0xFF536377.toInt())
                     gravity = Gravity.CENTER
@@ -305,21 +314,21 @@ abstract class ShellActivity : Activity() {
     private fun offlineView(): View {
         val dp = resources.displayMetrics.density
         offlineTitle = TextView(this).apply {
-            text = "No connection"
+            text = tr("No connection", "مفيش اتصال")
             textSize = 22f
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(0xFF0B1F33.toInt())
             gravity = Gravity.CENTER
         }
         offlineBody = TextView(this).apply {
-            text = "Check that mobile data or Wi-Fi is on, then try again."
+            text = tr("Check that mobile data or Wi-Fi is on, then try again.", "اتأكد إن الداتا أو الواي فاي شغالين، وجرّب تاني.")
             textSize = 16f
             setTextColor(0xFF536377.toInt())
             gravity = Gravity.CENTER
             setPadding(0, (8 * dp).toInt(), 0, (24 * dp).toInt())
         }
         retryButton = Button(this).apply {
-            text = "Try again"
+            text = tr("Try again", "جرّب تاني")
             isAllCaps = false
             textSize = 16f
             setTextColor(Color.WHITE)
@@ -335,6 +344,8 @@ abstract class ShellActivity : Activity() {
             addressField = EditText(this).apply {
                 setText(serverUrl)
                 hint = "192.168.1.12:8787"
+                // An address reads left to right in either language.
+                textDirection = View.TEXT_DIRECTION_LTR
                 isSingleLine = true
                 inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
                 imeOptions = EditorInfo.IME_ACTION_GO
@@ -392,7 +403,7 @@ abstract class ShellActivity : Activity() {
             .putExtra(MediaStore.EXTRA_OUTPUT, target)
             .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
         val pick = Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*")
-        val intent = if (cameraOnly) camera else Intent.createChooser(pick, "Add a photo").putExtra(Intent.EXTRA_INITIAL_INTENTS, arrayOf(camera))
+        val intent = if (cameraOnly) camera else Intent.createChooser(pick, tr("Add a photo", "ضيف صورة")).putExtra(Intent.EXTRA_INITIAL_INTENTS, arrayOf(camera))
         try {
             startActivityForResult(intent, REQ_PHOTO)
         } catch (_: ActivityNotFoundException) {
@@ -402,7 +413,7 @@ abstract class ShellActivity : Activity() {
             } catch (_: ActivityNotFoundException) {
                 chooser = null
                 callback.onReceiveValue(null)
-                toast("No camera or photo app on this phone.")
+                toast(tr("No camera or photo app on this phone.", "مفيش كاميرا أو تطبيق صور على الموبايل ده."))
             }
         }
         return true
@@ -485,6 +496,14 @@ abstract class ShellActivity : Activity() {
         @JavascriptInterface
         fun version(): String = appVersion()
 
+        /** The language the person chose in the pages ('ar' or 'en'), for the app's own screens and notifications. */
+        @JavascriptInterface
+        fun setLanguage(lang: String) = onPage {
+            Lang.set(this@ShellActivity, lang)
+            (offline.parent as? View)?.layoutDirection = Lang.direction(this@ShellActivity)
+            onLanguage()
+        }
+
         /** One position, answered with a frostride:fix or frostride:fix-error event. */
         @JavascriptInterface
         fun locate() = onPage {
@@ -500,6 +519,12 @@ abstract class ShellActivity : Activity() {
     protected fun onPage(block: () -> Unit) = runOnUiThread { if (onServer(web.url?.let(Uri::parse))) block() }
 
     protected fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
+
+    /** The English or the Arabic text, in the language the person chose (Lang). */
+    protected fun tr(en: String, ar: String) = Lang.t(this, en, ar)
+
+    /** After the pages change the language: a subclass updates what it shows outside them. */
+    protected open fun onLanguage() = Unit
 
     private fun appVersion(): String = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: "?"
 
