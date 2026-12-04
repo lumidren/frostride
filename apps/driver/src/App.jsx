@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { shell } from '@frostride/data';
+import { shell, t } from '@frostride/data';
 import { Box, CircularProgress } from '@mui/material';
 import LocalShippingOutlined from '@mui/icons-material/LocalShippingOutlined';
 import PaymentsOutlined from '@mui/icons-material/PaymentsOutlined';
@@ -11,12 +11,6 @@ import { SignIn } from './screens/SignIn.jsx';
 import { Drive } from './screens/Drive.jsx';
 import { Earnings } from './screens/Earnings.jsx';
 import { Account } from './screens/Account.jsx';
-
-const TABS = [
-  { value: '/', label: 'Drive', icon: <LocalShippingOutlined /> },
-  { value: '/earnings', label: 'Earnings', icon: <PaymentsOutlined /> },
-  { value: '/account', label: 'Account', icon: <PersonOutlineRounded /> },
-];
 
 function Shell() {
   const { me, loading } = useSession();
@@ -33,7 +27,7 @@ function Shell() {
     return (
       <MobileShell>
         <Box sx={{ display: 'grid', placeItems: 'center', height: '100%' }}>
-          <CircularProgress aria-label="Loading" />
+          <CircularProgress aria-label={t('Loading')} />
         </Box>
       </MobileShell>
     );
@@ -47,9 +41,14 @@ function Shell() {
     );
   }
 
-  const tab = TABS.find((t) => t.value !== '/' && location.pathname.startsWith(t.value))?.value ?? '/';
+  const tabs = [
+    { value: '/', label: t('Drive'), icon: <LocalShippingOutlined /> },
+    { value: '/earnings', label: t('Earnings'), icon: <PaymentsOutlined /> },
+    { value: '/account', label: t('Account'), icon: <PersonOutlineRounded /> },
+  ];
+  const tab = tabs.find((x) => x.value !== '/' && location.pathname.startsWith(x.value))?.value ?? '/';
   return (
-    <MobileShell tabs={<TabBar items={TABS} value={tab} onChange={(v) => navigate(v)} />}>
+    <MobileShell tabs={<TabBar items={tabs} value={tab} onChange={(v) => navigate(v)} />}>
       <Routes>
         <Route path="/" element={<Drive />} />
         <Route path="/earnings" element={<Earnings />} />

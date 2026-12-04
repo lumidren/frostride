@@ -1,25 +1,26 @@
 import { Box, ButtonBase, Typography } from '@mui/material';
 import { LiveDot, colors } from '@frostride/ui';
+import { t } from '@frostride/data';
 
 /** The big Online / Offline switch. */
-export function OnlineSwitch({ online, onChange, area }) {
+export function OnlineSwitch({ online, onChange }) {
   return (
     <ButtonBase
       role="switch"
       aria-checked={online}
-      aria-label="Online"
+      aria-label={t('Online')}
       onClick={() => onChange(!online)}
-      sx={{ width: '100%', display: 'flex', alignItems: 'center', gap: 2, textAlign: 'left', borderRadius: '16px', py: 0.5 }}
+      sx={{ width: '100%', display: 'flex', alignItems: 'center', gap: 2, textAlign: 'start', borderRadius: '16px', py: 0.5 }}
     >
       <Box sx={{ flex: 1, minWidth: 0 }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
           {online && <LiveDot />}
           <Typography variant="h3" component="p">
-            {online ? 'You are online' : 'You are offline'}
+            {online ? t('You are online') : t('You are offline')}
           </Typography>
         </Box>
         <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.25 }}>
-          {online ? 'Looking for loads near you' : 'Go online to get loads'}
+          {online ? t('Looking for loads near you') : t('Go online to get loads')}
         </Typography>
       </Box>
       <Box

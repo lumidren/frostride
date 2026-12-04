@@ -3,13 +3,15 @@ import { Alert, Box, Button, Checkbox, FormControlLabel, IconButton, InputAdornm
 import CallOutlined from '@mui/icons-material/CallOutlined';
 import NavigationOutlined from '@mui/icons-material/NavigationOutlined';
 import { PhotoInput, colors } from '@frostride/ui';
-import { cargoLabel, formatDuration, formatEGP } from '@frostride/data';
+import { cargoLabel, formatDuration, formatEGP, ltr, t, tempLabel, tempRange } from '@frostride/data';
 
-const STEP = {
-  accepted: { stop: 'Pickup', button: 'Arrived at pickup' },
-  at_pickup: { stop: 'Pickup', button: 'Loaded', photo: 'Loaded cargo', confirm: 'Confirm loaded' },
-  on_road: { stop: 'Drop-off', button: 'Delivered', photo: 'Delivery', confirm: 'Confirm delivered' },
-};
+/** The texts for each step of the trip, in the app's language. */
+function stepFor(status) {
+  if (status === 'accepted') return { stop: t('Pickup'), button: t('Arrived at pickup') };
+  if (status === 'at_pickup') return { stop: t('Pickup'), button: t('Loaded'), photo: t('Loaded cargo'), confirm: t('Confirm loaded') };
+  if (status === 'on_road') return { stop: t('Drop-off'), button: t('Delivered'), photo: t('Delivery'), confirm: t('Confirm delivered') };
+  return null;
+}
 
 function navUrl(p) {
   return `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}&travelmode=driving`;
@@ -22,17 +24,17 @@ function ReadingField({ value, onChange, negativeFirst }) {
   const emit = (neg, d) => onChange(d ? `${neg ? '-' : ''}${d}` : '');
   return (
     <TextField
-      label="Temperature on the cooling unit"
+      label={t('Temperature on the cooling unit')}
       value={digits}
       onChange={(e) => emit(negative, e.target.value.replace(/[^\d.]/g, '').slice(0, 5))}
       // The keyboard's Done key closes the keyboard, so the Confirm button is in view.
       onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.querySelector('input')?.blur()}
       slotProps={{
-        htmlInput: { inputMode: 'decimal', enterKeyHint: 'done', 'aria-label': 'Temperature in degrees Celsius' },
+        htmlInput: { inputMode: 'decimal', enterKeyHint: 'done', dir: 'ltr', 'aria-label': t('Temperature in degrees Celsius') },
         input: {
           startAdornment: (
             <InputAdornment position="start">
-              <Button size="small" variant="outlined" onClick={() => (setNegative(!negative), emit(!negative, digits))} aria-label={negative ? 'Below zero. Tap for above zero' : 'Above zero. Tap for below zero'} sx={{ minWidth: 40, px: 0 }}>
+              <Button size="small" variant="outlined" onClick={() => (setNegative(!negative), emit(!negative, digits))} aria-label={negative ? t('Below zero. Tap for above zero') : t('Above zero. Tap for below zero')} sx={{ minWidth: 40, px: 0 }}>
                 {negative ? '−' : '+'}
               </Button>
             </InputAdornment>
@@ -53,7 +55,7 @@ export function TripCard({ trip, onArrived, onLoaded, onDelivered, onAbandon, bu
   const [photo, setPhoto] = useState(null);
   const [reading, setReading] = useState('');
   const [cash, setCash] = useState(false);
-  const step = STEP[trip.status];
+  const step = stepFor(trip.status);
   if (!step) return null;
   const place = trip.status === 'on_road' ? trip.dropoff : trip.pickup;
   const T = trip.tempPreset;
@@ -68,12 +70,13 @@ export function TripCard({ trip, onArrived, onLoaded, onDelivered, onAbandon, bu
           {step.photo}
         </Typography>
         <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-          {delivering ? 'Photograph the pallets at the drop-off or the signed delivery note.' : 'Photograph the pallets inside the truck before you close the doors.'} Allowed {T.range}.
+          {delivering ? t('Photograph the pallets at the drop-off or the signed delivery note.') : t('Photograph the pallets inside the truck before you close the doors.')}{' '}
+          {t('Allowed {range}', { range: tempRange(T) })}.
         </Typography>
-        <PhotoInput value={photo} onChange={setPhoto} label="Open camera" name="trip-photo" />
+        <PhotoInput value={photo} onChange={setPhoto} label={t('Open camera')} name="trip-photo" />
         <ReadingField value={reading} onChange={setReading} negativeFirst={T.max < 0} />
         {delivering && cashTrip && (
-          <FormControlLabel control={<Checkbox checked={cash} onChange={(e) => setCash(e.target.checked)} />} label={`I collected ${formatEGP(trip.price.total)} in cash`} />
+          <FormControlLabel control={<Checkbox checked={cash} onChange={(e) => setCash(e.target.checked)} />} label={t('I collected {amount} in cash', { amount: formatEGP(trip.price.total) })} />
         )}
         {error && <Alert severity="error">{error.message}</Alert>}
         <Button
@@ -91,10 +94,10 @@ export function TripCard({ trip, onArrived, onLoaded, onDelivered, onAbandon, bu
             }
           }}
         >
-          {busy ? 'Saving…' : step.confirm}
+          {busy ? t('Saving…') : step.confirm}
         </Button>
         <Button variant="text" onClick={() => setPhotoStep(null)} disabled={busy}>
-          Back
+          {t('Back')}
         </Button>
       </Box>
     );
@@ -102,11 +105,11 @@ export function TripCard({ trip, onArrived, onLoaded, onDelivered, onAbandon, bu
 
   const eta =
     trip.status === 'accepted' && trip.remainingKm != null
-      ? `${Math.max(1, Math.round(trip.remainingKm))} km away · about ${formatDuration(trip.etaMinutes)}`
+      ? t('{km} km away · about {time}', { km: Math.max(1, Math.round(trip.remainingKm)), time: formatDuration(trip.etaMinutes) })
       : trip.status === 'on_road' && trip.remainingKm != null
-        ? `${Math.round(trip.remainingKm)} km to go · about ${formatDuration(trip.etaMinutes)}`
+        ? t('{km} km to go · about {time}', { km: Math.round(trip.remainingKm), time: formatDuration(trip.etaMinutes) })
         : trip.status === 'at_pickup'
-          ? 'Load the cargo, then take a photo'
+          ? t('Load the cargo, then take a photo')
           : place.detail || '';
 
   return (
@@ -125,7 +128,7 @@ export function TripCard({ trip, onArrived, onLoaded, onDelivered, onAbandon, bu
         </Box>
         {trip.status !== 'at_pickup' && (
           <Button component="a" href={navUrl(place)} target="_blank" rel="noopener" variant="outlined" startIcon={<NavigationOutlined />} sx={{ flexShrink: 0 }}>
-            Navigate
+            {t('Navigate')}
           </Button>
         )}
       </Box>
@@ -136,11 +139,11 @@ export function TripCard({ trip, onArrived, onLoaded, onDelivered, onAbandon, bu
             {trip.shipper?.name}
           </Typography>
           <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-            {T.label} {T.range} · {trip.pallets} pallets · {cargoLabel(trip.cargo)}
+            {tempLabel(T)} {tempRange(T)} · {t('{n} pallets', { n: trip.pallets })} · {cargoLabel(trip.cargo)}
           </Typography>
         </Box>
         {trip.shipper?.phone && (
-          <IconButton component="a" href={`tel:${trip.shipper.phone}`} aria-label={`Call ${trip.shipper.name}`} sx={{ width: 48, height: 48, bgcolor: colors.ice, color: 'primary.main' }}>
+          <IconButton component="a" href={`tel:${trip.shipper.phone}`} aria-label={t('Call {name}', { name: trip.shipper.name })} sx={{ width: 48, height: 48, bgcolor: colors.ice, color: 'primary.main' }}>
             <CallOutlined />
           </IconButton>
         )}
@@ -150,7 +153,7 @@ export function TripCard({ trip, onArrived, onLoaded, onDelivered, onAbandon, bu
         <Box sx={{ px: 1.5, py: 1, borderRadius: '12px', bgcolor: colors.ice }}>
           <Typography variant="body2">
             <Box component="span" sx={{ fontWeight: 600 }}>
-              Note:{' '}
+              {t('Note:')}{' '}
             </Box>
             {trip.notes}
           </Typography>
@@ -159,7 +162,7 @@ export function TripCard({ trip, onArrived, onLoaded, onDelivered, onAbandon, bu
 
       {cashTrip && trip.status === 'on_road' && (
         <Typography variant="body2" sx={{ fontWeight: 600 }}>
-          Collect {formatEGP(trip.price.total)} in cash at delivery.
+          {t('Collect {amount} in cash at delivery.', { amount: formatEGP(trip.price.total) })}
         </Typography>
       )}
 
@@ -172,15 +175,15 @@ export function TripCard({ trip, onArrived, onLoaded, onDelivered, onAbandon, bu
         onClick={() => (trip.status === 'accepted' ? onArrived() : setPhotoStep(trip.status))}
         sx={{ minHeight: 60, fontSize: '1.125rem' }}
       >
-        {busy ? 'Saving…' : step.button}
+        {busy ? t('Saving…') : step.button}
       </Button>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-          {trip.ref} · You earn {formatEGP(trip.pay)}
+          {t('{ref} · You earn {pay}', { ref: ltr(trip.ref), pay: formatEGP(trip.pay) })}
         </Typography>
         {trip.status !== 'on_road' && (
           <Button size="small" onClick={onAbandon} disabled={busy} sx={{ color: 'text.secondary' }}>
-            Can't do this trip
+            {t("Can't do this trip")}
           </Button>
         )}
       </Box>

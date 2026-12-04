@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Alert, Box, Button, Typography } from '@mui/material';
 import { BottomSheet, ConfirmDialog, TAB_BAR_HEIGHT } from '@frostride/ui';
 import { FitBounds, MapView, TripLayers, TruckMarker } from '@frostride/ui/map';
-import { api, formatEGP } from '@frostride/data';
+import { api, formatEGP, t } from '@frostride/data';
 import { useAction, useNow, useQuery } from '@frostride/data/react';
 import { useGps, useOnline, useSession } from '../session.jsx';
 import { OnlineSwitch } from '../components/OnlineSwitch.jsx';
@@ -13,9 +13,9 @@ const CAIRO = [30.05, 31.3];
 
 function Notice({ status, note }) {
   const text = {
-    pending: ['We are checking your documents', 'You can go online as soon as they are approved. We text you when that happens.'],
-    rejected: ['Your documents were not approved', note ? `${note} Call Frostride to fix it.` : 'Call Frostride to find out what is missing.'],
-    suspended: ['Your account is on hold', 'Call Frostride before you take more loads.'],
+    pending: [t('We are checking your documents'), t('You can go online as soon as they are approved. We text you when that happens.')],
+    rejected: [t('Your documents were not approved'), note ? t('{note} Call Frostride to fix it.', { note }) : t('Call Frostride to find out what is missing.')],
+    suspended: [t('Your account is on hold'), t('Call Frostride before you take more loads.')],
   }[status];
   return (
     <Box role="status">
@@ -34,14 +34,14 @@ function Delivered({ trip, onDone }) {
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }} role="status">
       <Box>
         <Typography variant="h3" component="h2">
-          Delivered
+          {t('Delivered')}
         </Typography>
         <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-          {formatEGP(trip.pay)} added to this week. {trip.pickup.name} to {trip.dropoff.name}.
+          {t('{pay} added to this week. {from} to {to}.', { pay: formatEGP(trip.pay), from: trip.pickup.name, to: trip.dropoff.name })}
         </Typography>
       </Box>
       <Button variant="contained" size="large" onClick={onDone}>
-        Back to driving
+        {t('Back to driving')}
       </Button>
     </Box>
   );
@@ -136,7 +136,7 @@ export function Drive() {
   else
     card = (
       <Box sx={{ display: 'grid', gap: 1.5 }}>
-        <OnlineSwitch online={online} onChange={setOnline} area={here ? 'you' : 'your location'} />
+        <OnlineSwitch online={online} onChange={setOnline} />
         {online && gps.error && <Alert severity="warning">{gps.error}</Alert>}
         {onlineError && <Alert severity="error">{onlineError.message}</Alert>}
       </Box>
@@ -144,7 +144,7 @@ export function Drive() {
 
   return (
     <Box sx={{ position: 'absolute', inset: 0 }}>
-      <MapView label="Map">
+      <MapView label={t('Map')}>
         {active ? (
           <TripLayers trip={active} padding={padding} />
         ) : delivered ? (
@@ -152,24 +152,24 @@ export function Drive() {
         ) : request ? (
           <>
             <TripLayers trip={request} padding={padding} showTruck={false} fit={false} />
-            {here && <TruckMarker position={here} title="You" />}
+            {here && <TruckMarker position={here} title={t('You')} />}
             <FitBounds points={[...(here ? [here] : []), ...request.route.points]} fitKey={`req|${request.id}|${Math.round(sheetH / 60)}`} padding={padding} />
           </>
         ) : (
           <>
-            {here && <TruckMarker position={here} bearing={0} title="You" />}
+            {here && <TruckMarker position={here} bearing={0} title={t('You')} />}
             <FitBounds points={[here ?? CAIRO]} fitKey={`home|${here ? 'gps' : 'none'}|${Math.round(sheetH / 60)}`} padding={padding} maxZoom={here ? 13 : 10} />
           </>
         )}
       </MapView>
-      <BottomSheet label="Driving" bottom={TAB_BAR_HEIGHT} onHeight={setSheetH} foldable={false} maxHeight={`calc(var(--fr-vh) - ${TAB_BAR_HEIGHT + 100}px)`}>
+      <BottomSheet label={t('Driving')} bottom={TAB_BAR_HEIGHT} onHeight={setSheetH} foldable={false} maxHeight={`calc(var(--fr-vh) - ${TAB_BAR_HEIGHT + 100}px)`}>
         {card}
       </BottomSheet>
       <ConfirmDialog
         open={abandoning}
-        title="Drop this trip?"
-        confirmLabel="Drop trip"
-        cancelLabel="Keep it"
+        title={t('Drop this trip?')}
+        confirmLabel={t('Drop trip')}
+        cancelLabel={t('Keep it')}
         busy={abandon.pending}
         onConfirm={() =>
           abandon
@@ -179,7 +179,7 @@ export function Drive() {
         }
         onClose={() => setAbandoning(false)}
       >
-        The load goes back to other drivers and the shipper is told. Dropping trips often can put your account on hold.
+        {t('The load goes back to other drivers and the shipper is told. Dropping trips often can put your account on hold.')}
       </ConfirmDialog>
     </Box>
   );

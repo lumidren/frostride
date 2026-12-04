@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api, onShellFix, shell } from '@frostride/data';
+import { api, onShellFix, shell, t } from '@frostride/data';
 import { createSession } from '@frostride/data/react';
 
 export const { SessionProvider, useSession } = createSession('driver');
 
-const GPS_PROBLEMS = {
-  denied: 'Location is blocked. Allow it for Frostride Driver in the phone settings so shippers can follow you.',
-  off: "Location is off. Turn it on in the phone's quick settings.",
-  mock: 'Turn off the app that changes your location. Frostride needs the real GPS.',
-};
+/** What the Android app reported about the GPS, in the app's language. */
+function gpsProblem(problem) {
+  if (problem === 'denied') return t('Location is blocked. Allow it for Frostride Driver in the phone settings so shippers can follow you.');
+  if (problem === 'off') return t("Location is off. Turn it on in the phone's quick settings.");
+  if (problem === 'mock') return t('Turn off the app that changes your location. Frostride needs the real GPS.');
+  return t('Waiting for a GPS signal…');
+}
 
 /**
  * Follows the phone's GPS while `active` and sends the position to the server
@@ -28,13 +30,13 @@ export function useGps(active) {
     if (app) {
       const stop = onShellFix(
         (fix) => setState({ error: null, fix }),
-        (problem) => setState({ error: GPS_PROBLEMS[problem] ?? 'Waiting for a GPS signal…', fix: null }),
+        (problem) => setState({ error: gpsProblem(problem), fix: null }),
       );
       app.check();
       return stop;
     }
     if (!navigator.geolocation) {
-      setState({ error: 'This phone cannot share its location.', fix: null });
+      setState({ error: t('This phone cannot share its location.'), fix: null });
       return undefined;
     }
     let lock = null;
@@ -69,7 +71,7 @@ export function useGps(active) {
       },
       (err) => {
         setState({
-          error: err.code === 1 ? 'Location is blocked. Allow it for this site in your browser settings so shippers can follow you.' : 'Waiting for a GPS signal…',
+          error: err.code === 1 ? t('Location is blocked. Allow it for this site in your browser settings so shippers can follow you.') : t('Waiting for a GPS signal…'),
           fix: null,
         });
       },
