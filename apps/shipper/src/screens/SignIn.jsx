@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Alert, Box, Button, TextField, Typography } from '@mui/material';
-import { Logo, PhoneSignIn } from '@frostride/ui';
-import { api, formatPhone } from '@frostride/data';
+import { LanguageSwitch, Logo, PhoneSignIn } from '@frostride/ui';
+import { api, formatPhone, t } from '@frostride/data';
 import { useSession } from '../session.jsx';
 
 export function SignIn() {
@@ -30,14 +30,14 @@ export function SignIn() {
         <Logo size={36} />
         <Box sx={{ mt: 3 }}>
           <Typography variant="h1" sx={{ mb: 1 }}>
-            Your company
+            {t('Your company')}
           </Typography>
-          <Typography sx={{ color: 'text.secondary' }}>This name shows on bookings and receipts.</Typography>
+          <Typography sx={{ color: 'text.secondary' }}>{t('This name shows on bookings and receipts.')}</Typography>
         </Box>
-        <TextField label="Company name" value={name} onChange={(e) => setName(e.target.value)} autoFocus slotProps={{ htmlInput: { autoComplete: 'organization', maxLength: 80 } }} />
+        <TextField label={t('Company name')} value={name} onChange={(e) => setName(e.target.value)} autoFocus slotProps={{ htmlInput: { autoComplete: 'organization', maxLength: 80 } }} />
         {error && <Alert severity="error">{error}</Alert>}
         <Button type="submit" variant="contained" size="large" disabled={busy || name.trim().length < 2}>
-          {busy ? 'Please wait…' : 'Create account'}
+          {busy ? t('Please wait…') : t('Create account')}
         </Button>
       </Box>
     );
@@ -47,6 +47,7 @@ export function SignIn() {
     <PhoneSignIn
       requestCode={(phone) => api.requestCode(phone)}
       formatPhone={formatPhone}
+      langSwitch={<LanguageSwitch app="shipper" />}
       verify={async (phone, code) => {
         const res = await api.verifyCode(phone, code);
         if (res.isNew) setSignupToken(res.signupToken);

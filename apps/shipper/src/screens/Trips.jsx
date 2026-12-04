@@ -1,26 +1,26 @@
 import { useNavigate } from 'react-router-dom';
 import { Box, ButtonBase, Typography } from '@mui/material';
 import { EmptyState, LiveDot, Page, SectionLabel, colors } from '@frostride/ui';
-import { api, formatDayTime, formatEGP, tripTime } from '@frostride/data';
+import { api, formatDayTime, formatEGP, statusLabel, t, tempLabel, tripTime } from '@frostride/data';
 import { useQuery } from '@frostride/data/react';
 
-function details(t) {
-  const load = `${t.tempPreset.label} · ${t.pallets} ${t.pallets === 1 ? 'pallet' : 'pallets'}`;
-  if (t.status === 'cancelled') return `${formatDayTime(tripTime(t))} · Cancelled`;
-  if (t.status === 'expired') return `${formatDayTime(tripTime(t))} · No truck found`;
-  if (t.live || t.status === 'searching') return `${t.statusLabel} · ${load}`;
-  return `${formatDayTime(tripTime(t))} · ${load}`;
+function details(trip) {
+  const load = `${tempLabel(trip.temp)} · ${t('{n} pallets', { n: trip.pallets })}`;
+  if (trip.status === 'cancelled') return `${formatDayTime(tripTime(trip))} · ${t('Cancelled')}`;
+  if (trip.status === 'expired') return `${formatDayTime(tripTime(trip))} · ${t('No truck found')}`;
+  if (trip.live || trip.status === 'searching') return `${statusLabel(trip.status)} · ${load}`;
+  return `${formatDayTime(tripTime(trip))} · ${load}`;
 }
 
-const closedUnpaid = (t) => t.status === 'cancelled' || t.status === 'expired';
+const closedUnpaid = (trip) => trip.status === 'cancelled' || trip.status === 'expired';
 
 export function TripRow({ trip, onClick }) {
   const active = trip.live || trip.status === 'searching';
   return (
-    <ButtonBase onClick={onClick} sx={{ display: 'block', width: '100%', textAlign: 'left', py: 1.5, px: 0.5, borderBottom: `1px solid ${colors.line}`, borderRadius: 0 }}>
+    <ButtonBase onClick={onClick} sx={{ display: 'block', width: '100%', textAlign: 'start', py: 1.5, px: 0.5, borderBottom: `1px solid ${colors.line}`, borderRadius: 0 }}>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 2 }}>
         <Typography sx={{ fontWeight: 600, minWidth: 0 }} noWrap>
-          {trip.pickup.name} to {trip.dropoff.name}
+          {t('{from} to {to}', { from: trip.pickup.name, to: trip.dropoff.name })}
         </Typography>
         <Typography sx={{ fontWeight: 600, whiteSpace: 'nowrap', color: closedUnpaid(trip) ? 'text.secondary' : 'text.primary', textDecoration: closedUnpaid(trip) ? 'line-through' : 'none' }}>
           {formatEGP(trip.price.total)}
@@ -39,26 +39,26 @@ export function TripRow({ trip, onClick }) {
 export function Trips() {
   const navigate = useNavigate();
   const { data: trips } = useQuery(() => api.trips(), [], { events: ['trip'] });
-  if (!trips) return <Page title="Trips" />;
+  if (!trips) return <Page title={t('Trips')} />;
 
-  const now = trips.filter((t) => t.live || t.status === 'searching');
-  const upcoming = trips.filter((t) => t.status === 'scheduled');
-  const past = trips.filter((t) => ['delivered', 'cancelled', 'expired'].includes(t.status));
-  const open = (t) => navigate(t.status === 'delivered' || t.status === 'cancelled' || t.status === 'expired' ? `/trips/${t.id}` : `/trip/${t.id}`);
+  const now = trips.filter((x) => x.live || x.status === 'searching');
+  const upcoming = trips.filter((x) => x.status === 'scheduled');
+  const past = trips.filter((x) => ['delivered', 'cancelled', 'expired'].includes(x.status));
+  const open = (x) => navigate(x.status === 'delivered' || x.status === 'cancelled' || x.status === 'expired' ? `/trips/${x.id}` : `/trip/${x.id}`);
 
   return (
-    <Page title="Trips">
-      {trips.length === 0 && <EmptyState title="No trips yet">Your bookings will show here.</EmptyState>}
+    <Page title={t('Trips')}>
+      {trips.length === 0 && <EmptyState title={t('No trips yet')}>{t('Your bookings will show here.')}</EmptyState>}
       {[
-        ['Now', now],
-        ['Upcoming', upcoming],
-        ['Past', past],
+        [t('Now'), now],
+        [t('Upcoming'), upcoming],
+        [t('Past'), past],
       ].map(([label, list]) =>
         list.length ? (
           <Box component="section" key={label} sx={{ mb: 3 }}>
             <SectionLabel>{label}</SectionLabel>
-            {list.map((t) => (
-              <TripRow key={t.id} trip={t} onClick={() => open(t)} />
+            {list.map((x) => (
+              <TripRow key={x.id} trip={x} onClick={() => open(x)} />
             ))}
           </Box>
         ) : null,

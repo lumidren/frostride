@@ -4,13 +4,14 @@ import { Alert, Box, Button, ButtonBase, MenuItem, TextField, Typography } from 
 import ChevronRightRounded from '@mui/icons-material/ChevronRightRounded';
 import { BottomSheet, ChoiceChips, CountStepper, Glass, LiveDot, TAB_BAR_HEIGHT, colors } from '@frostride/ui';
 import { FitBounds, MapView, PlaceMarker, RouteLine } from '@frostride/ui/map';
-import { CARGO_TYPES, MAX_PALLETS, TEMPS, TEMP_IDS, api, formatDuration, formatEGP } from '@frostride/data';
+import { CARGO_TYPES, MAX_PALLETS, TEMP_IDS, api, cargoLabel, formatDuration, formatEGP, statusLabel, t, tempLabel, tempRange } from '@frostride/data';
 import { useAction, useQuery } from '@frostride/data/react';
 import { useSession } from '../session.jsx';
 import { PlacePicker } from '../components/PlacePicker.jsx';
 import { RouteFields } from '../components/RouteFields.jsx';
 
-const TEMP_OPTIONS = TEMP_IDS.map((id) => ({ value: id, label: TEMPS[id].label, hint: TEMPS[id].range }));
+// Built at render, once the language is known.
+const tempOptions = () => TEMP_IDS.map((id) => ({ value: id, label: tempLabel(id), hint: tempRange(id) }));
 
 function toLocalInput(ms) {
   const d = new Date(ms);
@@ -35,24 +36,24 @@ function tomorrowAt7() {
 function ActiveTripBanner({ active }) {
   const navigate = useNavigate();
   if (!active.length) return null;
-  const t = active[0];
+  const trip = active[0];
   return (
     <Glass
       component={ButtonBase}
-      onClick={() => navigate(`/trip/${t.id}`)}
-      sx={{ position: 'absolute', top: 'calc(env(safe-area-inset-top, 0px) + 26px)', left: 12, right: 12, zIndex: 16, px: 2, py: 1.25, display: 'flex', alignItems: 'center', gap: 1.25, justifyContent: 'flex-start', textAlign: 'left' }}
+      onClick={() => navigate(`/trip/${trip.id}`)}
+      sx={{ position: 'absolute', top: 'calc(env(safe-area-inset-top, 0px) + 26px)', left: 12, right: 12, zIndex: 16, px: 2, py: 1.25, display: 'flex', alignItems: 'center', gap: 1.25, justifyContent: 'flex-start', textAlign: 'start' }}
     >
       <LiveDot />
       <Box sx={{ flex: 1, minWidth: 0 }}>
         <Typography noWrap sx={{ fontWeight: 600 }}>
-          Trip to {t.dropoff.name}
+          {t('Trip to {place}', { place: trip.dropoff.name })}
         </Typography>
         <Typography variant="body2" noWrap sx={{ color: 'text.secondary' }}>
-          {t.statusLabel}
-          {active.length > 1 ? ` · ${active.length - 1} more in Trips` : ''}
+          {statusLabel(trip.status)}
+          {active.length > 1 ? ` · ${t('{n} more in Trips', { n: active.length - 1 })}` : ''}
         </Typography>
       </Box>
-      <ChevronRightRounded sx={{ color: 'text.secondary' }} />
+      <ChevronRightRounded className="fr-flip" sx={{ color: 'text.secondary' }} />
     </Glass>
   );
 }
@@ -114,10 +115,10 @@ export function Book() {
   const ready = pickup && dropoff;
   return (
     <Box sx={{ position: 'absolute', inset: 0 }}>
-      <MapView label="Map of your route">
+      <MapView label={t('Map of your route')}>
         {route && <RouteLine points={route.points} />}
-        {pickup && <PlaceMarker position={[pickup.lat, pickup.lng]} kind="pickup" title={`Pickup: ${pickup.name}`} />}
-        {dropoff && <PlaceMarker position={[dropoff.lat, dropoff.lng]} kind="dropoff" title={`Drop-off: ${dropoff.name}`} />}
+        {pickup && <PlaceMarker position={[pickup.lat, pickup.lng]} kind="pickup" title={t('Pickup: {place}', { place: pickup.name })} />}
+        {dropoff && <PlaceMarker position={[dropoff.lat, dropoff.lng]} kind="dropoff" title={t('Drop-off: {place}', { place: dropoff.name })} />}
         <FitBounds
           points={points}
           fitKey={`${key(pickup)}|${key(dropoff)}|${route ? route.points.length : 0}|${Math.round(sheetH / 60)}|${active.length > 0}`}
@@ -129,13 +130,13 @@ export function Book() {
       <ActiveTripBanner active={active} />
 
       <BottomSheet
-        label="Book a truck"
+        label={t('Book a truck')}
         bottom={TAB_BAR_HEIGHT}
         maxHeight={`calc(var(--fr-vh) - ${TAB_BAR_HEIGHT + 120}px)`}
         onHeight={setSheetH}
         peek={
           <Typography sx={{ fontWeight: 600, pb: 0.5 }}>
-            {ready ? `${pickup.name} to ${dropoff.name}` : 'Book a truck'}
+            {ready ? t('{from} to {to}', { from: pickup.name, to: dropoff.name }) : t('Book a truck')}
           </Typography>
         }
       >
@@ -144,56 +145,56 @@ export function Book() {
 
           {!ready ? (
             <Typography variant="body2" sx={{ color: 'text.secondary', px: 0.5, pb: 0.5 }}>
-              {pickup ? 'Choose where the load goes to see the price.' : 'Choose where the truck picks up the load.'}
+              {pickup ? t('Choose where the load goes to see the price.') : t('Choose where the truck picks up the load.')}
             </Typography>
           ) : (
             <>
               <Box sx={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 1.5, alignItems: 'center' }}>
-                <TextField select label="Cargo" value={cargo} onChange={(e) => setCargo(e.target.value)} size="small">
+                <TextField select label={t('Cargo')} value={cargo} onChange={(e) => setCargo(e.target.value)} size="small">
                   {CARGO_TYPES.map((c) => (
                     <MenuItem key={c.id} value={c.id}>
-                      {c.label}
+                      {cargoLabel(c.id)}
                     </MenuItem>
                   ))}
                 </TextField>
-                <CountStepper label="Pallets" unit="pallets" value={pallets} onChange={setPallets} max={MAX_PALLETS} />
+                <CountStepper label={t('Pallets')} unit={t('pallets')} value={pallets} onChange={setPallets} max={MAX_PALLETS} />
               </Box>
 
-              <ChoiceChips label="Temperature" options={TEMP_OPTIONS} value={temp} onChange={setTemp} />
+              <ChoiceChips label={t('Temperature')} options={tempOptions()} value={temp} onChange={setTemp} />
 
               <Box>
                 <ChoiceChips
-                  label="When"
+                  label={t('When')}
                   value={when}
                   onChange={setWhen}
                   options={[
-                    { value: 'now', label: 'Pick up now' },
-                    { value: 'later', label: 'Schedule' },
+                    { value: 'now', label: t('Pick up now') },
+                    { value: 'later', label: t('Schedule') },
                   ]}
                 />
                 {when === 'later' && (
                   <TextField
                     type="datetime-local"
-                    label="Pickup time"
+                    label={t('Pickup time')}
                     value={laterAt}
                     onChange={(e) => setLaterAt(e.target.value)}
                     size="small"
                     sx={{ mt: 1.5 }}
-                    slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: minLater, step: 900 } }}
+                    slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: minLater, step: 900, dir: 'ltr' } }}
                   />
                 )}
               </Box>
 
               <ChoiceChips
-                label="Payment"
+                label={t('Payment')}
                 value={payment}
                 onChange={setPayment}
-                options={[{ value: 'cash', label: 'Cash to driver' }, ...(me.invoiceEnabled ? [{ value: 'invoice', label: 'Company invoice' }] : [])]}
+                options={[{ value: 'cash', label: t('Cash to driver') }, ...(me.invoiceEnabled ? [{ value: 'invoice', label: t('Company invoice') }] : [])]}
               />
 
               <TextField
-                label="Note for the driver (optional)"
-                placeholder="Gate number, contact at pickup…"
+                label={t('Note for the driver (optional)')}
+                placeholder={t('Gate number, contact at pickup…')}
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 size="small"
@@ -204,15 +205,15 @@ export function Book() {
                 {quote.data ? (
                   <>
                     <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                      {Math.round(quote.data.distanceKm)} km · about {formatDuration(quote.data.minutes)}
+                      {t('{km} km · about {time}', { km: Math.round(quote.data.distanceKm), time: formatDuration(quote.data.minutes) })}
                     </Typography>
-                    <Typography aria-label={`Price ${formatEGP(quote.data.price.total)}`} sx={{ fontSize: '1.5rem', fontWeight: 700, letterSpacing: '-0.02em', whiteSpace: 'nowrap' }}>
+                    <Typography aria-label={t('Price {price}', { price: formatEGP(quote.data.price.total) })} sx={{ fontSize: '1.5rem', fontWeight: 700, letterSpacing: '-0.02em', whiteSpace: 'nowrap' }}>
                       {formatEGP(quote.data.price.total)}
                     </Typography>
                   </>
                 ) : (
                   <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                    {quote.error ? quote.error.message : 'Working out the route and price…'}
+                    {quote.error ? quote.error.message : t('Working out the route and price…')}
                   </Typography>
                 )}
               </Box>
@@ -220,7 +221,7 @@ export function Book() {
               {book.error && <Alert severity="error">{book.error.message}</Alert>}
 
               <Button variant="contained" size="large" onClick={confirm} disabled={book.pending || !quote.data || quote.loading}>
-                {book.pending ? 'Booking…' : when === 'later' ? 'Schedule truck' : 'Book truck'}
+                {book.pending ? t('Booking…') : when === 'later' ? t('Schedule truck') : t('Book truck')}
               </Button>
             </>
           )}
@@ -229,7 +230,7 @@ export function Book() {
 
       <PlacePicker
         open={picking != null}
-        title={picking === 'pickup' ? 'Pickup' : 'Drop-off'}
+        title={picking === 'pickup' ? t('Pickup') : t('Drop-off')}
         near={picking === 'pickup' ? pickup : dropoff ?? pickup}
         onClose={() => setPicking(null)}
         onSelect={(p) => {

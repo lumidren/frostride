@@ -4,6 +4,7 @@ import MapOutlined from '@mui/icons-material/MapOutlined';
 import ReceiptLongOutlined from '@mui/icons-material/ReceiptLongOutlined';
 import PersonOutlineRounded from '@mui/icons-material/PersonOutlineRounded';
 import { MobileShell, TabBar } from '@frostride/ui';
+import { t } from '@frostride/data';
 import { SessionProvider, useSession } from './session.jsx';
 import { SignIn } from './screens/SignIn.jsx';
 import { Book } from './screens/Book.jsx';
@@ -13,10 +14,11 @@ import { TripDetails } from './screens/TripDetails.jsx';
 import { Account } from './screens/Account.jsx';
 import { Track } from './screens/Track.jsx';
 
-const TABS = [
-  { value: '/', label: 'Book', icon: <MapOutlined /> },
-  { value: '/trips', label: 'Trips', icon: <ReceiptLongOutlined /> },
-  { value: '/account', label: 'Account', icon: <PersonOutlineRounded /> },
+// Built at render, once the language is known.
+const tabs = () => [
+  { value: '/', label: t('Book'), icon: <MapOutlined /> },
+  { value: '/trips', label: t('Trips'), icon: <ReceiptLongOutlined /> },
+  { value: '/account', label: t('Account'), icon: <PersonOutlineRounded /> },
 ];
 
 function tabFor(pathname) {
@@ -34,7 +36,7 @@ function Shell() {
     return (
       <MobileShell>
         <Box sx={{ display: 'grid', placeItems: 'center', height: '100%' }}>
-          <CircularProgress aria-label="Loading" />
+          <CircularProgress aria-label={t('Loading')} />
         </Box>
       </MobileShell>
     );
@@ -46,7 +48,7 @@ function Shell() {
         <Box sx={{ p: 3, display: 'grid', gap: 2 }}>
           <Alert severity="error">{error.message}</Alert>
           <Button variant="contained" onClick={refresh}>
-            Try again
+            {t('Try again')}
           </Button>
         </Box>
       </MobileShell>
@@ -62,7 +64,7 @@ function Shell() {
   }
 
   return (
-    <MobileShell tabs={<TabBar items={TABS} value={tabFor(location.pathname)} onChange={(v) => navigate(v)} />}>
+    <MobileShell tabs={<TabBar items={tabs()} value={tabFor(location.pathname)} onChange={(v) => navigate(v)} />}>
       <Routes>
         <Route path="/" element={<Book />} />
         <Route path="/trip/:id" element={<LiveTrip />} />

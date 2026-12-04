@@ -6,7 +6,7 @@ import MyLocationRounded from '@mui/icons-material/MyLocationRounded';
 import PlaceOutlined from '@mui/icons-material/PlaceOutlined';
 import ArrowBackRounded from '@mui/icons-material/ArrowBackRounded';
 import { useMapEvents } from 'react-leaflet';
-import { REGIONS, api, matchPlaces, shell, shellPosition } from '@frostride/data';
+import { REGIONS, api, localPlace, matchPlaces, shell, shellPosition, t } from '@frostride/data';
 import { useQuery } from '@frostride/data/react';
 import { Glass, colors } from '@frostride/ui';
 import { MapView } from '@frostride/ui/map';
@@ -23,10 +23,11 @@ function CenterWatcher({ onMove }) {
   return null;
 }
 
-const NO_POSITION = {
-  denied: 'Location is off for Frostride. Allow it in the phone settings, or search instead.',
-  off: 'Location is off. Turn it on in the phone settings, or search instead.',
-};
+function noPosition(code) {
+  if (code === 'denied') return t('Location is off for Frostride. Allow it in the phone settings, or search instead.');
+  if (code === 'off') return t('Location is off. Turn it on in the phone settings, or search instead.');
+  return t('Could not find where you are. Try again, or search instead.');
+}
 
 function currentPosition() {
   // The Android app asks the phone itself: its page cannot always use the browser's location.
@@ -34,15 +35,15 @@ function currentPosition() {
     return shellPosition().then(
       (p) => ({ lat: p.lat, lng: p.lng }),
       (err) => {
-        throw new Error(NO_POSITION[err.code] ?? 'Could not find where you are. Try again, or search instead.');
+        throw new Error(noPosition(err.code));
       },
     );
   }
   return new Promise((resolve, reject) => {
-    if (!navigator.geolocation) return reject(new Error('This phone cannot share its location.'));
+    if (!navigator.geolocation) return reject(new Error(t('This phone cannot share its location.')));
     navigator.geolocation.getCurrentPosition(
       (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude }),
-      () => reject(new Error('Location is off. Allow it in your browser settings, or search instead.')),
+      () => reject(new Error(t('Location is off. Allow it in your browser settings, or search instead.'))),
       { enableHighAccuracy: true, timeout: 12_000, maximumAge: 60_000 },
     );
   });
@@ -59,7 +60,7 @@ function PinMode({ start, onBack, onPick }) {
     let alive = true;
     setPlace(null);
     setError('');
-    const t = setTimeout(async () => {
+    const timer = setTimeout(async () => {
       setBusy(true);
       try {
         const p = await api.reversePlace(center.lat, center.lng);
@@ -72,21 +73,21 @@ function PinMode({ start, onBack, onPick }) {
     }, 700);
     return () => {
       alive = false;
-      clearTimeout(t);
+      clearTimeout(timer);
     };
   }, [center.lat, center.lng]);
 
   return (
     <Box sx={{ position: 'relative', flex: 1 }}>
-      <MapView center={[start.lat, start.lng]} zoom={16} label="Move the map to place the pin">
+      <MapView center={[start.lat, start.lng]} zoom={16} label={t('Move the map to place the pin')}>
         <CenterWatcher onMove={setCenter} />
       </MapView>
       <Box aria-hidden sx={{ position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%, -100%)', zIndex: 10, pointerEvents: 'none' }}>
         <PlaceOutlined sx={{ fontSize: 44, color: colors.primaryDark, filter: 'drop-shadow(0 2px 4px rgba(11,31,51,.3))' }} />
       </Box>
       <Glass sx={{ position: 'absolute', top: 12, left: 12, zIndex: 11 }} radius={999}>
-        <IconButton aria-label="Back to search" onClick={onBack}>
-          <ArrowBackRounded />
+        <IconButton aria-label={t('Back to search')} onClick={onBack}>
+          <ArrowBackRounded className="fr-flip" />
         </IconButton>
       </Glass>
       <Glass radius={20} sx={{ position: 'absolute', left: 8, right: 8, bottom: 'calc(env(safe-area-inset-bottom, 0px) + 8px)', zIndex: 11, p: 2, display: 'grid', gap: 1.5 }}>
@@ -95,17 +96,17 @@ function PinMode({ start, onBack, onPick }) {
             <>
               <Typography sx={{ fontWeight: 600 }}>{place.name}</Typography>
               <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                {place.detail || 'Pinned spot'}
+                {place.detail || t('Pinned spot')}
               </Typography>
             </>
           ) : (
             <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-              {error || (busy ? 'Finding the address…' : 'Move the map so the pin sits on the gate or loading bay.')}
+              {error || (busy ? t('Finding the address…') : t('Move the map so the pin sits on the gate or loading bay.'))}
             </Typography>
           )}
         </Box>
         <Button variant="contained" size="large" disabled={!place} onClick={() => onPick(place)}>
-          Use this spot
+          {t('Use this spot')}
         </Button>
       </Glass>
     </Box>
@@ -174,11 +175,16 @@ export function PlacePicker({ open, title, near, onClose, onSelect }) {
     }
   }
 
-  const Row = ({ p }) => (
-    <ListItemButton onClick={() => onSelect(p)} sx={{ py: 1 }}>
-      <ListItemText primary={p.name} secondary={p.detail || null} slotProps={{ primary: { sx: { fontWeight: 600 } } }} />
-    </ListItemButton>
-  );
+  // A quick pick shows (and is booked with) its Arabic name when the app is in Arabic;
+  // recent places have no Arabic copy and show as they were picked.
+  const Row = ({ p }) => {
+    const place = localPlace(p);
+    return (
+      <ListItemButton onClick={() => onSelect(place)} sx={{ py: 1 }}>
+        <ListItemText primary={place.name} secondary={place.detail || null} slotProps={{ primary: { sx: { fontWeight: 600 } } }} />
+      </ListItemButton>
+    );
+  };
 
   return (
     <Dialog
@@ -200,7 +206,7 @@ export function PlacePicker({ open, title, near, onClose, onSelect }) {
               <Typography id="place-picker-title" component="h2" variant="h3" sx={{ flex: 1 }}>
                 {title}
               </Typography>
-              <IconButton aria-label="Close" onClick={onClose} edge="end">
+              <IconButton aria-label={t('Close')} onClick={onClose} edge="end">
                 <CloseRounded />
               </IconButton>
             </Box>
@@ -208,7 +214,7 @@ export function PlacePicker({ open, title, near, onClose, onSelect }) {
               <TextField
                 autoFocus
                 fullWidth
-                placeholder="Search address, area or company"
+                placeholder={t('Search address, area or company')}
                 value={q}
                 onChange={(e) => {
                   setQ(e.target.value);
@@ -223,16 +229,16 @@ export function PlacePicker({ open, title, near, onClose, onSelect }) {
                       </InputAdornment>
                     ),
                   },
-                  htmlInput: { 'aria-label': 'Search places', type: 'search', enterKeyHint: 'search', maxLength: 120 },
+                  htmlInput: { 'aria-label': t('Search places'), type: 'search', enterKeyHint: 'search', maxLength: 120 },
                 }}
               />
             </Box>
             <Box sx={{ display: 'flex', gap: 1, mt: 1.5 }}>
               <Button size="small" variant="outlined" startIcon={<MyLocationRounded />} onClick={useMyLocation} disabled={locating}>
-                {locating ? 'Locating…' : 'My location'}
+                {locating ? t('Locating…') : t('My location')}
               </Button>
               <Button size="small" variant="outlined" startIcon={<PlaceOutlined />} onClick={() => setPin(near ?? CAIRO)}>
-                Choose on map
+                {t('Choose on map')}
               </Button>
             </Box>
           </Box>
@@ -245,7 +251,7 @@ export function PlacePicker({ open, title, near, onClose, onSelect }) {
             {results ? (
               <>
                 {results.length === 0 && (
-                  <Typography sx={{ color: 'text.secondary', p: 2 }}>No match for “{term}”. Try another spelling, or choose the spot on the map.</Typography>
+                  <Typography sx={{ color: 'text.secondary', p: 2 }}>{t('No match for “{term}”. Try another spelling, or choose the spot on the map.', { term })}</Typography>
                 )}
                 {results.map((p) => (
                   <Row key={`${p.lat},${p.lng}`} p={p} />
@@ -254,12 +260,12 @@ export function PlacePicker({ open, title, near, onClose, onSelect }) {
             ) : term ? (
               <>
                 {term.length < 3 ? (
-                  <Typography sx={{ color: 'text.secondary', p: 2 }}>Type 3 letters or more, then search.</Typography>
+                  <Typography sx={{ color: 'text.secondary', p: 2 }}>{t('Type 3 letters or more, then search.')}</Typography>
                 ) : (
                   <ListItemButton onClick={search} disabled={searching} sx={{ py: 1, gap: 1.5 }}>
                     <SearchRounded sx={{ color: colors.primaryDark }} />
                     <ListItemText
-                      primary={searching ? 'Searching…' : `Search for “${term}”`}
+                      primary={searching ? t('Searching…') : t('Search for “{term}”', { term })}
                       slotProps={{ primary: { sx: { fontWeight: 600, color: colors.primaryDark }, noWrap: true } }}
                     />
                   </ListItemButton>
@@ -273,7 +279,7 @@ export function PlacePicker({ open, title, near, onClose, onSelect }) {
                 {suggestions?.recent?.length > 0 && (
                   <li>
                     <ul style={{ padding: 0 }}>
-                      <ListSubheader sx={{ bgcolor: 'transparent', color: 'text.secondary', fontWeight: 600, lineHeight: '36px', position: 'static' }}>Recent</ListSubheader>
+                      <ListSubheader sx={{ bgcolor: 'transparent', color: 'text.secondary', fontWeight: 600, lineHeight: '36px', position: 'static' }}>{t('Recent')}</ListSubheader>
                       {suggestions.recent.map((p) => (
                         <Row key={`r${p.lat},${p.lng}`} p={p} />
                       ))}
@@ -283,7 +289,7 @@ export function PlacePicker({ open, title, near, onClose, onSelect }) {
                 {popular.map((g) => (
                   <li key={g.region}>
                     <ul style={{ padding: 0 }}>
-                      <ListSubheader sx={{ bgcolor: 'transparent', color: 'text.secondary', fontWeight: 600, lineHeight: '36px', position: 'static' }}>{g.region}</ListSubheader>
+                      <ListSubheader sx={{ bgcolor: 'transparent', color: 'text.secondary', fontWeight: 600, lineHeight: '36px', position: 'static' }}>{t(g.region)}</ListSubheader>
                       {g.places.map((p) => (
                         <Row key={`${p.lat},${p.lng}`} p={p} />
                       ))}
