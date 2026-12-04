@@ -93,6 +93,11 @@ function place(v, field) {
   return { name: str(v.name, 120, field), detail: str(v.detail, 200, field, false), lat, lng };
 }
 
+/** A quick pick's second line: its area and region, without repeating the name or each other. */
+function placeDetail(name, area, region, comma) {
+  return [area !== name ? area : null, region !== area ? region : null].filter(Boolean).join(comma) || region;
+}
+
 export function createService({ db, config, hub, files, geo, sms, log = console }) {
   const D = config.dispatch;
 
@@ -362,13 +367,13 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
       recent: mine,
       popular: PLACES.map((p) => ({
         name: p.name,
-        detail: p.area === p.name ? p.region : `${p.area}, ${p.region}`,
+        detail: placeDetail(p.name, p.area, p.region, ', '),
         lat: p.lat,
         lng: p.lng,
         region: p.region,
         // The Arabic app shows these instead (localPlace in packages/data/src/places.js).
         nameAr: p.nameAr,
-        detailAr: p.areaAr === p.nameAr ? p.regionAr : `${p.areaAr}، ${p.regionAr}`,
+        detailAr: placeDetail(p.nameAr, p.areaAr, p.regionAr, '، '),
       })),
     };
   }
