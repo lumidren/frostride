@@ -22,8 +22,8 @@ let rtlCache = null;
  * (initLang). In Arabic the styles are mirrored through the RTL cache, unless `ownCache` says
  * the page already set up a cache of its own (the brand site does, to render ahead of time).
  */
-export function FrostrideProvider({ children, lang = getLang(), ownCache = false }) {
-  const theme = useMemo(() => makeTheme(lang), [lang]);
+export function FrostrideProvider({ children, lang = getLang(), ownCache = false, font }) {
+  const theme = useMemo(() => makeTheme(lang, font ? { font } : undefined), [lang, font]);
   const tree = (
     <ThemeProvider theme={theme}>
       <CssBaseline />

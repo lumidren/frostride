@@ -6,8 +6,11 @@ import { glass } from './glass.js';
 // their taller shapes.
 const tight = (spacing, lineHeight, ar) => (ar ? { letterSpacing: 0, lineHeight: lineHeight + 0.2 } : { letterSpacing: spacing, lineHeight });
 
-/** The theme for a language: 'ar' lays out from the right (with the RTL style cache in provider.jsx). */
-export function makeTheme(lang = 'en') {
+/**
+ * The theme for a language: 'ar' lays out from the right (with the RTL style cache in provider.jsx).
+ * `font` replaces the font stack (the brand site sets its own).
+ */
+export function makeTheme(lang = 'en', { font = fontFamily } = {}) {
   const ar = lang === 'ar';
   return createTheme({
   direction: ar ? 'rtl' : 'ltr',
@@ -24,7 +27,7 @@ export function makeTheme(lang = 'en') {
   },
   shape: { borderRadius: radius.control },
   typography: {
-    fontFamily,
+    fontFamily: font,
     h1: { fontSize: '2rem', fontWeight: 700, ...tight('-0.02em', 1.15, ar) },
     h2: { fontSize: '1.5rem', fontWeight: 700, ...tight('-0.015em', 1.2, ar) },
     h3: { fontSize: '1.25rem', fontWeight: 650, ...tight('-0.01em', 1.25, ar) },
