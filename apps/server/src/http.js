@@ -240,6 +240,19 @@ export function serveStatic(req, res, pathname, mounts) {
   } catch {
     return false;
   }
+  // A folder with a page of its own (the site's /ar): send the browser to /ar/, where
+  // the page's relative links work. Only for a path on this site, never //another.host.
+  if (stat.isDirectory() && !pathname.startsWith('//') && !pathname.endsWith('/')) {
+    try {
+      if (statSync(path.join(file, 'index.html')).isFile()) {
+        res.writeHead(301, { Location: `${pathname}/` });
+        res.end();
+        return true;
+      }
+    } catch {
+      return false;
+    }
+  }
   if (!stat.isFile()) return false;
   const ext = path.extname(file).toLowerCase();
   const immutable = rel.startsWith('assets/');

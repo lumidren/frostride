@@ -198,6 +198,8 @@ async function staticServer(t) {
   writeFileSync(path.join(appDir, 'assets', 'app-1a2b.js'), 'console.log(1)');
   writeFileSync(path.join(appDir, 'sitemap.xml'), '<?xml version="1.0"?><urlset/>');
   writeFileSync(path.join(dir, 'secret.txt'), 'not public');
+  mkdirSync(path.join(appDir, 'ar'));
+  writeFileSync(path.join(appDir, 'ar', 'index.html'), '<!doctype html><title>عربي</title>');
   const mounts = [{ prefix: '/shipper/', dir: appDir }];
   const server = http.createServer((req, res) => {
     if (!serveStatic(req, res, new URL(req.url, 'http://x').pathname, mounts)) {
@@ -229,6 +231,11 @@ test('built apps: index revalidates, hashed assets are cached for a year', async
   assert.equal(redirect.headers.get('location'), '/shipper/');
   // Search engines read the sitemap only when it is served as XML.
   assert.match((await get('/shipper/sitemap.xml')).headers.get('content-type'), /^application\/xml/);
+  // A folder with its own page (the site's Arabic page at /ar/): typed without the slash, sent there.
+  assert.equal((await get('/shipper/ar/')).status, 200);
+  const ar = await get('/shipper/ar');
+  assert.equal(ar.status, 301);
+  assert.equal(ar.headers.get('location'), '/shipper/ar/');
   const head = await get('/shipper/', { method: 'HEAD' });
   assert.equal(head.status, 200);
   assert.equal(await head.text(), '');
