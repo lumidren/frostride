@@ -12,3 +12,4 @@ Why Frostride is built the way it is. Each record is short: what the problem was
 | 6 | [Money: whole pounds, cash or invoice, weekly payouts](0006-money.md) |
 | 7 | [No delivery code for now](0007-no-delivery-code.md) |
 | 8 | [One version number for everything](0008-one-version.md) |
+| 9 | [Arabic first, English one tap away](0009-arabic.md) |
