@@ -7,7 +7,7 @@ Two apps, built from one Gradle project:
 | Frostride | `shipper` | `com.lumidren.frostride.shipper` | `<server>/shipper/` |
 | Frostride Driver | `driver` | `com.lumidren.frostride.driver` | `<server>/driver/` |
 
-The APKs at the top of the repository, `Frostride-1.0.0.apk` and `Frostride-Driver-1.0.0.apk`, are **test builds**. They need a Frostride server running on a PC on the same Wi-Fi (`npm run phone`, below): there is no public server yet, so on their own they have nothing to open. They start with `http://192.168.1.12:8787`, the address of the PC they were built on. On any other network they show **Can't reach the test server** with the address in a box: type the address `npm run phone` prints and tap Connect, once. They use no encryption and are signed with that PC's debug key, so never give them to real drivers or shippers: on a shared network anyone could read their sign-in. For launch, build them for your https server with the release key (below).
+The APKs at the top of the repository, `Frostride-1.0.0.apk` and `Frostride-Driver-1.0.0.apk`, are **test builds**. They need a Frostride server running on a PC on the same Wi-Fi (`npm run phone`, below): there is no public server yet, so on their own they have nothing to open. They start with `http://192.168.1.107:8787`, the address of the PC they were built on. On any other network they show **Can't reach the test server** with the address in a box: type the address `npm run phone` prints and tap Connect, once. They use no encryption and are signed with that PC's debug key, so never give them to real drivers or shippers: on a shared network anyone could read their sign-in. For launch, build them for your https server with the release key (below).
 
 | Request rings | Over the lock screen | Camera photo | No connection |
 | --- | --- | --- | --- |
@@ -73,6 +73,7 @@ npm run phone -- --emulator  # the Android emulator (the PC is 10.0.2.2 there)
 npm run build
 npm run apk-test               # the APKs at the top of the repository
 npm run apk-test -- --built    # the APKs just built in android/*/build
+npm run apk-test -- --lang en  # in English (Arabic by default, as the apps open)
 ```
 
 It needs the Android emulator running. It starts its own server with an empty database, reinstalls both apps (wiping their data) and goes through them on the screen like a person would:
@@ -109,6 +110,12 @@ What happens to phones when the key changes:
 - **If the release key is lost or leaked later:** a lost key means no update can ever reach installed phones; everyone must uninstall and install a new app. A leaked key lets whoever has it ship an "update" that takes over the app's sign-in. Google Play App Signing (Google keeps the signing key; you keep an upload key that can be reset) removes both risks once the apps are on Play.
 
 ## Tested
+
+On 4 December 2026, after the Arabic version (roadmap item 3), the root APKs (built for `http://192.168.1.107:8787`) passed all 13 steps of `npm run apk-test` in Arabic, then all 13 again in English (`--lang en`), on the same emulator. In Arabic every label the test looks for comes from the apps' own dictionaries. The run included the Arabic *can't reach the test server* screen, the Arabic sign-in code, the ring over the lock screen, and the receipt.
+
+<p align="center"><img src="../docs/screenshots/apk-test-run-ar.jpg" alt="The 13 steps of npm run apk-test in Arabic on the emulator" width="100%" /></p>
+
+**The apps' own screens and notifications in Arabic.** The *Connecting*, *No connection*, *Can't reach the test server* and *Update Android System WebView* screens, and the driver's *You're online* and ringing *New load request* notifications, follow the language the pages chose (`FrostrideShell.setLanguage`, `Lang.kt`). A fresh install shows them in Arabic, like the pages.
 
 On 2 December 2026, the root APKs on the emulator (`Medium_Phone_API_37.0`, Android System WebView 157) with `npm run apk-test`: all 13 steps passed, twice in a row. Before that, a manual run of the same trip found two problems, both fixed:
 - the apps showed a blank white page for minutes when the server was not reachable;

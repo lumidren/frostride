@@ -6,7 +6,20 @@ Each entry says what changed for shippers, drivers and the Frostride team, then 
 
 ## [Unreleased]
 
-Nothing yet.
+### For shippers and drivers
+- **Arabic.** Both apps open in Arabic, laid out from right to left, in short Egyptian Arabic. A button on the sign-in screen and in Account switches to English (and back); the phone remembers it.
+- Text messages (sign-in codes, truck on the way, delivered, temperature alerts, documents approved) come in the language of your app. Error messages too.
+- Place search shows Arabic names when the app is in Arabic.
+- The Android apps' own screens (Connecting, no connection) and the driver's ringing and online notifications follow the app's language.
+
+### For the website
+- An Arabic page at `/ar/`, linked both ways with the English page.
+
+### For whoever runs the server
+- `npm run apk-test` runs in Arabic by default (`--lang en` for English); both passed all 13 steps on the emulator. The APKs at the top of the repository are rebuilt with the Arabic Android screens.
+- `/ar` without the slash redirects to `/ar/`.
+- Migration 7: `users.lang`, the language of each person's app (English for everyone from before, until their app next sends a request).
+- The admin panel stays in English.
 
 ## [1.0.0] - not released yet
 

@@ -9,7 +9,8 @@
   <img src="https://img.shields.io/badge/SQLite-built%20in-1565C0?logo=sqlite&logoColor=white" alt="SQLite" />
   <img src="https://img.shields.io/badge/Leaflet-OpenStreetMap-42A5F5?logo=leaflet&logoColor=white" alt="Leaflet and OpenStreetMap" />
   <img src="https://img.shields.io/badge/Android-Kotlin-0D47A1?logo=android&logoColor=white" alt="Android, Kotlin" />
-  <img src="https://img.shields.io/badge/tests-124%20end%20to%20end-42A5F5" alt="124 tests" />
+  <img src="https://img.shields.io/badge/tests-139%20end%20to%20end-42A5F5" alt="139 tests" />
+  <img src="https://img.shields.io/badge/%D8%A7%D9%84%D8%B9%D8%B1%D8%A8%D9%8A%D8%A9-Arabic%20first-0D47A1" alt="Arabic first, right to left" />
   <img src="https://img.shields.io/badge/runtime%20dependencies-0-1565C0" alt="No runtime dependencies on the server" />
 </p>
 
@@ -21,7 +22,7 @@ There are three things people use, and this README has one part for each:
 | --- | --- | --- | --- |
 | **[Part 1: the shipper app](#part-1-the-shipper-app)** | Businesses sending cold cargo | Price, book, follow the truck, receipt | Web app at `/shipper/`, plus an Android app |
 | **[Part 2: the driver app](#part-2-the-driver-app)** | Owners and drivers of reefer trucks | Sign up, get loads nearby, trip steps, weekly earnings | Web app at `/driver/`, plus an Android app that rings with the screen off |
-| **[Part 3: the website](#part-3-the-website)** | Anyone who hears about Frostride | Explains the service and sends people to the right app | One page at `/` |
+| **[Part 3: the website](#part-3-the-website)** | Anyone who hears about Frostride | Explains the service and sends people to the right app | One page at `/`, in Arabic at `/ar/` |
 
 Behind them sit an **[admin panel](#the-admin-panel)** for the Frostride team and **[one server](#the-server)** that runs everything. Nothing is faked: sign-in codes go out by text, addresses and road routes come from OpenStreetMap, trucks are matched by their real GPS, and photos and temperatures are stored with each trip.
 
@@ -30,6 +31,7 @@ Behind them sit an **[admin panel](#the-admin-panel)** for the Frostride team an
 ## Contents
 
 - [How it fits together](#how-it-fits-together)
+- [Arabic and English](#arabic-and-english)
 - [Part 1: the shipper app](#part-1-the-shipper-app)
 - [Part 2: the driver app](#part-2-the-driver-app)
 - [Part 3: the website](#part-3-the-website)
@@ -60,6 +62,33 @@ One Node.js server does everything. It hosts the API, the three web apps and the
 5. **Everyone gets the record.** The shipper gets a receipt. The driver's earnings for the week go up. The team sees the whole trip with its GPS track.
 
 <p align="center"><img src="docs/figures/flows-2.png" alt="Sequence from booking to delivery between shipper, server, driver and the map service" width="100%" /></p>
+
+## Arabic and English
+
+<p align="center"><img src="docs/screenshots/arabic-phones.jpg" alt="The Arabic apps on an Android phone: sign-in with the English switch, a booking finding a truck, a load ringing in for the driver, delivered, and the receipt" width="100%" /></p>
+
+**Both apps open in Arabic, laid out from right to left.** Most truck owners in Egypt, and many people at small food businesses, read Arabic far more easily than English. The button at the top of the sign-in screen, and the *Language* row in Account, switches to English and back. It is written in the other language (العربية / English), so someone who cannot read the current one still finds it. The phone remembers the choice. The screenshots in the parts below are from the English version; the screens are the same, mirrored.
+
+| | In Arabic |
+| --- | --- |
+| **Words** | Short, polite Egyptian Arabic, in the words people use: عربية ثلاجة for a reefer truck, نقلة for a trip, بالتة for a pallet, نمرة for a plate, كاش for cash ([docs/marketing/ARABIC.md](docs/marketing/ARABIC.md)). Plurals follow Arabic's six forms (بالتة واحدة، بالتتين، 3 بالتات، 11 بالتة). |
+| **Numbers** | Western digits, as on Egyptian plates and phone keyboards. Phone numbers, plates, codes and temperatures keep their own order inside Arabic text. |
+| **Texts** | Sign-in codes and trip texts go in the language of each person's app. The server keeps it per person, so the text that says the truck is on the way arrives in Arabic for an Arabic shipper. |
+| **Errors** | The server answers in the language of the app that asked. |
+| **Places** | Quick picks show Arabic names (سوق العبور، ميناء الإسكندرية). Address search asks OpenStreetMap for Arabic names. |
+| **Android** | The apps' own screens (*Connecting*, *No connection*) and the driver's ringing notification follow the app's language. |
+| **Website** | An Arabic page at [`/ar/`](#part-3-the-website), linked both ways with the English one. |
+| **Team panel** | Stays in English. |
+
+How it is built, in one line each:
+
+- **Text:** the code is written in English, `t('Book truck')`, and looked up in an Arabic dictionary next to each app. A missing line shows in English instead of breaking.
+- **Layout:** MUI's styles are mirrored by a small plugin written for this project ([`packages/ui/src/rtl.js`](packages/ui/src/rtl.js)). No new dependency was added.
+- **Font:** IBM Plex Sans Arabic, which downloads only for pages with Arabic letters.
+- **Tests** fail when any text has no Arabic, a placeholder is lost, or English is left in a screen.
+- **On the phone:** `npm run apk-test` drives both APKs through the whole trip in Arabic, by default, or in English with `--lang en`.
+
+The decision and its trade-offs are in [decision 9](docs/decisions/0009-arabic.md).
 
 ---
 
@@ -233,6 +262,8 @@ Every delivered trip has a receipt with:
 
 ### Texts the shipper gets
 
+In the language of the shipper's app, Arabic or English.
+
 | When | Text |
 | --- | --- |
 | A truck accepts | The driver's name and plate, and the tracking link |
@@ -381,6 +412,8 @@ The driver's name, plate and phone, whether each document is approved, and any n
 <td><img src="docs/screenshots/site-desktop.jpg" alt="The website on a computer" /></td>
 </tr>
 </table>
+
+The same page in Arabic is at `/ar/`, right to left, with the copy from [ARABIC.md](docs/marketing/ARABIC.md): its title says عربيات ثلاجة للايجار, the words Egyptians search for. A plain link in the header goes between the two, and search engines are told they are one page in two languages (`hreflang`).
 
 ### What is on the page
 
@@ -551,9 +584,10 @@ It saves a screenshot of every step.
 
 ## Quality: tests, reviews, CI
 
-- **124 tests**, run with `npm test`:
+- **139 tests**, run with `npm test`:
   - most go end to end through HTTP: sign-in, booking, dispatch, trip steps, money, permissions, retries;
   - each finding from every review has its own test;
+  - every text has its Arabic, the server answers and texts in each person's language, and the right-to-left plugin mirrors styles correctly;
   - 96% of the server's lines are covered.
 - **Three security reviews.** Every High and Medium finding was fixed with a test: [SECURITY.md](docs/SECURITY.md), [REVIEW.md](docs/REVIEW.md) and [SECURITY-PRELAUNCH.md](docs/SECURITY-PRELAUNCH.md).
 - **An engineering review:** a fresh clone test, every query checked against its plan, pay weeks across daylight saving, and retries ([ENGINEERING.md](docs/ENGINEERING.md)).
