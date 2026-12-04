@@ -4,7 +4,9 @@ import http from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { HttpError, UPLOAD_BODY, clientIp, createRouter, ipKey, readJson, securityHeaders, sendJson, serveStatic } from './http.js';
+import { t, withLang } from '@frostride/data/i18n';
+import { HttpError, UPLOAD_BODY, clientIp, createRouter, ipKey, readJson, requestLang, securityHeaders, sendJson, serveStatic } from './http.js';
+import './ar.js';
 import { openDatabase } from './db.js';
 import { createAuth } from './auth.js';
 import { createSms } from './sms.js';
@@ -64,7 +66,7 @@ export function createApp({ config, log = console, geo: geoOverride, sms: smsOve
 
   // ------------------------------------------------------------ phone sign-in (shipper and driver)
   for (const role of ['shipper', 'driver']) {
-    router.post(`/api/${role}/code`, (ctx) => auth.requestCode(role, ctx.body.phone, ctx.ip));
+    router.post(`/api/${role}/code`, (ctx) => auth.requestCode(role, ctx.body.phone, ctx.ip, ctx.lang));
     router.post(`/api/${role}/verify`, (ctx) => {
       ctx.limiter(`verify:${role}`, 30, 15 * 60_000);
       const res = auth.verifyCode(role, ctx.body.phone, ctx.body.code);
@@ -109,12 +111,12 @@ export function createApp({ config, log = console, geo: geoOverride, sms: smsOve
   router.get('/api/shipper/places/search', async (ctx) => {
     const user = need(ctx, 'shipper');
     ctx.limit(`geo:${user.id}`, 20, 60_000);
-    return { results: await ownLookup(user, () => geo.search(ctx.query.get('q'), user.id)) };
+    return { results: await ownLookup(user, () => geo.search(ctx.query.get('q'), user.id, ctx.lang)) };
   });
   router.get('/api/shipper/places/reverse', async (ctx) => {
     const user = need(ctx, 'shipper');
     ctx.limit(`reverse:${user.id}`, 30, 60_000);
-    return { place: await ownLookup(user, () => geo.reverse(Number(ctx.query.get('lat')), Number(ctx.query.get('lng')), user.id)) };
+    return { place: await ownLookup(user, () => geo.reverse(Number(ctx.query.get('lat')), Number(ctx.query.get('lng')), user.id, ctx.lang)) };
   });
   router.get('/api/shipper/places/suggestions', (ctx) => service.suggestions(need(ctx, 'shipper')));
   router.get('/api/shipper/pricing', (ctx) => {
@@ -274,6 +276,8 @@ export function createApp({ config, log = console, geo: geoOverride, sms: smsOve
       res,
       url,
       ip,
+      /** The app's language ('ar' or 'en'): errors answer in it. */
+      lang: requestLang(req) ?? 'en',
       query: url.searchParams,
       params: match.params,
       body: repeat ? (req.resume(), {}) : req.method === 'POST' ? await readBody(req, upload) : {},
@@ -311,10 +315,18 @@ export function createApp({ config, log = console, geo: geoOverride, sms: smsOve
       if (status >= 500) log.error?.(err instanceof HttpError ? `[${ref}] ${req.method} ${url.pathname} answered ${status} ${err.code}` : `[${ref}] ${req.method} ${url.pathname} failed: ${err.stack ?? err}`);
       if (res.headersSent) return res.end();
       const fault = status >= 500 && !(err instanceof HttpError);
-      const message = fault ? `Something went wrong on our side. Try again. If it keeps happening, call Frostride and give Ref ${ref}.` : err.message;
-      const body = { error: { code: err.code ?? 'server_error', message } };
-      if (status >= 500) body.error.ref = ref;
-      if (err.fields) body.error.fields = err.fields;
+      // In the app's language. The log above stays in English.
+      const body = withLang(requestLang(req) ?? 'en', () => {
+        const message = fault
+          ? t('Something went wrong on our side. Try again. If it keeps happening, call Frostride and give Ref {ref}.', { ref })
+          : err instanceof HttpError
+            ? err.localMessage()
+            : err.message;
+        const out = { error: { code: err.code ?? 'server_error', message } };
+        if (status >= 500) out.error.ref = ref;
+        if (err.fields) out.error.fields = Object.fromEntries(Object.entries(err.fields).map(([k, v]) => [k, typeof v === 'string' ? t(v) : v]));
+        return out;
+      });
       const headers = err.retryAfter ? { 'Retry-After': String(err.retryAfter) } : {};
       sendJson(res, status, body, headers);
     }

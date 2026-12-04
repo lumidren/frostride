@@ -3,13 +3,45 @@
 import { createReadStream, statSync } from 'node:fs';
 import path from 'node:path';
 
+import { t } from '@frostride/data/i18n';
+
+/**
+ * An answer other than 200. `message` is English and is the key of its translation
+ * (apps/server/src/ar.js): the error handler sends it in the language of the request.
+ * Values go in as {name} with `vars` ({ price: () => formatEGP(n) }: a function is
+ * called in the language of the answer).
+ */
 export class HttpError extends Error {
   constructor(status, code, message, extra = {}) {
-    super(message);
+    const { vars, ...rest } = extra;
+    super(fill(message, vars));
     this.status = status;
     this.code = code;
-    Object.assign(this, extra);
+    this.template = message;
+    this.vars = vars;
+    Object.assign(this, rest);
   }
+
+  /** The message in the current language (withLang). */
+  localMessage() {
+    return t(this.template, values(this.vars));
+  }
+}
+
+function values(vars) {
+  if (!vars) return undefined;
+  return Object.fromEntries(Object.entries(vars).map(([k, v]) => [k, typeof v === 'function' ? v() : v]));
+}
+
+function fill(message, vars) {
+  const v = values(vars);
+  return v ? message.replace(/\{(\w+)\}/g, (all, k) => (k in v ? String(v[k]) : all)) : message;
+}
+
+/** The language the app asked for: its requests say exactly 'ar' or 'en'. Anything else is null. */
+export function requestLang(req) {
+  const v = req.headers['accept-language'];
+  return v === 'ar' || v === 'en' ? v : null;
 }
 
 export const bad = (code, message, extra) => new HttpError(400, code, message, extra);

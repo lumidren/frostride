@@ -3,6 +3,7 @@
 // Results are cached in the database; geocoder calls are spaced one second
 // apart, as the public OpenStreetMap service requires.
 
+import { t, withLang } from '@frostride/data/i18n';
 import { HttpError, bad } from './http.js';
 import { cumulative, simplifyPath } from '@frostride/data/geo';
 
@@ -69,12 +70,13 @@ export function createGeo({ db, config, log = console }) {
   const geocoderSlot = throttle(geocoderGapMs);
   const routerSlot = throttle(routerGapMs);
 
-  async function getJson(url) {
+  // Place names come back in the shipper's language: Arabic names where the map has them.
+  async function getJson(url, lang = 'en') {
     // Only the host is logged: searched addresses are personal data.
     const host = new URL(url).host;
     let res;
     try {
-      res = await fetch(url, { headers: { 'User-Agent': userAgent, Accept: 'application/json', 'Accept-Language': 'en' }, signal: AbortSignal.timeout(12_000) });
+      res = await fetch(url, { headers: { 'User-Agent': userAgent, Accept: 'application/json', 'Accept-Language': lang === 'ar' ? 'ar,en;q=0.5' : 'en' }, signal: AbortSignal.timeout(12_000) });
     } catch (err) {
       log.warn?.(`geo request to ${host} failed: ${err.message}`);
       throw new HttpError(503, 'geo_unavailable', 'Maps are not answering right now. Try again in a minute.');
@@ -86,9 +88,9 @@ export function createGeo({ db, config, log = console }) {
     return res.json();
   }
 
-  function toPlace(r) {
+  function toPlace(r, lang = 'en') {
     const a = r.address ?? {};
-    const name = r.name || a.road || a.suburb || a.neighbourhood || a.city || a.town || r.display_name?.split(',')[0] || 'Pinned spot';
+    const name = r.name || a.road || a.suburb || a.neighbourhood || a.city || a.town || r.display_name?.split(',')[0] || withLang(lang, () => t('Pinned spot'));
     const area = [a.suburb || a.neighbourhood || a.quarter, a.city || a.town || a.village || a.county, a.state].filter((x) => x && x !== name);
     return {
       name: String(name).slice(0, 120),
@@ -98,28 +100,28 @@ export function createGeo({ db, config, log = console }) {
     };
   }
 
-  async function search(query, who) {
+  async function search(query, who, lang = 'en') {
     const q = String(query ?? '').trim().replace(/\s+/g, ' ');
     if (q.length < 3) return [];
     if (q.length > 120) throw bad('too_long', 'Shorten the search.');
-    const key = `s|${q.toLowerCase()}`;
+    const key = `s|${lang}|${q.toLowerCase()}`;
     const hit = cached(key, 7 * DAY);
     if (hit) return hit;
     const url = `${geocoderUrl}/search?${new URLSearchParams({ q, format: 'jsonv2', addressdetails: '1', limit: '6', countrycodes: countries })}`;
-    const out = (await geocoderSlot(() => getJson(url), who)).map(toPlace);
+    const out = (await geocoderSlot(() => getJson(url, lang), who)).map((r) => toPlace(r, lang));
     store(key, out);
     return out;
   }
 
-  async function reverse(lat, lng, who) {
+  async function reverse(lat, lng, who, lang = 'en') {
     checkPoint(lat, lng);
-    const key = `r|${lat.toFixed(4)}|${lng.toFixed(4)}`;
+    const key = `r|${lang}|${lat.toFixed(4)}|${lng.toFixed(4)}`;
     const hit = cached(key, 30 * DAY);
     if (hit) return { ...hit, lat, lng };
     const url = `${geocoderUrl}/reverse?${new URLSearchParams({ lat: String(lat), lon: String(lng), format: 'jsonv2', addressdetails: '1', zoom: '17' })}`;
-    const r = await geocoderSlot(() => getJson(url), who);
+    const r = await geocoderSlot(() => getJson(url, lang), who);
     if (r.error) throw bad('no_address', 'No address here. Move the pin onto a road or building.');
-    const place = toPlace(r);
+    const place = toPlace(r, lang);
     store(key, place);
     return { ...place, lat, lng };
   }

@@ -4,7 +4,8 @@ import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { DEFAULT_PRICING, MAX_PALLETS, TEMPS, CARGO_TYPES, driverPay, priceFor, validatePricing } from '@frostride/data/pricing';
 import { LIVE_STATUSES, OPEN_STATUSES, STATUS_LABELS, isLive } from '@frostride/data/status';
 import { cumulative, haversineKm, locateOnPath, restOfPath, slicePath } from '@frostride/data/geo';
-import { formatEGP, formatRange, formatTemp, normalizePlate } from '@frostride/data/format';
+import { formatEGP, formatPlate, formatRange, formatTemp, formatTime, normalizePlate } from '@frostride/data/format';
+import { t as tr, withLang } from '@frostride/data/i18n';
 import { PLACES } from '@frostride/data/places';
 import { HttpError, bad } from './http.js';
 import { checkPoint } from './geo.js';
@@ -74,7 +75,6 @@ export function previousWeek(start) {
   return weekStart(start - 1);
 }
 
-const timeFmt = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit' });
 
 // ---------------------------------------------------------------- input checks
 
@@ -124,9 +124,15 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
 
   // -------------------------------------------------------------- notifications
 
-  function text(phone, body) {
-    if (!config.sms.notify || !phone) return;
-    sms.send(phone, body).catch((err) => log.warn?.(`sms failed: ${err.message}`));
+  /**
+   * Texts a shipper or driver in the language of their app (users.lang). `message` is the
+   * English text and its translation key (ar.js); `vars` fill its {names}, and a function
+   * there is called in that language (a time, a temperature).
+   */
+  function text(user, message, vars) {
+    if (!config.sms.notify || !user?.phone) return;
+    const body = withLang(user.lang ?? 'en', () => tr(message, vars && Object.fromEntries(Object.entries(vars).map(([k, v]) => [k, typeof v === 'function' ? v() : v]))));
+    sms.send(user.phone, body).catch((err) => log.warn?.(`sms failed: ${err.message}`));
   }
 
   function tripChanged(t) {
@@ -148,7 +154,7 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
   // -------------------------------------------------------------- reading trips
 
   const getTrip = (id) => db.one('SELECT * FROM trips WHERE id = ?', id);
-  const getUser = (id) => (id ? db.one('SELECT id, role, phone, email, name, created_at, disabled FROM users WHERE id = ?', id) : null);
+  const getUser = (id) => (id ? db.one('SELECT id, role, phone, email, name, created_at, disabled, lang FROM users WHERE id = ?', id) : null);
   const getDriver = (id) => (id ? db.one('SELECT u.id, u.name, u.phone, d.* FROM users u JOIN drivers d ON d.user_id = u.id WHERE u.id = ?', id) : null);
 
   function shareUrl(t) {
@@ -354,7 +360,16 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
     }
     return {
       recent: mine,
-      popular: PLACES.map((p) => ({ name: p.name, detail: p.area === p.name ? p.region : `${p.area}, ${p.region}`, lat: p.lat, lng: p.lng, region: p.region })),
+      popular: PLACES.map((p) => ({
+        name: p.name,
+        detail: p.area === p.name ? p.region : `${p.area}, ${p.region}`,
+        lat: p.lat,
+        lng: p.lng,
+        region: p.region,
+        // The Arabic app shows these instead (localPlace in packages/data/src/places.js).
+        nameAr: p.nameAr,
+        detailAr: p.areaAr === p.nameAr ? p.regionAr : `${p.areaAr}، ${p.regionAr}`,
+      })),
     };
   }
 
@@ -392,10 +407,10 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
     if (getUser(user.id)?.disabled) throw new HttpError(403, 'disabled', 'This account is closed. Call Frostride support.');
     // The app sends the total it showed. If the price moved since (route or pricing changed), ask again.
     if (input?.expectedTotal != null && Number(input.expectedTotal) !== q.price.total) {
-      throw new HttpError(409, 'price_changed', `The price is now ${formatEGP(q.price.total)}. Check it and book again.`, { price: q.price });
+      throw new HttpError(409, 'price_changed', 'The price is now {price}. Check it and book again.', { price: q.price, vars: { price: () => formatEGP(q.price.total) } });
     }
     const pallets = Number(input?.pallets);
-    if (!Number.isInteger(pallets) || pallets < 1 || pallets > MAX_PALLETS) throw bad('bad_pallets', `Choose 1 to ${MAX_PALLETS} pallets.`);
+    if (!Number.isInteger(pallets) || pallets < 1 || pallets > MAX_PALLETS) throw bad('bad_pallets', 'Choose 1 to {max} pallets.', { vars: { max: MAX_PALLETS } });
     const cargo = CARGO_TYPES.some((c) => c.id === input?.cargo) ? input.cargo : null;
     if (!cargo) throw bad('bad_cargo', 'Choose the cargo type.');
     if (!isTemp(input?.temp)) throw bad('bad_temp', 'Choose a temperature.');
@@ -404,7 +419,7 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
     const method = input?.paymentMethod === 'invoice' ? 'invoice' : 'cash';
     if (method === 'invoice' && !profile.invoiceEnabled) throw bad('no_invoice', 'Paying by invoice is not set up for your company yet. Call Frostride to set it up.');
     const open = db.one(`SELECT COUNT(*) AS n FROM trips WHERE shipper_id = ? AND status IN (${OPEN_IN})`, user.id).n;
-    if (open >= D.maxOpenTrips) throw bad('too_many_open', `You have ${open} trips open. Call Frostride if you need more trucks at once.`);
+    if (open >= D.maxOpenTrips) throw bad('too_many_open', 'You have {n} trips open. Call Frostride if you need more trucks at once.', { vars: { n: open } });
 
     const now = Date.now();
     let pickupAt = now;
@@ -519,7 +534,7 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
     if (role === 'admin') audit(user.id, 'trip.cancel', id);
     const after = getTrip(id);
     tripChanged(after);
-    if (role !== 'shipper') text(getUser(after.shipper_id)?.phone, `Frostride: your trip ${after.ref} to ${after.dropoff_label} was cancelled. You will not be charged.`);
+    if (role !== 'shipper') text(getUser(after.shipper_id), 'Frostride: your trip {ref} to {place} was cancelled. You will not be charged.', { ref: after.ref, place: after.dropoff_label });
     return view(after, role);
   }
 
@@ -577,7 +592,7 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
           db.run("UPDATE trips SET status = 'expired', expired_at = ? WHERE id = ? AND status = 'searching'", now, t.id);
           db.run("UPDATE trip_offers SET response = 'closed' WHERE trip_id = ? AND response IS NULL", t.id);
           tripChanged(t);
-          text(getUser(t.shipper_id)?.phone, `Frostride: no truck was free for your load to ${t.dropoff_label}. Open the app to book again.`);
+          text(getUser(t.shipper_id), 'Frostride: no truck was free for your load to {place}. Open the app to book again.', { place: t.dropoff_label });
           continue;
         }
         const waiting = db.one('SELECT COUNT(*) AS n FROM trip_offers WHERE trip_id = ? AND response IS NULL AND expires_at > ?', t.id, now).n;
@@ -654,7 +669,7 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
     if (!plate) throw bad('bad_plate', 'Enter the plate like CAI 1234.');
     if (db.one('SELECT 1 FROM drivers WHERE plate = ?', plate)) throw bad('plate_taken', 'A driver with this plate is already registered. Call Frostride if this is your truck.');
     const capacity = Number(input?.capacity);
-    if (!Number.isInteger(capacity) || capacity < 1 || capacity > MAX_PALLETS) throw bad('bad_capacity', `Enter between 1 and ${MAX_PALLETS} pallets.`);
+    if (!Number.isInteger(capacity) || capacity < 1 || capacity > MAX_PALLETS) throw bad('bad_capacity', 'Enter between 1 and {max} pallets.', { vars: { max: MAX_PALLETS } });
     if (!input?.documents?.license || !input?.documents?.truck) throw bad('missing_documents', 'Add a photo of both documents.');
     // Check both photos before anything is written, and remove them if the account is not created.
     const docs = ['license', 'truck'].map((kind) => [kind, files.check(input.documents[kind])]);
@@ -793,7 +808,7 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
     let t = getTrip(id);
     tripChanged(t);
     const shipper = getUser(t.shipper_id);
-    text(shipper?.phone, `Frostride: ${d.name} (${d.plate}) is on the way to ${t.pickup_label}. Follow the truck: ${shareUrl(t)}`);
+    text(shipper, 'Frostride: {driver} ({plate}) is on the way to {place}. Follow the truck: {link}', { driver: d.name, plate: () => formatPlate(d.plate), place: t.pickup_label, link: shareUrl(t) });
     // Road route from the truck to the pickup, for the map and the ETA. The driver
     // does not wait for it; it is saved when it comes, if the trip is still theirs.
     if (d.last_lat != null) {
@@ -855,7 +870,12 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
       throw bad('no_location', 'Your location is not coming through. Turn on location for the driver app, keep it open, and tap again.');
     }
     const km = haversineKm([d.last_lat, d.last_lng], [lat, lng]);
-    if (km > D.geofenceKm) throw bad('too_far', `You are ${Math.round(km)} km from the ${what}. Tap again when you get there.`);
+    if (km > D.geofenceKm) {
+      const vars = { km: Math.round(km) };
+      throw what === 'pickup'
+        ? bad('too_far', 'You are {km} km from the pickup. Tap again when you get there.', { vars })
+        : bad('too_far', 'You are {km} km from the drop-off. Tap again when you get there.', { vars });
+    }
   }
 
   function reading(v) {
@@ -911,7 +931,7 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
     if (repeat) return view(t, 'driver');
     nearEnough(user, t.dropoff_lat, t.dropoff_lng, 'drop-off');
     const temp = reading(input?.temperature);
-    if (t.payment_method === 'cash' && input?.cashCollected !== true) throw bad('cash_needed', `Collect ${t.price_total} EGP in cash before you finish.`);
+    if (t.payment_method === 'cash' && input?.cashCollected !== true) throw bad('cash_needed', 'Collect {amount} in cash before you finish.', { vars: { amount: () => formatEGP(t.price_total) } });
     const img = files.check(input?.photo);
     const now = Date.now();
     stepWithPhoto(img, user, 'trip:delivery', (photo) => {
@@ -928,7 +948,7 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
     });
     const after = getTrip(id);
     tripChanged(after);
-    text(getUser(after.shipper_id)?.phone, `Frostride: delivered to ${after.dropoff_label} at ${timeFmt.format(new Date(now))}. Receipt: ${config.publicUrl}/shipper/#/trips/${after.id}`);
+    text(getUser(after.shipper_id), 'Frostride: delivered to {place} at {time}. Receipt: {link}', { place: after.dropoff_label, time: () => formatTime(now), link: `${config.publicUrl}/shipper/#/trips/${after.id}` });
     return view(after, 'driver');
   }
 
@@ -950,7 +970,7 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
     audit(user.id, 'trip.abandon', id);
     const after = getTrip(id);
     tripChanged(after);
-    text(getUser(after.shipper_id)?.phone, `Frostride: the driver for ${after.ref} had to drop the trip. We are finding you another truck now.`);
+    text(getUser(after.shipper_id), 'Frostride: the driver for {ref} had to drop the trip. We are finding you another truck now.', { ref: after.ref });
     dispatchSoon();
     return { ok: true };
   }
@@ -1010,7 +1030,7 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
     const now = Date.now();
     if (t.last_alert_at && now - t.last_alert_at < 30 * MIN) return;
     db.run('UPDATE trips SET last_alert_at = ? WHERE id = ?', now, t.id);
-    text(getUser(t.shipper_id)?.phone, `Frostride temperature alert on ${t.ref}: ${formatTemp(value)}. Allowed ${formatRange(T.min, T.max)}.`);
+    text(getUser(t.shipper_id), 'Frostride temperature alert on {ref}: {value}. Allowed {range}.', { ref: t.ref, value: () => formatTemp(value), range: () => formatRange(T.min, T.max) });
     tripChanged(t);
   }
 
@@ -1088,8 +1108,11 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
     hub.toUsers([driverId], { type: 'me' });
     hub.toRole('admin', { type: 'drivers' });
     const driver = getUser(driverId);
-    if (decision === 'approve') text(driver.phone, 'Frostride: your documents are approved. Open the driver app and go online to get loads.');
-    if (decision === 'reject') text(driver.phone, `Frostride: your documents were not approved.${cleanNote ? ` ${cleanNote}` : ''} Call us to fix it.`);
+    if (decision === 'approve') text(driver, 'Frostride: your documents are approved. Open the driver app and go online to get loads.');
+    if (decision === 'reject') {
+      if (cleanNote) text(driver, 'Frostride: your documents were not approved. {note} Call us to fix it.', { note: cleanNote });
+      else text(driver, 'Frostride: your documents were not approved. Call us to fix it.');
+    }
     return adminDriver(driverId);
   }
 
@@ -1170,7 +1193,7 @@ export function createService({ db, config, hub, files, geo, sms, log = console 
     const unpaid = "shipper_id = ? AND status = 'delivered' AND payment_method = 'invoice' AND invoice_paid_at IS NULL";
     const result = db.tx(() => {
       const now = db.one(`SELECT COALESCE(SUM(price_total), 0) AS total FROM trips WHERE ${unpaid}`, shipperId).total;
-      if (now !== shown) throw new HttpError(409, 'amount_changed', `The unpaid amount is now ${formatEGP(now)}. Check it and confirm again.`);
+      if (now !== shown) throw new HttpError(409, 'amount_changed', 'The unpaid amount is now {amount}. Check it and confirm again.', { vars: { amount: () => formatEGP(now) } });
       return db.run(`UPDATE trips SET invoice_paid_at = ? WHERE ${unpaid}`, Date.now(), shipperId);
     });
     audit(admin.id, 'shipper.invoices_paid', shipperId, { trips: result.changes, amount: shown });

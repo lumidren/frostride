@@ -236,6 +236,11 @@ export const MIGRATIONS = [
   ALTER TABLE trips ADD COLUMN request_key TEXT;
   CREATE UNIQUE INDEX trips_request ON trips (shipper_id, request_key) WHERE request_key IS NOT NULL;
   `,
+  // 7: the language each person uses the app in, so their texts come in it. People
+  // from before had English texts; their app sets it again on its next request.
+  `
+  ALTER TABLE users ADD COLUMN lang TEXT NOT NULL DEFAULT 'en';
+  `,
 ];
 
 export function openDatabase(dataDir, file = 'frostride.db') {

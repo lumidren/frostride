@@ -5,7 +5,8 @@
 import { createHash, createHmac, randomBytes, randomInt, scrypt, scryptSync, timingSafeEqual, randomUUID } from 'node:crypto';
 import { promisify } from 'node:util';
 import { isValidPhone, normalizePhone } from '@frostride/data/format';
-import { HttpError, bad, cookie, ipKey, parseCookies } from './http.js';
+import { t, withLang } from '@frostride/data/i18n';
+import { HttpError, bad, cookie, ipKey, parseCookies, requestLang } from './http.js';
 
 const CODE_TTL = 5 * 60_000;
 const CODE_ATTEMPTS = 5;
@@ -190,7 +191,8 @@ export function createAuth({ db, config, sms, limiter, log = console }) {
   // answers in about the same time as a real one.
   let sendMs = 400;
 
-  async function requestCode(role, phoneInput, ip) {
+  /** Texts a sign-in code, in the app's language (`lang`): the person may have no account yet. */
+  async function requestCode(role, phoneInput, ip, lang = 'en') {
     const phone = cleanPhone(phoneInput);
     limiter.check(`otp:ip:${ipKey(ip)}`, 10, HOUR);
     // The stored daily budgets come first, so a refused request does not use up the
@@ -222,7 +224,8 @@ export function createAuth({ db, config, sms, limiter, log = console }) {
     const counted = db.run('INSERT INTO sms_log (at, kind, phone) VALUES (?, ?, ?)', now, known ? 'code' : 'code:new', phone).lastInsertRowid;
     try {
       const started = Date.now();
-      await sms.send(phone, `${code} is your Frostride code. It expires in 5 minutes.`);
+      // The code comes first, so the phone's notification shows it.
+      await sms.send(phone, withLang(lang, () => t('{code} is your Frostride code. It expires in 5 minutes.', { code })));
       sendMs = sendMs * 0.8 + (Date.now() - started) * 0.2;
     } catch (err) {
       db.run('DELETE FROM sms_log WHERE rowid = ?', counted);
@@ -318,6 +321,7 @@ export function createAuth({ db, config, sms, limiter, log = console }) {
       now,
       String(req.headers['user-agent'] ?? '').slice(0, 200),
     );
+    keepLang(user, role, req);
     res.setHeader('Set-Cookie', cookie(COOKIE[role], token, { path: `/api/${role}`, maxAge: SESSION_TTL[role] / 1000, secure: config.secureCookies }));
   }
 
@@ -341,7 +345,17 @@ export function createAuth({ db, config, sms, limiter, log = console }) {
       db.run('UPDATE sessions SET last_used_at = ?, expires_at = ? WHERE token_hash = ?', now, now + SESSION_TTL[role], hash);
     }
     const { expires_at, last_used_at, session_created_at, password_hash, totp_secret, totp_last_step, ...user } = row;
+    keepLang(user, role, req);
     return user;
+  }
+
+  // The language of a shipper's or driver's app, kept for the texts sent to them later
+  // (a truck on the way, a temperature alert). Their app says it with each request.
+  function keepLang(user, role, req) {
+    const lang = role === 'admin' ? null : requestLang(req);
+    if (!lang || lang === user.lang) return;
+    db.run('UPDATE users SET lang = ? WHERE id = ?', lang, user.id);
+    user.lang = lang;
   }
 
   /** True while the session behind a live-update stream is still valid. */
