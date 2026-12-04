@@ -3,6 +3,7 @@
 //
 //   npm run apk-test                 the APKs at the top of the repository
 //   npm run apk-test -- --built      the APKs just built in android/*/build/outputs
+//   npm run apk-test -- --lang en    in English (the apps open in Arabic; the test switches)
 //
 // Needs: `npm run build` done, the Android SDK (adb), and the emulator running
 // (Android Studio's Device Manager, or `emulator -avd <name>`). It reinstalls both apps,
@@ -21,6 +22,8 @@
 //   8. the shipper sees the delivery and a receipt with both photos and the readings;
 //   9. with the phone locked and the screen off, a new load wakes it and shows over the
 //      lock screen.
+// It runs in Arabic unless told otherwise: every text it looks for comes from the apps' own
+// dictionaries (packages/data/src/i18n.js), so it checks the words a driver really sees.
 
 import { execFileSync, spawn } from 'node:child_process';
 import { DatabaseSync } from 'node:sqlite';
@@ -35,6 +38,28 @@ const SHIPPER = 'com.lumidren.frostride.shipper';
 const DRIVER = 'com.lumidren.frostride.driver';
 const PORT = 8787;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// ------------------------------------------------------------------ the language
+
+const LANG = args[args.indexOf('--lang') + 1] === 'en' && args.includes('--lang') ? 'en' : 'ar';
+const { t, withLang } = await import(pathToFileURL(path.join(root, 'packages/data/src/i18n.js')).href);
+// Both apps' words, as on the phones. One word differs between them ("Delivered" is the
+// driver's button here, the shipper's status there); the driver's, loaded last, is the one used.
+for (const f of ['packages/ui/src/ar.js', 'apps/shipper/src/ar.js', 'apps/driver/src/ar.js']) await import(pathToFileURL(path.join(root, f)).href);
+/** A text as the apps show it in the test's language. */
+const L = (text, vars) => withLang(LANG, () => t(text, vars));
+const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** A text with values in it ({place}, {amount}), as a pattern: from its start, values left open. */
+const P = (text, { whole = false } = {}) => new RegExp(`^${escape(L(text)).replace(/\\\{\w+\\\}/g, '.+')}${whole ? '$' : ''}`);
+/** Either of two texts, whole. */
+const either = (a, b) => new RegExp(`^(${escape(L(a))}|${escape(L(b))})$`);
+// The Android app's own screens (android/common/.../ShellActivity.kt), not in the dictionaries.
+const NATIVE = { "Can't reach the test server": 'مش قادرين نوصل لسيرفر التجربة', Connect: 'اتصل' };
+const N = (text) => (LANG === 'ar' ? NATIVE[text] : text);
+// Quick picks show their Arabic names in the Arabic app.
+const OBOUR = LANG === 'ar' ? /^سوق العبور/ : /^Obour Market/;
+const TANTA = LANG === 'ar' ? /^طنطا/ : /^Tanta Gharbia/;
+const MONEY = LANG === 'ar' ? /^[\d,]+ جنيه$/ : /^EGP [\d,]+$/;
 
 // ------------------------------------------------------------------ setup checks
 
@@ -103,7 +128,7 @@ function screen() {
     if (!b) continue;
     const [x1, y1, x2, y2] = b.slice(1).map(Number);
     if (x2 <= x1 || y2 <= y1) continue;
-    const text = (attr('text') || attr('content-desc')).replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/​/g, '').trim();
+    const text = (attr('text') || attr('content-desc')).replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/[​‎‏⁦-⁩]/g, '').trim();
     nodes.push({ text, cls: attr('class'), x: (x1 + x2) >> 1, y: (y1 + y2) >> 1, top: y1, bottom: y2, left: x1, right: x2 });
   }
   return nodes;
@@ -224,7 +249,7 @@ async function photo(button) {
 const gps = (lat, lng) => adb('emu', 'geo', 'fix', String(lng), String(lat));
 /** On the "Can't reach the test server" screen: replace the address and connect. */
 async function connectTo(address) {
-  await waitFor("Can't reach the test server", 25);
+  await waitFor(N("Can't reach the test server"), 25);
   const field = screen().find((n) => /EditText/.test(n.cls)) ?? (await waitFor('http://'));
   adb('shell', 'input', 'tap', String(field.x), String(field.y));
   await sleep(600);
@@ -232,7 +257,14 @@ async function connectTo(address) {
   for (let i = 0; i < 40; i++) adb('shell', 'input', 'keyevent', 'KEYCODE_DEL');
   adb('shell', 'input', 'text', address);
   await sleep(500);
-  await tap('Connect');
+  await tap(N('Connect'));
+}
+
+/** In an English run, switch an app from Arabic (its first language) to English. */
+async function toEnglish() {
+  if (LANG !== 'en') return;
+  await tap('English', 30);
+  await waitFor('Sign in', 30);
 }
 
 // ------------------------------------------------------------------ the server
@@ -310,7 +342,7 @@ const DRIVER_PHONE = '01109991002';
 
 // ------------------------------------------------------------------ the test
 
-console.log(`Testing ${path.relative(root, apks.shipper)} and ${path.relative(root, apks.driver)} on the emulator, server at http://${ADDRESS}\n`);
+console.log(`Testing ${path.relative(root, apks.shipper)} and ${path.relative(root, apks.driver)} in ${LANG === 'ar' ? 'Arabic' : 'English'} on the emulator, server at http://${ADDRESS}\n`);
 
 await step('Install both apps fresh', async () => {
   for (const [pkg, apk] of [[SHIPPER, apks.shipper], [DRIVER, apks.driver]]) {
@@ -328,66 +360,68 @@ await step('Install both apps fresh', async () => {
 
 await step('No server: the shipper app says so instead of a white page', async () => {
   await launch(SHIPPER);
-  await waitFor("Can't reach the test server", 25);
+  await waitFor(N("Can't reach the test server"), 25);
 });
 
 await startServer();
 
 await step('Typing the address connects', async () => {
   await connectTo(ADDRESS);
-  await waitFor('Sign in', 30);
+  await waitFor(L('Sign in'), 30);
+  await toEnglish();
 });
 
 await step('Shipper signs in with a texted code and creates the company', async () => {
-  await fill('Mobile number', SHIPPER_PHONE);
-  await tap('Send code');
-  await waitFor('Enter the code');
-  await fill('Code', code(SHIPPER_PHONE));
-  await tap('Continue');
-  await waitFor('Your company');
-  await fill('Company name', 'Test Cold Foods');
-  await tap('Create account');
-  await waitFor(/^Pickup: /, 30);
+  await fill(L('Mobile number'), SHIPPER_PHONE);
+  await tap(L('Send code'));
+  await waitFor(L('Enter the code'));
+  await fill(L('Code'), code(SHIPPER_PHONE));
+  await tap(L('Continue'));
+  await waitFor(L('Your company'));
+  await fill(L('Company name'), 'Test Cold Foods');
+  await tap(L('Create account'));
+  await waitFor(P('Pickup: {place}'), 30);
 });
 
 await step('Shipper books a load, tapping Book truck with the keyboard open', async () => {
-  await tap(/^Pickup: /);
+  await tap(P('Pickup: {place}'));
   adb('shell', 'input', 'text', 'Obour');
-  await tap(/^Obour Market/);
-  await tap(/^Drop-off: /);
+  await tap(OBOUR);
+  await tap(P('Drop-off: {place}'));
   adb('shell', 'input', 'text', 'Tanta');
-  await tap(/^Tanta Gharbia/);
-  await waitFor(/^EGP [\d,]+$/, 40);
-  await fill('Note for the driver (optional)', 'Gate 3');
-  if (visible(/^Trips$/)) throw new Error('the tab bar is showing over the keyboard');
-  await tap('Book truck');
-  await waitFor(/Finding a truck/, 20);
+  await tap(TANTA);
+  await waitFor(MONEY, 40);
+  await fill(L('Note for the driver (optional)'), 'Gate 3');
+  if (visible(new RegExp(`^${escape(L('Trips'))}$`))) throw new Error('the tab bar is showing over the keyboard');
+  await tap(L('Book truck'));
+  await waitFor(P('Finding a truck'), 20);
 });
 
 await step('Driver app connects and a new driver signs up with two camera photos', async () => {
   await launch(DRIVER);
   await sleep(3000);
-  if (visible("Can't reach the test server")) await connectTo(ADDRESS);
-  await fill('Mobile number', DRIVER_PHONE);
-  await tap('Send code');
-  await waitFor('Enter the code');
-  await fill('Code', code(DRIVER_PHONE));
-  await tap('Continue');
-  await waitFor('You and your truck', 20);
-  await fill('Full name', 'Test Driver');
-  await fill('Truck plate', 'TST 1234');
-  await fill('Pallets it holds', '12');
+  if (visible(N("Can't reach the test server"))) await connectTo(ADDRESS);
+  await toEnglish();
+  await fill(L('Mobile number'), DRIVER_PHONE);
+  await tap(L('Send code'));
+  await waitFor(L('Enter the code'));
+  await fill(L('Code'), code(DRIVER_PHONE));
+  await tap(L('Continue'));
+  await waitFor(L('You and your truck'), 20);
+  await fill(L('Full name'), 'Test Driver');
+  await fill(L('Truck plate'), 'TST 1234');
+  await fill(L('Pallets it holds'), '12');
   adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
   await sleep(800);
-  await tap('You and your truck');
+  await tap(L('You and your truck'));
   const typed = screen().filter((n) => /EditText/.test(n.cls)).map((n) => n.text);
   if (!typed.includes('Test Driver') || !typed.includes('TST 1234') || !typed.includes('12')) throw new Error(`the form holds ${JSON.stringify(typed)}`);
-  await photo('Photo of your driving license');
-  await photo('Photo of the truck license');
+  await photo(L('Photo of your driving license'));
+  await photo(L('Photo of the truck license'));
   // The button is below the second photo; Android does not report it until it is on screen.
-  for (let i = 0; i < 3 && !visible('Send for review'); i++) await scrollDown();
-  await tap('Send for review');
-  await waitFor('We are checking your documents', 30);
+  for (let i = 0; i < 3 && !visible(L('Send for review')); i++) await scrollDown();
+  await tap(L('Send for review'));
+  await waitFor(L('We are checking your documents'), 30);
 });
 
 await step('The team approves the driver; the driver goes online', async () => {
@@ -398,32 +432,32 @@ await step('The team approves the driver; the driver goes online', async () => {
   const driverId = db.one("SELECT id FROM users WHERE phone = ? AND role = 'driver'", DRIVER_PHONE).id;
   const r = await fetch(`http://127.0.0.1:${PORT}/api/admin/drivers/${driverId}/review`, { method: 'POST', headers: { 'content-type': 'application/json', cookie: jar.join('; ') }, body: JSON.stringify({ decision: 'approve' }) });
   if (!r.ok) throw new Error(`approval refused: ${r.status}`);
-  await waitFor(/^Online$|You are offline/, 30);
+  await waitFor(either('Online', 'You are offline'), 30);
   const since = Date.now();
-  await tap(/^Online$/);
+  await tap(new RegExp(`^${escape(L('Online'))}$`));
   await allowPermissionsUntilTracked(driverId, since);
-  await waitFor(/You are online|New load/, 20);
+  await waitFor(either('You are online', 'New load'), 20);
 });
 
 await step('The load rings in and the driver accepts it', async () => {
   // A missed offer comes back to the same driver a minute later.
-  await waitFor('New load', 100);
-  await tap('Accept', 15);
-  await waitFor('Arrived at pickup', 20);
+  await waitFor(L('New load'), 100);
+  await tap(L('Accept'), 15);
+  await waitFor(L('Arrived at pickup'), 20);
 });
 
 await step('Arrived at the pickup', async () => {
-  await tap('Arrived at pickup');
-  await waitFor(/^Loaded$/, 20);
+  await tap(L('Arrived at pickup'));
+  await waitFor(new RegExp(`^${escape(L('Loaded'))}$`), 20);
 });
 
 await step('Loaded: camera photo, temperature typed, Confirm with the keyboard open', async () => {
-  await tap(/^Loaded$/);
-  await photo('Open camera');
-  await fill('Temperature on the cooling unit', '4');
-  if (visible(/^Earnings$/)) throw new Error('the tab bar is showing over the keyboard');
-  await tap('Confirm loaded');
-  await waitFor(/km to go/, 20);
+  await tap(new RegExp(`^${escape(L('Loaded'))}$`));
+  await photo(L('Open camera'));
+  await fill(L('Temperature on the cooling unit'), '4');
+  if (visible(new RegExp(`^${escape(L('Earnings'))}$`))) throw new Error('the tab bar is showing over the keyboard');
+  await tap(L('Confirm loaded'));
+  await waitFor(P('{km} km to go · about {time}'), 20);
 });
 
 await step('Delivered: photo, temperature (keyboard Done key), cash', async () => {
@@ -433,22 +467,22 @@ await step('Delivered: photo, temperature (keyboard Done key), cash', async () =
   db.run('UPDATE drivers SET last_lat = ?, last_lng = ?, last_seen = ?, anchor_lat = NULL, anchor_lng = NULL, anchor_at = NULL WHERE user_id = ?', place.tanta.lat - 0.001, place.tanta.lng + 0.001, Date.now(), driverId);
   gps(place.tanta.lat - 0.001, place.tanta.lng + 0.001);
   await sleep(7000);
-  await tap(/^Delivered$/);
-  await photo('Open camera');
-  await fill('Temperature on the cooling unit', '5');
+  await tap(new RegExp(`^${escape(L('Delivered'))}$`));
+  await photo(L('Open camera'));
+  await fill(L('Temperature on the cooling unit'), '5');
   adb('shell', 'input', 'keyevent', 'KEYCODE_ENTER');
   await sleep(800);
-  await tap(/^I collected EGP/);
-  await tap('Confirm delivered');
-  await waitFor(/added to this week/, 20);
+  await tap(P('I collected {amount} in cash'));
+  await tap(L('Confirm delivered'));
+  await waitFor(P('{pay} added to this week. {from} to {to}.'), 20);
 });
 
 await step('Shipper sees the delivery and a receipt with photos and readings', async () => {
   await launch(SHIPPER);
-  await tap('View receipt', 30);
-  await waitFor('Receipt', 20);
+  await tap(L('View receipt'), 30);
+  await waitFor(L('Receipt'), 20);
   // The receipt is long: read down it.
-  for (const want of [/Temperature stayed in range/, 'Paid in cash to the driver', 'At delivery']) {
+  for (const want of [L('Temperature stayed in range'), L('Paid in cash to the driver'), L('At delivery')]) {
     for (let i = 0; i < 6 && !visible(want); i++) await scrollDown();
     await waitFor(want, 10);
   }
@@ -458,16 +492,16 @@ await step('Shipper sees the delivery and a receipt with photos and readings', a
 
 await step('Phone locked, screen off: a new load wakes it over the lock screen', async () => {
   await launch(DRIVER);
-  if (visible('Back to driving')) await tap('Back to driving');
+  if (visible(L('Back to driving'))) await tap(L('Back to driving'));
   adb('shell', 'input', 'keyevent', 'KEYCODE_SLEEP');
   await sleep(3000);
   const other = await apiClient('shipper', '01009991003', { name: 'Second Test Co' });
   await other('POST', '/trips', { pickup: { ...place.tanta, name: 'Tanta', detail: '' }, dropoff: { lat: 31.0409, lng: 31.3785, name: 'Mansoura', detail: '' }, temp: 'frozen', cargo: 'frozen', pallets: 4, paymentMethod: 'cash' });
-  await waitFor('New load', 60);
+  await waitFor(L('New load'), 60);
   if (!/mWakefulness=Awake/.test(adb('shell', 'dumpsys', 'power'))) throw new Error('the screen did not wake');
   if (!/showing=true/.test(adb('shell', 'dumpsys', 'window'))) throw new Error('the phone was unlocked, so this proves nothing');
   shot('new-load-over-the-lock-screen');
-  await tap('Decline');
+  await tap(L('Decline'));
   adb('shell', 'wm', 'dismiss-keyguard');
 });
 
