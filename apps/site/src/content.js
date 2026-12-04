@@ -2,6 +2,15 @@
 // answers. Every answer matches what the apps and the server do; numbers that
 // are settings (10 minutes, 90 minutes) are their defaults in apps/server/src/config.js.
 // Used on the page and in the search data (FAQPage).
+// In English here; the Arabic page at /ar/ looks each text up in ar.js.
+
+/** The page's title, description and share text: as in index.html, which prerender.mjs checks. */
+export const PAGE = {
+  title: 'Frostride · Refrigerated trucks on demand in Egypt',
+  description: 'Book a refrigerated truck in Egypt for chilled or frozen cargo. See the price before you book, follow the truck live, and get the temperature on the receipt.',
+  share: 'Book a reefer truck for chilled or frozen cargo. See the price first, follow the truck, and get the temperature on the receipt.',
+  noscript: 'Frostride books refrigerated trucks on demand in Egypt.',
+};
 
 export const QUESTIONS = [
   [

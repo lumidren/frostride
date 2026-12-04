@@ -3,9 +3,23 @@ import CallOutlined from '@mui/icons-material/CallOutlined';
 import MailOutlineRounded from '@mui/icons-material/MailOutlineRounded';
 import CheckRounded from '@mui/icons-material/CheckRounded';
 import { Glass, LiveDot, Logo, colors, glassBar } from '@frostride/ui';
+import { getLang, ltr, t } from '@frostride/data/i18n';
 import { ANDROID, COMPANY, CONTACT, DRIVER_URL, SHIPPER_URL } from './config.js';
 import { QUESTIONS } from './content.js';
 import { MAP } from './heroMap.js';
+import './ar.js';
+
+// Every text is written in English and looked up with t() on the Arabic page (ar.js).
+const isAr = () => getLang() === 'ar';
+// Arabic letters join up: no negative letter spacing, and more room between lines.
+const spacing = (en) => (isAr() ? 0 : en);
+const leading = (en, ar) => (isAr() ? ar : en);
+// A value from the build settings (company name, address) may be Latin or Arabic: on the
+// Arabic page it goes in a first-strong isolate, so it keeps its own direction either way.
+const isolate = (s) => (isAr() && s ? `⁨${s}⁩` : s);
+// "العربية" on the English page in the phone's own Arabic font, so the English page never
+// downloads the Arabic web font for one word.
+const SYSTEM_FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Arabic", Tahoma, Arial, sans-serif';
 
 const NAV = [
   ['How it works', '#how'],
@@ -45,32 +59,54 @@ function FadeIn({ children, sx, ...rest }) {
   );
 }
 
+/** The page in the other language, as a plain link: "العربية" on English, "English" on Arabic. */
+function LanguageLink() {
+  const ar = isAr();
+  return (
+    <Link
+      href={ar ? '../' : 'ar/'}
+      hrefLang={ar ? 'en' : 'ar'}
+      lang={ar ? 'en' : 'ar'}
+      underline="hover"
+      sx={{ color: 'text.primary', fontWeight: 500, fontSize: '0.9375rem', minHeight: 44, display: 'inline-flex', alignItems: 'center', flexShrink: 0, ...(!ar && { fontFamily: SYSTEM_FONT }) }}
+    >
+      {ar ? 'English' : 'العربية'}
+    </Link>
+  );
+}
+
 function NavBar() {
   return (
     <Box component="header" sx={{ ...glassBar, position: 'sticky', top: 0, zIndex: 10, borderBottom: '1px solid rgba(220, 228, 238, 0.8)' }}>
-      <Container maxWidth="lg" sx={{ height: 64, display: 'flex', alignItems: 'center', gap: 3 }}>
-        <Box component="a" href="#top" aria-label="Frostride home" sx={{ textDecoration: 'none' }}>
+      <Container maxWidth="lg" sx={{ height: 64, display: 'flex', alignItems: 'center', gap: { xs: 1.5, sm: 3 } }}>
+        <Box component="a" href="#top" aria-label={t('Frostride home')} sx={{ textDecoration: 'none' }}>
           <Logo size={30} />
         </Box>
-        <Box component="nav" aria-label="Sections" sx={{ display: { xs: 'none', md: 'flex' }, gap: 3, ml: 2 }}>
+        <Box component="nav" aria-label={t('Sections')} sx={{ display: { xs: 'none', md: 'flex' }, gap: 3, ml: 2 }}>
           {NAV.map(([label, href]) => (
             <Link key={href} href={href} underline="none" sx={{ color: 'text.primary', fontWeight: 500, fontSize: '0.9375rem', '&:hover': { color: 'primary.main' } }}>
-              {label}
+              {t(label)}
             </Link>
           ))}
         </Box>
         <Button href={SHIPPER_URL} variant="contained" sx={{ ml: 'auto' }}>
-          Book a truck
+          {t('Book a truck')}
         </Button>
+        <LanguageLink />
       </Container>
     </Box>
   );
 }
 
 function HeroMap() {
+  // The map is a picture of Egypt, so it is never mirrored: north stays up, Alexandria
+  // stays on the left. The trip card stays over the empty lower left on both pages, so the
+  // Arabic page names the sides the other way round and the RTL style cache swaps them back.
+  const card = { left: { xs: 12, sm: 20 }, right: { xs: 12, sm: 'auto' } };
+  const cardSides = isAr() ? { left: card.right, right: card.left } : card;
   return (
     <Box sx={{ position: 'relative', borderRadius: '28px', overflow: 'hidden', bgcolor: colors.surface, border: `1px solid ${colors.line}`, aspectRatio: `${MAP.width} / ${MAP.height}` }}>
-      <Box component="svg" viewBox={`0 0 ${MAP.width} ${MAP.height}`} role="img" aria-label="Map of a trip from Obour Market to Alexandria Port" sx={{ display: 'block', width: '100%', height: '100%' }}>
+      <Box component="svg" viewBox={`0 0 ${MAP.width} ${MAP.height}`} role="img" aria-label={t('Map of a trip from Obour Market to Alexandria Port')} sx={{ display: 'block', width: '100%', height: '100%' }}>
         <rect width={MAP.width} height={MAP.height} fill={colors.surface} />
         <g fill="none" stroke="#C9D6E5" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           {MAP.roads.map((d, i) => (
@@ -92,24 +128,24 @@ function HeroMap() {
       </Box>
       <Glass
         radius={18}
-        sx={{ position: 'absolute', left: { xs: 12, sm: 20 }, right: { xs: 12, sm: 'auto' }, bottom: { xs: 12, sm: 20 }, width: { sm: 300 }, p: 2 }}
+        sx={{ position: 'absolute', ...cardSides, bottom: { xs: 12, sm: 20 }, width: { sm: 300 }, p: 2 }}
         aria-hidden
       >
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 0.5 }}>
           <LiveDot />
           <Typography variant="body2" sx={{ fontWeight: 600 }}>
-            On the road
+            {t('On the road')}
           </Typography>
           <Typography variant="body2" sx={{ color: 'text.secondary', ml: 'auto' }}>
-            Arrives 16:40
+            {t('Arrives 16:40')}
           </Typography>
         </Box>
-        <Typography sx={{ fontWeight: 700 }}>Obour Market to Alexandria Port</Typography>
+        <Typography sx={{ fontWeight: 700 }}>{t('Obour Market to Alexandria Port')}</Typography>
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', mt: 1, px: 1.25, py: 1, borderRadius: '10px', bgcolor: colors.ice }}>
           <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-            Cargo, allowed 2 to 8°C
+            {t('Cargo, allowed 2 to 8°C')}
           </Typography>
-          <Typography sx={{ fontWeight: 700, color: colors.primaryDark }}>4.6°C</Typography>
+          <Typography sx={{ fontWeight: 700, color: colors.primaryDark }}>{t('4.6°C')}</Typography>
         </Box>
       </Glass>
     </Box>
@@ -121,22 +157,22 @@ function Hero() {
     <Box component="section" id="top" aria-labelledby="hero-title" sx={{ pt: { xs: 6, md: 10 }, pb: { xs: 8, md: 12 } }}>
       <Container maxWidth="lg" sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1.05fr' }, gap: { xs: 5, md: 8 }, alignItems: 'center' }}>
         <FadeIn>
-          <Typography id="hero-title" component="h1" sx={{ fontSize: { xs: '2.5rem', sm: '3.25rem', md: '3.75rem' }, fontWeight: 750, letterSpacing: '-0.035em', lineHeight: 1.05, mb: 2.5 }}>
-            Refrigerated trucks, on demand.
+          <Typography id="hero-title" component="h1" sx={{ fontSize: { xs: '2.5rem', sm: '3.25rem', md: '3.75rem' }, fontWeight: 750, letterSpacing: spacing('-0.035em'), lineHeight: leading(1.05, 1.3), mb: 2.5 }}>
+            {t('Refrigerated trucks, on demand.')}
           </Typography>
           <Typography sx={{ fontSize: { xs: '1.125rem', md: '1.25rem' }, color: 'text.secondary', maxWidth: 480, mb: 4 }}>
-            For businesses moving chilled and frozen cargo in Egypt. See the price first, follow the truck, and get the temperature on the receipt.
+            {t('For businesses moving chilled and frozen cargo in Egypt. See the price first, follow the truck, and get the temperature on the receipt.')}
           </Typography>
           <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
             <Button href={SHIPPER_URL} variant="contained" size="large">
-              Book a truck
+              {t('Book a truck')}
             </Button>
             <Button href={DRIVER_URL} variant="outlined" size="large">
-              Drive with us
+              {t('Drive with us')}
             </Button>
           </Box>
           <Typography variant="body2" sx={{ color: 'text.secondary', mt: 2, maxWidth: 480 }}>
-            Own a reefer truck? Get loads near you and see the pay before you accept.
+            {t('Own a reefer truck? Get loads near you and see the pay before you accept.')}
           </Typography>
         </FadeIn>
         <FadeIn>
@@ -150,12 +186,12 @@ function Hero() {
 function SectionTitle({ id, children, sub }) {
   return (
     <Box sx={{ mb: { xs: 4, md: 6 }, maxWidth: 640 }}>
-      <Typography id={id} component="h2" sx={{ fontSize: { xs: '1.875rem', md: '2.25rem' }, fontWeight: 700, letterSpacing: '-0.025em', lineHeight: 1.15 }}>
-        {children}
+      <Typography id={id} component="h2" sx={{ fontSize: { xs: '1.875rem', md: '2.25rem' }, fontWeight: 700, letterSpacing: spacing('-0.025em'), lineHeight: leading(1.15, 1.35) }}>
+        {t(children)}
       </Typography>
       {sub && (
         <Typography sx={{ color: 'text.secondary', mt: 1.5, fontSize: '1.0625rem' }}>
-          {sub}
+          {t(sub)}
         </Typography>
       )}
     </Box>
@@ -175,9 +211,9 @@ function HowItWorks() {
                   {i + 1}
                 </Box>
                 <Typography component="h3" variant="h3" sx={{ mb: 1 }}>
-                  {title}
+                  {t(title)}
                 </Typography>
-                <Typography sx={{ color: 'text.secondary' }}>{text}</Typography>
+                <Typography sx={{ color: 'text.secondary' }}>{t(text)}</Typography>
               </Box>
             ))}
           </Box>
@@ -190,19 +226,19 @@ function HowItWorks() {
 function Column({ title, points, cta, href, variant }) {
   return (
     <Box sx={{ border: `1px solid ${colors.line}`, borderRadius: '24px', p: { xs: 3, md: 4 }, display: 'flex', flexDirection: 'column' }}>
-      <Typography component="h3" sx={{ fontSize: '1.5rem', fontWeight: 700, letterSpacing: '-0.015em', mb: 2.5 }}>
-        {title}
+      <Typography component="h3" sx={{ fontSize: '1.5rem', fontWeight: 700, letterSpacing: spacing('-0.015em'), mb: 2.5 }}>
+        {t(title)}
       </Typography>
       <Box component="ul" sx={{ listStyle: 'none', p: 0, m: 0, display: 'grid', gap: 1.5, mb: 4 }}>
         {points.map((p) => (
           <Box component="li" key={p} sx={{ display: 'flex', gap: 1.5, alignItems: 'flex-start' }}>
             <CheckRounded sx={{ color: 'primary.main', mt: '2px' }} fontSize="small" aria-hidden />
-            <Typography>{p}</Typography>
+            <Typography>{t(p)}</Typography>
           </Box>
         ))}
       </Box>
       <Button href={href} variant={variant} size="large" sx={{ mt: 'auto', alignSelf: 'flex-start' }}>
-        {cta}
+        {t(cta)}
       </Button>
     </Box>
   );
@@ -258,10 +294,10 @@ function Cities() {
             {CITIES.map(([name, towns]) => (
               <Box component="li" key={name} sx={{ bgcolor: 'background.paper', border: `1px solid ${colors.line}`, borderRadius: '18px', p: 2.5 }}>
                 <Typography component="h3" variant="h4" sx={{ mb: 0.75 }}>
-                  {name}
+                  {t(name)}
                 </Typography>
                 <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                  {towns}
+                  {t(towns)}
                 </Typography>
               </Box>
             ))}
@@ -282,10 +318,10 @@ function Questions() {
             {QUESTIONS.map(([q, a]) => (
               <Box key={q}>
                 <Typography component="dt" sx={{ fontWeight: 650, fontSize: '1.0625rem', mb: 0.75 }}>
-                  {q}
+                  {t(q)}
                 </Typography>
                 <Typography component="dd" sx={{ m: 0, color: 'text.secondary' }}>
-                  {a}
+                  {t(a)}
                 </Typography>
               </Box>
             ))}
@@ -309,34 +345,34 @@ function Contact() {
               {CONTACT.email && (
                 <Link href={`mailto:${CONTACT.email}`} sx={{ display: 'inline-flex', alignItems: 'center', gap: 1.25, fontSize: '1.125rem' }}>
                   <MailOutlineRounded aria-hidden />
-                  {CONTACT.email}
+                  {ltr(CONTACT.email)}
                 </Link>
               )}
               {CONTACT.phone && (
                 <Link href={CONTACT.phoneHref} sx={{ display: 'inline-flex', alignItems: 'center', gap: 1.25, fontSize: '1.125rem' }}>
                   <CallOutlined aria-hidden />
-                  {CONTACT.phone}
+                  {ltr(CONTACT.phone)}
                 </Link>
               )}
-              {!CONTACT.email && !CONTACT.phone && <Typography sx={{ color: 'text.secondary' }}>Book or sign up as a driver in the apps.</Typography>}
+              {!CONTACT.email && !CONTACT.phone && <Typography sx={{ color: 'text.secondary' }}>{t('Book or sign up as a driver in the apps.')}</Typography>}
             </Box>
           </Box>
           <Box sx={{ bgcolor: 'background.paper', border: `1px solid ${colors.line}`, borderRadius: '24px', p: { xs: 3, md: 4 } }}>
             <Typography component="h3" sx={{ fontSize: '1.5rem', fontWeight: 700, mb: 1 }}>
-              Get the app
+              {t('Get the app')}
             </Typography>
             <Typography sx={{ color: 'text.secondary', mb: 1.5 }}>
-              Shippers: open the app in your phone&apos;s browser and add it to your home screen.
+              {t("Shippers: open the app in your phone's browser and add it to your home screen.")}
             </Typography>
             <Typography sx={{ color: 'text.secondary', mb: 3 }}>
-              Drivers: use the Android app, so new loads ring even when the screen is off and the shipper can follow your truck.
+              {t('Drivers: use the Android app, so new loads ring even when the screen is off and the shipper can follow your truck.')}
             </Typography>
             <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
               <Button href={ANDROID.shipper || SHIPPER_URL} variant="contained" size="large">
-                Shipper app
+                {t('Shipper app')}
               </Button>
               <Button href={ANDROID.driver || DRIVER_URL} variant="outlined" size="large">
-                {ANDROID.driver ? 'Driver app for Android' : 'Driver app'}
+                {ANDROID.driver ? t('Driver app for Android') : t('Driver app')}
               </Button>
             </Box>
           </Box>
@@ -353,11 +389,17 @@ function Footer() {
         <Logo size={24} />
         <Box sx={{ textAlign: { sm: 'right' } }}>
           <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-            © {new Date().getFullYear()} {COMPANY.name || 'Frostride'}. Refrigerated trucks on demand in Egypt.
+            {isAr() ? (
+              t('© {year} {name}. Refrigerated trucks on demand in Egypt.', { year: new Date().getFullYear(), name: isolate(COMPANY.name || 'Frostride') })
+            ) : (
+              <>
+                © {new Date().getFullYear()} {COMPANY.name || 'Frostride'}. Refrigerated trucks on demand in Egypt.
+              </>
+            )}
           </Typography>
           {(COMPANY.address || COMPANY.registration) && (
             <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.5 }}>
-              {[COMPANY.address, COMPANY.registration && `Commercial register ${COMPANY.registration}`].filter(Boolean).join(' · ')}
+              {[isolate(COMPANY.address), COMPANY.registration && t('Commercial register {number}', { number: ltr(COMPANY.registration) })].filter(Boolean).join(' · ')}
             </Typography>
           )}
         </Box>

@@ -26,6 +26,8 @@ So the Arabic page's title and first lines should say عربية ثلاجة and 
 
 ## Site: first screen
 
+**Built:** the site's Arabic page is `/ar/` (`apps/site/dist/ar/index.html`), from the same components as the English one. Its texts live in `apps/site/src/ar.js`; edit them there. Differences from the drafts below: digits are Western (10, not ١٠); the answers carry everything the English answers say, so a few sentences were added in the same voice; للايجار is in the title, the share text and the footer, and the truck sizes are in the answer on what a driver needs. The brand spelling فروست رايد still waits for the client.
+
 Written the way an Egyptian business would say it, not translated word for word.
 
 - **Headline:** عربيات ثلاجة وقت ما تحتاجها.
