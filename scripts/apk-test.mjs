@@ -51,11 +51,15 @@ const L = (text, vars) => withLang(LANG, () => t(text, vars));
 const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** A text with values in it ({place}, {amount}), as a pattern: from its start, values left open. */
 const P = (text, { whole = false } = {}) => new RegExp(`^${escape(L(text)).replace(/\\\{\w+\\\}/g, '.+')}${whole ? '$' : ''}`);
+/** The pickup or drop-off button on the booking screen, by its spoken name ("Pickup: Obour Market. Change"). */
+const placeButton = (label) => new RegExp(`^${escape(L('{label}: {place}. Change', { label: L(label), place: '\u0000' })).replace('\u0000', '.+')}`);
 /** Either of two texts, whole. */
 const either = (a, b) => new RegExp(`^(${escape(L(a))}|${escape(L(b))})$`);
 // The Android app's own screens (android/common/.../ShellActivity.kt), not in the dictionaries.
+// A fresh install shows them in Arabic, like the pages, until a page says otherwise; the test
+// only meets them on fresh installs, so they are Arabic in both runs.
 const NATIVE = { "Can't reach the test server": 'مش قادرين نوصل لسيرفر التجربة', Connect: 'اتصل' };
-const N = (text) => (LANG === 'ar' ? NATIVE[text] : text);
+const N = (text) => NATIVE[text];
 // Quick picks show their Arabic names in the Arabic app.
 const OBOUR = LANG === 'ar' ? /^سوق العبور/ : /^Obour Market/;
 const TANTA = LANG === 'ar' ? /^طنطا/ : /^Tanta Gharbia/;
@@ -348,7 +352,11 @@ await step('Install both apps fresh', async () => {
   for (const [pkg, apk] of [[SHIPPER, apks.shipper], [DRIVER, apks.driver]]) {
     adb('install', '-r', apk);
     adb('shell', 'pm', 'clear', pkg);
+    // A run that stopped half way leaves the app's window on screen; clearing kills the app
+    // under it, and a launch would land on that dead window. Close it for good.
+    adb('shell', 'am', 'force-stop', pkg);
   }
+  adb('shell', 'input', 'keyevent', 'KEYCODE_HOME');
   adb('shell', 'settings', 'put', 'secure', 'stylus_handwriting_enabled', '0');
   // A camera left open by an earlier, interrupted run can refuse to take pictures.
   adb('shell', 'am', 'force-stop', 'com.android.camera2');
@@ -367,7 +375,8 @@ await startServer();
 
 await step('Typing the address connects', async () => {
   await connectTo(ADDRESS);
-  await waitFor(L('Sign in'), 30);
+  // The apps open in Arabic; an English run switches from there.
+  await waitFor(withLang('ar', () => t('Sign in')), 30);
   await toEnglish();
 });
 
@@ -380,14 +389,14 @@ await step('Shipper signs in with a texted code and creates the company', async 
   await waitFor(L('Your company'));
   await fill(L('Company name'), 'Test Cold Foods');
   await tap(L('Create account'));
-  await waitFor(P('Pickup: {place}'), 30);
+  await waitFor(placeButton('Pickup'), 30);
 });
 
 await step('Shipper books a load, tapping Book truck with the keyboard open', async () => {
-  await tap(P('Pickup: {place}'));
+  await tap(placeButton('Pickup'));
   adb('shell', 'input', 'text', 'Obour');
   await tap(OBOUR);
-  await tap(P('Drop-off: {place}'));
+  await tap(placeButton('Drop-off'));
   adb('shell', 'input', 'text', 'Tanta');
   await tap(TANTA);
   await waitFor(MONEY, 40);
