@@ -80,6 +80,23 @@ One Node.js server does everything. It hosts the API, the three web apps and the
 | **Website** | An Arabic page at [`/ar/`](#part-3-the-website), linked both ways with the English one. |
 | **Team panel** | Stays in English. |
 
+### Screen by screen, in Arabic
+
+<table>
+<tr>
+<td width="25%" align="center"><img src="docs/screenshots/shipper-signin-ar.jpg" alt="Arabic sign-in screen of the shipper app, with the English switch" /><br /><sub>Sign-in, with the English switch</sub></td>
+<td width="25%" align="center"><img src="docs/screenshots/shipper-book-ar.jpg" alt="Booking in Arabic: Obour Market to Tanta, chilled, the price shown before booking" /><br /><sub>Booking: the price before you book</sub></td>
+<td width="25%" align="center"><img src="docs/screenshots/shipper-live-ar.jpg" alt="A live trip in Arabic: the truck on the map, the driver, the steps and the live cargo temperature" /><br /><sub>Live trip with the cargo temperature</sub></td>
+<td width="25%" align="center"><img src="docs/screenshots/shipper-receipt-ar.jpg" alt="The Arabic receipt: route, times, distance and price" /><br /><sub>The receipt</sub></td>
+</tr>
+<tr>
+<td width="25%" align="center"><img src="docs/screenshots/shipper-searching-ar.jpg" alt="Finding a truck, in Arabic" /><br /><sub>Finding a truck</sub></td>
+<td width="25%" align="center"><img src="docs/screenshots/driver-offer-ar.jpg" alt="A new load offered to the driver in Arabic: the pay, pickup, drop-off, cargo and the cash to collect" /><br /><sub>Driver: a new load rings in</sub></td>
+<td width="25%" align="center"><img src="docs/screenshots/driver-trip-ar.jpg" alt="The driver's trip screen in Arabic, on the way to the drop-off with the Delivered button" /><br /><sub>Driver: on the way to the drop-off</sub></td>
+<td width="25%" align="center"><img src="docs/screenshots/driver-earnings-ar.jpg" alt="The driver's weekly earnings in Arabic: total, cash kept and what is owed" /><br /><sub>Driver: this week's earnings</sub></td>
+</tr>
+</table>
+
 How it is built, in one line each:
 
 - **Text:** the code is written in English, `t('Book truck')`, and looked up in an Arabic dictionary next to each app. A missing line shows in English instead of breaking.
@@ -404,33 +421,44 @@ The driver's name, plate and phone, whether each document is approved, and any n
 
 ## Part 3: the website
 
-**For:** a shipper or a driver who has just heard of Frostride, from a flyer, a WhatsApp message or a search. In a few seconds it has to say what Frostride does, who it is for, and where to go next.
+**Live (before launch):** [lumidren.github.io/frostride](https://lumidren.github.io/frostride/), in Arabic at [/ar/](https://lumidren.github.io/frostride/ar/), published from this repository by GitHub Pages.
+
+**For:** a shipper or a driver who has just heard of Frostride, from a flyer, a WhatsApp message or a search. In a few seconds it has to say what Frostride does, who it is for, and what is ready. Before launch it says plainly what is built and what is coming soon, and it sends nobody to an app that is not open yet.
 
 <table>
 <tr>
-<td width="28%"><img src="docs/screenshots/site-phone.jpg" alt="The website on a phone" /></td>
-<td><img src="docs/screenshots/site-desktop.jpg" alt="The website on a computer" /></td>
+<td width="22%"><img src="docs/screenshots/site-phone.jpg" alt="The website on a phone, in English" /></td>
+<td><img src="docs/screenshots/site-desktop.jpg" alt="The website on a computer, in English" /></td>
+</tr>
+<tr>
+<td width="22%"><img src="docs/screenshots/site-phone-ar.jpg" alt="The website on a phone, in Arabic, right to left" /></td>
+<td><img src="docs/screenshots/site-desktop-ar.jpg" alt="The website on a computer, in Arabic, right to left" /></td>
 </tr>
 </table>
 
-The same page in Arabic is at `/ar/`, right to left, with the copy from [ARABIC.md](docs/marketing/ARABIC.md): its title says عربيات ثلاجة للايجار, the words Egyptians search for. A plain link in the header goes between the two, and search engines are told they are one page in two languages (`hreflang`).
+The Arabic page at `/ar/` is the same page, right to left, with the copy from [ARABIC.md](docs/marketing/ARABIC.md): its title says عربيات ثلاجة للايجار, the words Egyptians search for. A plain link in the header goes between the two, and search engines are told they are one page in two languages (`hreflang`).
+
+**The look.** Type, thin rules and white space, one blue. No chips, badges, glass cards or icon tiles. The type is [Readex Pro](https://github.com/ThomasJockin/readexpro) for Latin letters and IBM Plex Sans Arabic for Arabic, both under the SIL Open Font License and served with the site. Each section has its number and title on one side, which stays in view while the section scrolls, and its details on the other.
 
 ### What is on the page
 
-| Section | What it says |
-| --- | --- |
-| **Top** | Refrigerated trucks on demand, for businesses moving cold cargo in Egypt. Two buttons: *Book a truck* (to the shipper app) and *Drive with us* (to the driver app). A drawn trip card shows a truck on its way with the cargo at 4.6°C. |
-| **How it works** | Three steps: post the load and see the price, a nearby truck accepts, follow it to the door and get the receipt. |
-| **For shippers and for drivers** | What each side gets, side by side, each with its own button. |
-| **Cities** | The regions people book between, from Cairo and Alexandria to the Delta, the Canal and Upper Egypt. |
-| **Questions** | Short answers to what people ask first. Shippers: the price, paying, who the drivers are, proof the cargo stayed cold, a missing or late truck, booking ahead, where Frostride works. Drivers: what it costs to join, how they get paid, what they need. |
-| **Contact** | Email, phone and company details, filled in from the build settings, so nothing is ever a placeholder. |
+| # | Section | What it says |
+| --- | --- | --- |
+| | **Top** | Refrigerated trucks on demand, for businesses moving cold cargo in Egypt, beside a drawing of a trip from Obour Market to Alexandria Port. Before launch: *Launching soon in Egypt*, and the first route. |
+| 01 | **How it works** | Three steps: post the load and see the price, a nearby truck accepts, follow it to the door and get the receipt. |
+| 02 | **For shippers** | Temperatures, price, booking now or ahead, tracking and the share link, the receipt, payment, language. Coming soon: InstaPay and wallets, e-invoices, WhatsApp updates, an iPhone app. |
+| 03 | **For drivers** | Joining, which trucks, loads and pay, the Android app, the pay week. Coming soon: settling Frostride's share in the app, weekly payouts. |
+| 04 | **Proof the cargo stayed cold** | Readings on every trip, sensor trucks, out-of-range texts, the receipt. Coming soon: sensors in the first partner trucks. |
+| 05 | **Where** | The regions people book between, and the route trucks start on at launch. |
+| 06 | **Where Frostride stands** | Each part, *Built and tested* or *Coming soon*. |
+| 07 | **Questions** | Short answers to what people ask first: the price, paying, who the drivers are, proof the cargo stayed cold, a missing or late truck, booking ahead, joining as a driver, getting paid. |
+| 08 | **Contact** | Email and phone from the build settings; before they are set, that they come at launch. Where each app will be. |
 
 ### How it is built
 
 <p align="center"><img src="docs/figures/architecture-3.png" alt="The website is rendered to HTML at build time and served at / by the same server" width="100%" /></p>
 
-- **Plain HTML, no JavaScript.** The page is written with the same React components and theme as the apps, so it looks like them. At build time it is rendered to plain HTML and CSS, and the JavaScript is removed, so it shows at once on a slow phone.
+- **Plain HTML, no JavaScript.** The page is written with the same React components as the apps. At build time it is rendered to plain HTML and CSS, and the JavaScript is removed, so it shows at once on a slow phone.
 - **Search engines and link previews** get:
   - a title and description;
   - Open Graph and Twitter tags with a share image;
@@ -441,9 +469,11 @@ The same page in Arabic is at `/ar/`, right to left, with the copy from [ARABIC.
   - `VITE_SITE_URL`;
   - `VITE_CONTACT_EMAIL` and `VITE_CONTACT_PHONE`;
   - `VITE_COMPANY_NAME`, `VITE_COMPANY_ADDRESS` and `VITE_COMPANY_REGISTRATION`;
-  - `VITE_ANDROID_DRIVER_URL` and `VITE_ANDROID_SHIPPER_URL` (the Google Play links).
+  - `VITE_ANDROID_DRIVER_URL` and `VITE_ANDROID_SHIPPER_URL` (the Google Play links);
+  - `VITE_PRELAUNCH`: `1` (the default) says the apps open soon instead of linking to them; set `0` on launch day.
 
   Anything not set is simply left out.
+- **GitHub Pages.** Every push to `main` that changes the site builds it and publishes it to [lumidren.github.io/frostride](https://lumidren.github.io/frostride/) (`.github/workflows/pages.yml`).
 
 ---
 
